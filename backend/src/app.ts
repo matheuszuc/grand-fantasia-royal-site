@@ -11,12 +11,10 @@ import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { adminDashboardRoutes, dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
-import { adminGameRoutes } from "./modules/game-delivery/admin-game.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { asaasWebhookRoutes } from "./modules/payments/asaas-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
-import { adminSecurityRoutes } from "./modules/security/security-report.routes.js";
 import { rewardsRoutes } from "./modules/rewards/rewards.routes.js";
 import { storeRoutes } from "./modules/store/store.routes.js";
 import { registerErrorHandler } from "./middlewares/error-handler.js";
@@ -86,17 +84,11 @@ export async function buildApp() {
   await app.register(adminRankingRoutes, {
     prefix: "/api/admin/ranking"
   });
-  await app.register(adminGameRoutes, {
-    prefix: "/admin/game"
-  });
   await app.register(adminRewardsRoutes, {
     prefix: "/admin/rewards"
   });
   await app.register(adminDashboardRoutes, {
     prefix: "/admin/dashboard"
-  });
-  await app.register(adminSecurityRoutes, {
-    prefix: "/admin/security"
   });
   await app.register(ordersRoutes, {
     prefix: "/orders"
