@@ -1,0 +1,26 @@
+import type { FastifyInstance } from "fastify";
+
+import { requireJsonContentType } from "../../middlewares/content-type.js";
+import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
+import { adminWriteRateLimit } from "../security/rate-limit.js";
+import {
+  postAdminGrantRewardTierController,
+  postAdminResetRewardScaleUserController,
+  postAdminSetRewardProgressController
+} from "./admin-rewards.controller.js";
+
+// Rotas de ESCRITA da Escala de Recompensas acessadas pela ferramenta externa via API key
+// (X-Admin-Api-Key, scope "reward_scale"), sem cookie/CSRF/Origin. Exigem confirmationCode
+// (validado no controller) e usam o rate limit de escrita. Primeiro consumidor real do
+// scope "reward_scale" — o reset em massa e as edicoes de tier seguem em cookie por ora.
+export async function adminRewardsRoutes(app: FastifyInstance) {
+  const writePreHandler = [
+    requireAdminToolAuth("reward_scale"),
+    adminWriteRateLimit,
+    requireJsonContentType
+  ];
+
+  app.post("/reset-user", { preHandler: writePreHandler }, postAdminResetRewardScaleUserController);
+  app.post("/grant-tier", { preHandler: writePreHandler }, postAdminGrantRewardTierController);
+  app.post("/set-progress", { preHandler: writePreHandler }, postAdminSetRewardProgressController);
+}

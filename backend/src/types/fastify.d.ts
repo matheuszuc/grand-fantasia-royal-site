@@ -1,0 +1,14 @@
+import "fastify";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    // Ator administrativo autenticado por API key dedicada (ferramenta externa).
+    // Preenchido por require-admin-api-key; ausente em requisicoes normais de cookie.
+    adminActor?: {
+      userId: string;
+      via: "api_key";
+      apiKeyId: string;
+      scope: string;
+    };
+  }
+}

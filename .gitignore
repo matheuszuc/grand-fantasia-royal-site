@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vite/
+.env
+.env.local
+*.log
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+
+.DS_Store
+.vscode/
+
+node_modules/
+dist/

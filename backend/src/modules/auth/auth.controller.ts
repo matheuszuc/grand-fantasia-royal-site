@@ -1,0 +1,130 @@
+import type { FastifyReply, FastifyRequest } from "fastify";
+
+import {
+  getClearSessionCookieOptions,
+  sessionCookieName
+} from "../../config/cookies.js";
+import { authService, isChallengeResult } from "./auth.service.js";
+import { recaptchaFallbackSchema } from "./auth.schemas.js";
+
+function getRequestInfo(request: FastifyRequest) {
+  return {
+    ip: request.ip,
+    userAgent: request.headers["user-agent"]
+  };
+}
+
+function getSingleHeaderValue(value: string | string[] | undefined) {
+  if (Array.isArray(value)) {
+    return value[0];
+  }
+
+  return value;
+}
+
+export async function registerController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.register(request.body, getRequestInfo(request));
+
+  // Intermediate reCAPTCHA score: registration is held behind an e-mail code.
+  if (isChallengeResult(result)) {
+    reply.status(200).send(result);
+    return;
+  }
+
+  reply.status(201).send({ user: result });
+}
+
+export async function loginController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.login(request.body, getRequestInfo(request));
+
+  // Intermediate reCAPTCHA score: no session yet, client must submit the code.
+  if (isChallengeResult(result)) {
+    reply.status(200).send(result);
+    return;
+  }
+
+  reply
+    .setCookie(sessionCookieName, result.sessionToken, result.cookieOptions)
+    .send({ user: result.user });
+}
+
+// Completes a login or register held behind an e-mail fallback challenge. Routes
+// by purpose and applies the same session/cookie side effects as the original
+// endpoint would have. Account migration is intentionally not a valid purpose.
+export async function recaptchaFallbackController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const { challengeToken, code, purpose } = recaptchaFallbackSchema.parse(request.body);
+  const requestInfo = getRequestInfo(request);
+
+  if (purpose === "login") {
+    const result = await authService.completeLoginFallback(challengeToken, code, requestInfo);
+    reply
+      .setCookie(sessionCookieName, result.sessionToken, result.cookieOptions)
+      .send({ user: result.user });
+    return;
+  }
+
+  // purpose === "register"
+  const user = await authService.completeRegisterFallback(challengeToken, code, requestInfo);
+  reply.status(201).send({ user });
+}
+
+export async function logoutController(request: FastifyRequest, reply: FastifyReply) {
+  const sessionToken = request.cookies[sessionCookieName];
+  const csrfToken = getSingleHeaderValue(request.headers["x-csrf-token"]);
+
+  await authService.logout(sessionToken, csrfToken, getRequestInfo(request));
+
+  reply
+    .clearCookie(sessionCookieName, getClearSessionCookieOptions())
+    .send({ success: true });
+}
+
+export async function resendVerificationController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const result = await authService.resendVerification(request.body, getRequestInfo(request));
+
+  reply.send(result);
+}
+
+export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.verifyEmail(request.query, getRequestInfo(request));
+
+  reply.send(result);
+}
+
+export async function verifyEmailCodeController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.verifyEmailCode(request.body, getRequestInfo(request));
+
+  reply.send(result);
+}
+
+export async function forgotPasswordController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.forgotPassword(request.body, getRequestInfo(request));
+
+  reply.send(result);
+}
+
+export async function resetPasswordController(request: FastifyRequest, reply: FastifyReply) {
+  const result = await authService.resetPassword(request.body, getRequestInfo(request));
+
+  reply.send(result);
+}
+
+export async function csrfController(request: FastifyRequest, reply: FastifyReply) {
+  const sessionToken = request.cookies[sessionCookieName];
+  const csrfToken = await authService.issueCsrfToken(sessionToken, getRequestInfo(request));
+
+  reply.send({ csrfToken });
+}
+
+export async function getMeController(request: FastifyRequest, reply: FastifyReply) {
+  const sessionToken = request.cookies[sessionCookieName];
+  const user = await authService.getCurrentUser(sessionToken, getRequestInfo(request));
+
+  reply.send({ user });
+}
