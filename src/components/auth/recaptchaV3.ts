@@ -1,6 +1,5 @@
-// reCAPTCHA v3 (score, invisivel). O script e carregado no index.html via
-// <script src=".../api.js?render=%VITE_RECAPTCHA_SITE_KEY%">. Aqui apenas
-// executamos a verificacao sob demanda, no submit de Login e Registro.
+// reCAPTCHA v3 (score, invisivel). O script e carregado sob demanda quando
+// VITE_RECAPTCHA_SITE_KEY existir, evitando chave fixa no HTML.
 
 const SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined
 
@@ -19,6 +18,30 @@ declare global {
   }
 }
 
+let recaptchaScriptPromise: Promise<void> | undefined
+
+function loadRecaptchaScript(siteKey: string) {
+  if (window.grecaptcha) {
+    return Promise.resolve()
+  }
+
+  if (recaptchaScriptPromise) {
+    return recaptchaScriptPromise
+  }
+
+  recaptchaScriptPromise = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.async = true
+    script.defer = true
+    script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(siteKey)}`
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Nao foi possivel carregar o reCAPTCHA v3.'))
+    document.head.appendChild(script)
+  })
+
+  return recaptchaScriptPromise
+}
+
 /** True quando o reCAPTCHA esta ativo e um token deve ser obtido/enviado. */
 export function isRecaptchaRequired(): boolean {
   return Boolean(SITE_KEY) && !EXPLICITLY_DISABLED
@@ -30,14 +53,16 @@ export function isRecaptchaRequired(): boolean {
  * Lanca se o script ainda nao carregou ou a execucao falhar.
  */
 export async function executeRecaptcha(action: string): Promise<string | undefined> {
-  if (!isRecaptchaRequired()) {
+  if (!SITE_KEY || !isRecaptchaRequired()) {
     return undefined
   }
+
+  await loadRecaptchaScript(SITE_KEY)
 
   const grecaptcha = window.grecaptcha
 
   if (!grecaptcha || !SITE_KEY) {
-    throw new Error('reCAPTCHA v3 não carregado.')
+    throw new Error('reCAPTCHA v3 nao carregado.')
   }
 
   await new Promise<void>((resolve) => grecaptcha.ready(resolve))

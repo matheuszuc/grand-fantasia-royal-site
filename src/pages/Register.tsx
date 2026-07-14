@@ -2,22 +2,38 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
-import AuthCard from '../components/auth/AuthCard'
-import AuthHeader from '../components/auth/AuthHeader'
+import AuthField from '../components/auth/AuthField'
+import AuthPasswordField from '../components/auth/AuthPasswordField'
 import FormError from '../components/auth/FormError'
 import RecaptchaChallengeForm from '../components/auth/RecaptchaChallengeForm'
 import { executeRecaptcha, isRecaptchaRequired } from '../components/auth/recaptchaV3'
-import PublicLayout from '../components/layout/PublicLayout'
+import Header from '../components/layout/Header'
 import Alert from '../components/ui/Alert'
-import Input from '../components/ui/Input'
-import LoadingButton from '../components/ui/LoadingButton'
-import PasswordInput from '../components/ui/PasswordInput'
+import { RoyalButton, Seal } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { registerSchema } from '../features/auth/schemas/registerSchema'
 import { authApi, isChallenge } from '../features/auth/services/authApi'
 import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/authTypes'
 import { getApiErrorMessage } from '../services/api'
+
+// Advisory check: flags 3+ consecutive ascending/descending chars within the
+// a-z or 0-9 ranges (e.g. "abc", "321"). Not enforced server-side — just guides
+// the user toward a less guessable password.
+function hasObviousSequence(value: string): boolean {
+  const lower = value.toLowerCase()
+  for (let i = 0; i + 2 < lower.length; i += 1) {
+    const a = lower.charCodeAt(i)
+    const b = lower.charCodeAt(i + 1)
+    const c = lower.charCodeAt(i + 2)
+    const ascending = b - a === 1 && c - b === 1
+    const descending = a - b === 1 && b - c === 1
+    if (ascending || descending) {
+      return true
+    }
+  }
+  return false
+}
 
 export default function Register() {
   const { register: registerAccount } = useAuth()
@@ -36,6 +52,7 @@ export default function Register() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    watch,
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -123,10 +140,20 @@ export default function Register() {
     }
   }
 
+  const passwordValue = watch('password') ?? ''
+  const termsAccepted = watch('terms')
+  const passwordRules = [
+    { label: 'Mínimo 10 caracteres', met: passwordValue.length >= 10 && passwordValue.length <= 64 },
+    { label: 'Apenas letras minúsculas (a-z) e números (0-9)', met: /^[a-z0-9]+$/.test(passwordValue) },
+    { label: 'Sem sequências óbvias (abc, 123…)', met: passwordValue.length > 0 && !hasObviousSequence(passwordValue) },
+  ]
+
   return (
-    <PublicLayout variant="auth">
-      <main className="auth-main">
-        <AuthCard>
+    <div className="gfr">
+      <div className="starfield" />
+      <Header />
+      <div className="auth-shell">
+        <div className="auth-card">
           {challenge ? (
             <RecaptchaChallengeForm
               errorMessage={challengeError}
@@ -138,115 +165,100 @@ export default function Register() {
               onSubmit={handleChallengeSubmit}
             />
           ) : (
-          <>
-          <AuthHeader
-            title={t.register.title}
-            subtitle={t.register.subtitle}
-          />
-
-          <form className="space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-            {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
-
-            <div>
-              <label className="auth-label" htmlFor="username">
-                {t.register.usernameLabel}
-              </label>
-              <Input
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                error={errors.username?.message}
-                id="username"
-                placeholder={t.register.usernamePlaceholder}
-                {...register('username')}
-              />
-              <FormError id="username-error" message={errors.username?.message} />
-            </div>
-
-            <div>
-              <label className="auth-label" htmlFor="email">
-                {t.auth.email}
-              </label>
-              <Input
-                autoComplete="email"
-                error={errors.email?.message}
-                id="email"
-                placeholder={t.auth.emailPlaceholder}
-                type="email"
-                {...register('email')}
-              />
-              <FormError id="email-error" message={errors.email?.message} />
-            </div>
-
-            <div>
-              <label className="auth-label" htmlFor="password">
-                {t.auth.password}
-              </label>
-              <PasswordInput
-                autoComplete="new-password"
-                error={errors.password?.message}
-                id="password"
-                placeholder={t.auth.passwordPlaceholder}
-                {...register('password')}
-              />
-              <FormError id="password-error" message={errors.password?.message} />
-            </div>
-
-            <div>
-              <label className="auth-label" htmlFor="confirmPassword">
-                {t.register.confirmPasswordLabel}
-              </label>
-              <PasswordInput
-                autoComplete="new-password"
-                error={errors.confirmPassword?.message}
-                id="confirmPassword"
-                placeholder={t.register.confirmPasswordPlaceholder}
-                {...register('confirmPassword')}
-              />
-              <FormError id="confirmPassword-error" message={errors.confirmPassword?.message} />
-            </div>
-
-            <div>
-              <div className="flex items-start gap-3 rounded-lg border border-white/20 bg-white/10 p-3 text-sm text-white/85">
-                <input
-                  aria-describedby="terms-description"
-                  className="mt-1 h-4 w-4 rounded border-white/60 accent-cyan-200"
-                  id="terms"
-                  type="checkbox"
-                  {...register('terms')}
-                />
-                <p className="m-0" id="terms-description">
-                  <label className="cursor-pointer" htmlFor="terms">
-                    {t.register.terms1}
-                  </label>{' '}
-                  <Link className="font-bold text-white underline decoration-cyan-200/70 underline-offset-4 hover:text-cyan-100" to="/terms">
-                    {t.register.termsLink}
-                  </Link>{' '}
-                  {t.register.terms2}{' '}
-                  <Link className="font-bold text-white underline decoration-cyan-200/70 underline-offset-4 hover:text-cyan-100" to="/privacy">
-                    {t.register.privacyLink}
-                  </Link>
-                  .
-                </p>
+            <>
+              <div className="auth-crest">
+                <Seal symbol="✦" size={56} markSize={20} />
               </div>
-              <FormError message={errors.terms?.message} />
-            </div>
+              <h1>{t.register.title}</h1>
+              <p className="auth-sub">{t.register.subtitle}</p>
 
-            <LoadingButton className="w-full" isLoading={isSubmitting} loadingText={t.register.submitting} type="submit">
-              {t.register.submit}
-            </LoadingButton>
+              <form onSubmit={handleSubmit(onSubmit)} noValidate>
+                {errorMessage && (
+                  <div style={{ marginBottom: 18 }}>
+                    <Alert tone="error">{errorMessage}</Alert>
+                  </div>
+                )}
 
-            <p className="text-center text-sm text-white/75">
-              {t.register.hasAccount}{' '}
-              <Link className="font-bold text-white hover:text-cyan-100" to="/login">
-                {t.register.signIn}
-              </Link>
-            </p>
-          </form>
-          </>
+                <AuthField
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  error={errors.username?.message}
+                  id="username"
+                  label={t.register.usernameLabel}
+                  placeholder={t.register.usernamePlaceholder}
+                  {...register('username')}
+                />
+
+                <AuthField
+                  autoComplete="email"
+                  error={errors.email?.message}
+                  id="email"
+                  label={t.auth.email}
+                  placeholder={t.auth.emailPlaceholder}
+                  type="email"
+                  {...register('email')}
+                />
+
+                <AuthPasswordField
+                  autoComplete="new-password"
+                  error={errors.password?.message}
+                  id="password"
+                  label={t.auth.password}
+                  placeholder={t.auth.passwordPlaceholder}
+                  hint={
+                    <ul className="password-rules">
+                      {passwordRules.map((rule) => (
+                        <li className={rule.met ? 'rule met' : 'rule'} key={rule.label}>
+                          <span className="tick">{rule.met ? '✓' : '○'}</span>
+                          {rule.label}
+                        </li>
+                      ))}
+                    </ul>
+                  }
+                  {...register('password')}
+                />
+
+                <AuthPasswordField
+                  autoComplete="new-password"
+                  error={errors.confirmPassword?.message}
+                  id="confirmPassword"
+                  label={t.register.confirmPasswordLabel}
+                  placeholder={t.register.confirmPasswordPlaceholder}
+                  {...register('confirmPassword')}
+                />
+
+                <div className="field-row" style={{ alignItems: 'flex-start', marginBottom: 8 }}>
+                  <label style={{ alignItems: 'flex-start' }}>
+                    <input id="terms" type="checkbox" style={{ marginTop: 2 }} {...register('terms')} />
+                    <span>
+                      {t.register.terms1} <Link to="/terms">{t.register.termsLink}</Link> {t.register.terms2}{' '}
+                      <Link to="/privacy">{t.register.privacyLink}</Link>.
+                    </span>
+                  </label>
+                </div>
+                <FormError message={errors.terms?.message} />
+
+                <div style={{ marginTop: 16 }}>
+                  <RoyalButton
+                    block
+                    disabled={!termsAccepted}
+                    isLoading={isSubmitting}
+                    loadingText={t.register.submitting}
+                    type="submit"
+                  >
+                    {t.register.submit}
+                  </RoyalButton>
+                </div>
+
+                <p className="auth-footer" style={{ marginTop: 22 }}>
+                  {t.register.hasAccount} <Link to="/login">{t.register.signIn}</Link>
+                </p>
+              </form>
+            </>
           )}
-        </AuthCard>
-      </main>
-    </PublicLayout>
+        </div>
+      </div>
+    </div>
   )
 }

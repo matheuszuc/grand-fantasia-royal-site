@@ -1,4 +1,6 @@
-export const supportDiscordUrl = 'https://discord.gg/A5BYsGEXWb'
+import { BRAND } from '../config/brand'
+
+export const supportDiscordUrl = BRAND.discord
 
 // Espelhos (mirrors) alternativos do cliente do servidor no Google Drive. O jogador
 // pode escolher qualquer um caso o outro esteja lento ou fora do ar.

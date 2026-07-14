@@ -1,8 +1,8 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import type { InputHTMLAttributes } from 'react'
 import Input from './Input'
 
-type PasswordInputProps = InputHTMLAttributes<HTMLInputElement> & {
+type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   error?: string
 }
 
@@ -19,7 +19,7 @@ export default function PasswordInput({ error, ...props }: PasswordInputProps) {
       />
       <button
         aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
-        className="absolute right-4 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-slate-700 transition hover:bg-slate-900/10"
+        className="gfr-focus-ring absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-[var(--gfr-color-silver-300)] transition hover:bg-[rgba(244,247,251,.08)] hover:text-[var(--gfr-color-gold-400)]"
         onClick={() => setVisible((current) => !current)}
         type="button"
       >
@@ -28,3 +28,4 @@ export default function PasswordInput({ error, ...props }: PasswordInputProps) {
     </div>
   )
 }
+

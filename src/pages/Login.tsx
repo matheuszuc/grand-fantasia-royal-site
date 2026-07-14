@@ -2,16 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import AuthCard from '../components/auth/AuthCard'
-import AuthHeader from '../components/auth/AuthHeader'
-import FormError from '../components/auth/FormError'
+import AuthField from '../components/auth/AuthField'
+import AuthPasswordField from '../components/auth/AuthPasswordField'
 import RecaptchaChallengeForm from '../components/auth/RecaptchaChallengeForm'
 import { executeRecaptcha, isRecaptchaRequired } from '../components/auth/recaptchaV3'
-import PublicLayout from '../components/layout/PublicLayout'
+import Header from '../components/layout/Header'
 import Alert from '../components/ui/Alert'
-import Input from '../components/ui/Input'
-import LoadingButton from '../components/ui/LoadingButton'
-import PasswordInput from '../components/ui/PasswordInput'
+import { RoyalButton, Seal } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { loginSchema } from '../features/auth/schemas/loginSchema'
@@ -44,6 +41,8 @@ export default function Login() {
   const [challengeError, setChallengeError] = useState<string>()
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
+  // Visual-only preference (no backend field yet); kept controlled for the UI.
+  const [keepConnected, setKeepConnected] = useState(true)
 
   useEffect(() => {
     if (resendCooldown <= 0) {
@@ -205,9 +204,11 @@ export default function Login() {
   }
 
   return (
-    <PublicLayout variant="auth">
-      <main className="auth-main">
-        <AuthCard>
+    <div className="gfr">
+      <div className="starfield" />
+      <Header />
+      <div className="auth-shell">
+        <div className="auth-card">
           {challenge ? (
             <RecaptchaChallengeForm
               errorMessage={challengeError}
@@ -219,120 +220,123 @@ export default function Login() {
               onSubmit={handleChallengeSubmit}
             />
           ) : (
-          <>
-          <AuthHeader
-            title={t.login.title}
-            subtitle={t.login.subtitle}
-          />
+            <>
+              <div className="auth-crest">
+                <Seal symbol="✦" size={56} markSize={20} />
+              </div>
+              <h1>{t.login.title}</h1>
+              <p className="auth-sub">{t.login.subtitle}</p>
 
-          <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
-            {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
-            {resendMessage && <Alert tone="success">{resendMessage}</Alert>}
+              <form onSubmit={handleSubmit(onSubmit)} noValidate>
+                {errorMessage && (
+                  <div style={{ marginBottom: 18 }}>
+                    <Alert tone="error">{errorMessage}</Alert>
+                  </div>
+                )}
+                {resendMessage && (
+                  <div style={{ marginBottom: 18 }}>
+                    <Alert tone="success">{resendMessage}</Alert>
+                  </div>
+                )}
 
-            <div>
-              <label className="auth-label" htmlFor="email">
-                {t.auth.email}
-              </label>
-              <Input
-                autoComplete="email"
-                error={errors.email?.message}
-                id="email"
-                placeholder={t.auth.emailPlaceholder}
-                type="email"
-                {...register('email')}
-              />
-              <FormError id="email-error" message={errors.email?.message} />
-            </div>
+                <AuthField
+                  autoComplete="email"
+                  error={errors.email?.message}
+                  id="email"
+                  label={t.auth.email}
+                  placeholder={t.auth.emailPlaceholder}
+                  type="email"
+                  {...register('email')}
+                />
 
-            <div>
-              <label className="auth-label" htmlFor="password">
-                {t.auth.password}
-              </label>
-              <PasswordInput
-                autoComplete="current-password"
-                error={errors.password?.message}
-                id="password"
-                placeholder={t.auth.passwordPlaceholder}
-                {...register('password')}
-              />
-              <FormError id="password-error" message={errors.password?.message} />
-            </div>
+                <AuthPasswordField
+                  autoComplete="current-password"
+                  error={errors.password?.message}
+                  id="password"
+                  label={t.auth.password}
+                  placeholder={t.auth.passwordPlaceholder}
+                  {...register('password')}
+                />
 
-            <div className="flex items-center justify-end text-sm">
-              <Link className="font-semibold text-cyan-100 hover:text-white" to="/forgot-password">
-                {t.login.forgotPassword}
-              </Link>
-            </div>
-
-            <LoadingButton className="w-full" isLoading={isSubmitting} loadingText={t.login.submitting} type="submit">
-              {t.login.submit}
-            </LoadingButton>
-
-            {unverifiedEmail && (
-              <div className="space-y-3 rounded-lg border border-white/20 bg-white/5 p-4">
-                <p className="text-sm text-white/85">{t.login.verifyCodeInstruction}</p>
-
-                <div>
-                  <label className="auth-label" htmlFor="login-verification-code">
-                    {t.login.verifyCodeLabel}
+                <div className="field-row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={keepConnected}
+                      onChange={(event) => setKeepConnected(event.target.checked)}
+                    />
+                    Manter conectado
                   </label>
-                  <input
-                    autoComplete="one-time-code"
-                    className="min-h-12 w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-center text-lg font-black tracking-[0.24em] text-white outline-none transition placeholder:text-white/35 focus:border-cyan-200"
-                    disabled={isVerifyingCode}
-                    id="login-verification-code"
-                    inputMode="numeric"
-                    maxLength={8}
-                    onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
-                    placeholder="000000"
-                    value={verificationCode}
-                  />
+                  <Link to="/forgot-password">{t.login.forgotPassword}</Link>
                 </div>
 
-                <LoadingButton
-                  className="w-full"
-                  disabled={isVerifyingCode || !verificationCode.trim()}
-                  isLoading={isVerifyingCode}
-                  loadingText={t.login.verifyCodeSubmitting}
-                  onClick={handleVerifyCode}
-                  type="button"
-                >
-                  {t.login.verifyCodeButton}
-                </LoadingButton>
+                <RoyalButton block isLoading={isSubmitting} loadingText={t.login.submitting} type="submit">
+                  {t.login.submit}
+                </RoyalButton>
 
-                <LoadingButton
-                  className="w-full"
-                  disabled={isResendingVerification || resendCooldown > 0}
-                  isLoading={isResendingVerification}
-                  loadingText={t.login.resending}
-                  onClick={handleResendVerification}
-                  type="button"
-                >
-                  {resendCooldown > 0
-                    ? `${t.login.resendIn} ${resendCooldown}s`
-                    : t.login.resendEmail}
-                </LoadingButton>
-              </div>
-            )}
+                {unverifiedEmail && (
+                  <div style={{ marginTop: 18 }} className="field-group">
+                    <p style={{ fontSize: 13, color: 'var(--parchment-dim)', marginBottom: 10 }}>
+                      {t.login.verifyCodeInstruction}
+                    </p>
+                    <label htmlFor="login-verification-code">{t.login.verifyCodeLabel}</label>
+                    <input
+                      autoComplete="one-time-code"
+                      className="gfr-input mono"
+                      style={{ textAlign: 'center', letterSpacing: '0.24em', fontSize: 18 }}
+                      disabled={isVerifyingCode}
+                      id="login-verification-code"
+                      inputMode="numeric"
+                      maxLength={8}
+                      onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                      placeholder="000000"
+                      value={verificationCode}
+                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+                      <RoyalButton
+                        block
+                        disabled={isVerifyingCode || !verificationCode.trim()}
+                        isLoading={isVerifyingCode}
+                        loadingText={t.login.verifyCodeSubmitting}
+                        onClick={handleVerifyCode}
+                        type="button"
+                      >
+                        {t.login.verifyCodeButton}
+                      </RoyalButton>
+                      <RoyalButton
+                        block
+                        variant="ghost"
+                        disabled={isResendingVerification || resendCooldown > 0}
+                        isLoading={isResendingVerification}
+                        loadingText={t.login.resending}
+                        onClick={handleResendVerification}
+                        type="button"
+                      >
+                        {resendCooldown > 0 ? `${t.login.resendIn} ${resendCooldown}s` : t.login.resendEmail}
+                      </RoyalButton>
+                    </div>
+                  </div>
+                )}
 
-            <p className="text-center text-sm text-white/75">
-              {t.login.noAccount}{' '}
-              <Link className="font-bold text-white hover:text-cyan-100" to="/register">
-                {t.login.signUp}
-              </Link>
-            </p>
+                <div className="auth-divider">
+                  <div className="line" />
+                  <span>ou</span>
+                  <div className="line" />
+                </div>
 
-            <p className="text-center text-sm text-white/75">
-              {t.login.oldAccount}{' '}
-              <Link className="font-bold text-white hover:text-cyan-100" to="/atualizar-conta">
-                {t.login.updateAccount}
-              </Link>
-            </p>
-          </form>
-          </>
+                <p className="auth-footer">
+                  {t.login.noAccount} <Link to="/register">{t.login.signUp}</Link>
+                </p>
+
+                <p className="auth-legal">
+                  Ao entrar, você concorda com os <Link to="/terms">Termos de Uso</Link> e a{' '}
+                  <Link to="/privacy">Política de Privacidade</Link> do Reino.
+                </p>
+              </form>
+            </>
           )}
-        </AuthCard>
-      </main>
-    </PublicLayout>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -204,7 +204,7 @@ function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
       const result = await simulateApprovedPayment(order.order.orderNumber)
       await refreshOrderStatus()
       window.dispatchEvent(
-        new CustomEvent('site-universe:payment-updated', {
+        new CustomEvent('grand-fantasia-royal:payment-updated', {
           detail: {
             orderNumber: order.order.orderNumber,
           },

@@ -1,0 +1,62 @@
+:root {
+  /* --- Grand Fantasia Royal palette (canonical, prototype names) --- */
+  --midnight: #0a0e1f;
+  --midnight-2: #0f1530;
+  --panel: #131a3a;
+  --panel-2: #182050;
+  --gold: #c9a227;
+  --gold-bright: #f0d264;
+  --gold-dim: #8a742c;
+  --crystal: #6fd6e8;
+  --crystal-dim: #3d7a8a;
+  --parchment: #ede3cb;
+  --parchment-dim: #a89f88;
+  --ink: #050710;
+  --hairline: rgba(201, 162, 39, 0.28);
+
+  /* --- Legacy --gfr-* tokens remapped onto the Royal palette so existing
+     components (royal.* Tailwind classes) inherit the new look. --- */
+  --gfr-color-ink: var(--ink);
+  --gfr-color-navy-900: var(--midnight);
+  --gfr-color-navy-800: var(--panel);
+  --gfr-color-navy-700: var(--panel-2);
+  --gfr-color-royal-700: var(--crystal-dim);
+  --gfr-color-royal-500: var(--crystal);
+  --gfr-color-crystal-500: var(--crystal);
+  --gfr-color-crystal-300: var(--crystal);
+  --gfr-color-gold-500: var(--gold);
+  --gfr-color-gold-400: var(--gold-bright);
+  --gfr-color-bronze-500: var(--gold-dim);
+  --gfr-color-silver-300: var(--parchment-dim);
+  --gfr-color-white-soft: var(--parchment);
+  --gfr-color-text-muted: var(--parchment-dim);
+  --gfr-color-success-500: #37b679;
+  --gfr-color-warning-500: #e3a93b;
+  --gfr-color-danger-500: #d94a4a;
+  --gfr-color-info-500: var(--crystal);
+
+  /* --- Typography --- */
+  --gfr-font-display: 'Cinzel', Georgia, serif;
+  --gfr-font-body: 'Spectral', Georgia, serif;
+  --gfr-font-decorative: 'Cinzel Decorative', 'Cinzel', serif;
+  --gfr-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --gfr-radius-sm: .375rem;
+  --gfr-radius-md: .5rem;
+  --gfr-radius-lg: .625rem;
+  --gfr-shadow-panel: 0 18px 50px rgba(0, 0, 0, .38);
+  --gfr-shadow-gold: 0 0 28px rgba(201, 162, 39, .22);
+  --gfr-shadow-crystal: 0 0 32px rgba(111, 214, 232, .2);
+  --gfr-gradient-page: linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 100%);
+  --gfr-gradient-panel: linear-gradient(160deg, var(--panel-2), var(--panel));
+  --gfr-gradient-gold: linear-gradient(160deg, var(--gold-bright), var(--gold) 70%);
+  --gfr-gradient-crystal: linear-gradient(135deg, var(--crystal), var(--crystal-dim));
+  --gfr-duration-fast: 140ms;
+  --gfr-duration-normal: 220ms;
+  --gfr-duration-slow: 360ms;
+  --gfr-ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --gfr-ease-entrance: cubic-bezier(.16, 1, .3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

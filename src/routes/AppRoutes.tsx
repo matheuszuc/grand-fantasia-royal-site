@@ -1,142 +1,70 @@
+﻿import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import AdminAuditLogs from '../pages/AdminAuditLogs'
-import AdminDashboard from '../pages/AdminDashboard'
-import AdminGameDeliveries from '../pages/AdminGameDeliveries'
-import AdminOrders from '../pages/AdminOrders'
-import AdminRankingChampions from '../pages/AdminRankingChampions'
-import AdminUsers from '../pages/AdminUsers'
-import ForgotPassword from '../pages/ForgotPassword'
-import Home from '../pages/Home'
-import Download from '../pages/Download'
-import HallDaFama from '../pages/HallDaFama'
-import Login from '../pages/Login'
-import NotFound from '../pages/NotFound'
-import PrivacyPolicy from '../pages/PrivacyPolicy'
-import Register from '../pages/Register'
-import ResetPassword from '../pages/ResetPassword'
-import TermsOfUse from '../pages/TermsOfUse'
-import UpdateLegacyAccount from '../pages/UpdateLegacyAccount'
-import UserDashboard from '../pages/UserDashboard'
-import UserRewardScale from '../pages/UserRewardScale'
-import UserStore from '../pages/UserStore'
-import VerifyEmail from '../pages/VerifyEmail'
+import { Loading } from '../components/ui'
 import AdminRoute from './AdminRoute'
 import ProtectedRoute from './ProtectedRoute'
+import PublicOnlyRoute from './PublicOnlyRoute'
+
+const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs'))
+const AdminDashboard = lazy(() => import('../pages/AdminDashboard'))
+const AdminGameDeliveries = lazy(() => import('../pages/AdminGameDeliveries'))
+const AdminOrders = lazy(() => import('../pages/AdminOrders'))
+const AdminRankingChampions = lazy(() => import('../pages/AdminRankingChampions'))
+const AdminUsers = lazy(() => import('../pages/AdminUsers'))
+const ForgotPassword = lazy(() => import('../pages/ForgotPassword'))
+const LandingPage = lazy(() => import('../pages/LandingPage'))
+const Download = lazy(() => import('../pages/Download'))
+const HallDaFama = lazy(() => import('../pages/HallDaFama'))
+const Login = lazy(() => import('../pages/Login'))
+const NotFound = lazy(() => import('../pages/NotFound'))
+const PrivacyPolicy = lazy(() => import('../pages/PrivacyPolicy'))
+const Register = lazy(() => import('../pages/Register'))
+const ResetPassword = lazy(() => import('../pages/ResetPassword'))
+const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
+const UserAccount = lazy(() => import('../pages/UserAccount'))
+const UserDashboard = lazy(() => import('../pages/UserDashboard'))
+const UserRewardScale = lazy(() => import('../pages/UserRewardScale'))
+const UserStore = lazy(() => import('../pages/UserStore'))
+const VerifyEmail = lazy(() => import('../pages/VerifyEmail'))
+
+function RouteFallback() {
+  return <div className="grid min-h-screen place-items-center bg-[var(--gfr-gradient-page)] text-[var(--gfr-color-white-soft)]"><Loading /></div>
+}
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/download" element={<Download />} />
-      <Route path="/hall-da-fama" element={<HallDaFama />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
-      <Route path="/verificar-email" element={<VerifyEmail />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/atualizar-conta" element={<UpdateLegacyAccount />} />
-      <Route path="/terms" element={<TermsOfUse />} />
-      <Route path="/privacy" element={<PrivacyPolicy />} />
-
-      <Route
-        path="/admin"
-        element={
-          <AdminRoute>
-            <AdminDashboard />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/users"
-        element={
-          <AdminRoute>
-            <AdminUsers />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/orders"
-        element={
-          <AdminRoute>
-            <AdminOrders />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/game-deliveries"
-        element={
-          <AdminRoute>
-            <AdminGameDeliveries />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/audit-logs"
-        element={
-          <AdminRoute>
-            <AdminAuditLogs />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/champions"
-        element={
-          <AdminRoute>
-            <AdminRankingChampions />
-          </AdminRoute>
-        }
-      />
-
-      <Route
-        path="/painel"
-        element={
-          <ProtectedRoute>
-            <UserDashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/painel/loja"
-        element={
-          <ProtectedRoute>
-            <UserStore />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/painel/recompensas"
-        element={
-          <ProtectedRoute>
-            <UserRewardScale />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <UserDashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dashboard/store"
-        element={
-          <ProtectedRoute>
-            <UserStore />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/dashboard/rewards"
-        element={
-          <ProtectedRoute>
-            <UserRewardScale />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/download" element={<Download />} />
+        <Route path="/hall-da-fama" element={<HallDaFama />} />
+        <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
+        <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
+        <Route path="/registro" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/verificar-email" element={<VerifyEmail />} />
+        <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} />
+        <Route path="/recuperar-senha" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} />
+        <Route path="/reset-password" element={<PublicOnlyRoute><ResetPassword /></PublicOnlyRoute>} />
+        <Route path="/redefinir-senha" element={<PublicOnlyRoute><ResetPassword /></PublicOnlyRoute>} />
+        <Route path="/terms" element={<TermsOfUse />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+        <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
+        <Route path="/admin/game-deliveries" element={<AdminRoute><AdminGameDeliveries /></AdminRoute>} />
+        <Route path="/admin/audit-logs" element={<AdminRoute><AdminAuditLogs /></AdminRoute>} />
+        <Route path="/admin/champions" element={<AdminRoute><AdminRankingChampions /></AdminRoute>} />
+        <Route path="/painel" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
+        <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
+        <Route path="/painel/recompensas" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
+        <Route path="/painel/escala" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
+        <Route path="/painel/conta" element={<ProtectedRoute><UserAccount /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
+        <Route path="/dashboard/store" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
+        <Route path="/dashboard/rewards" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   )
 }

@@ -1,8 +1,10 @@
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
+import { royalAssets } from '../../../assets/royalAssets'
 import { useTranslation } from '../../../i18n'
 import {
   getRewardTierPublicTitle,
+  getRewardTierRankNumber,
   type RewardTier,
   type RewardTierStatus,
 } from '../../../data/rewardTiers'
@@ -13,6 +15,23 @@ const statusClasses: Record<RewardTierStatus, string> = {
   claimed: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
   delivery_pending: 'border-amber-200/45 bg-amber-200/12 text-amber-50',
   delivered: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
+}
+
+const rankCrystalImages = [
+  royalAssets.crystals.blue,
+  royalAssets.crystals.gold,
+  royalAssets.crystals.purple,
+]
+
+function getRankCrystal(rankNumber: string) {
+  const index = Math.max(Number(rankNumber) - 1, 0)
+  return rankCrystalImages[index % rankCrystalImages.length]
+}
+
+function getRewardImage(status: RewardTierStatus) {
+  if (status === 'claimed' || status === 'delivered' || status === 'delivery_pending') return royalAssets.rewards.chest
+  if (status === 'eligible') return royalAssets.rewards.coins
+  return royalAssets.rewards.item
 }
 
 type RewardTierCardProps = {
@@ -31,6 +50,7 @@ export default function RewardTierCard({
   const { t, formatAmount } = useTranslation()
   const canClaim = tier.status === 'eligible'
   const rankTitle = getRewardTierPublicTitle(tier)
+  const rankNumber = getRewardTierRankNumber(tier)
 
   const statusLabels: Record<RewardTierStatus, string> = {
     locked: t.rewards.statusLocked,
@@ -60,7 +80,12 @@ export default function RewardTierCard({
   const goalLabel = t.rewards.goal.replace('{amount}', formatAmount(tier.requiredUpTotal))
 
   return (
-    <Card className="p-5">
+    <Card className={`reward-tier-card reward-tier-card--${tier.status} p-5`}>
+      <div className="reward-tier-card__crown" aria-hidden="true">
+        <img src={getRankCrystal(rankNumber)} alt="" />
+        <span>{rankNumber}</span>
+      </div>
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="panel-card-title">{rankTitle}</h2>
@@ -72,7 +97,7 @@ export default function RewardTierCard({
       </div>
 
       <div className="reward-item-slot mt-5">
-        <i className="bx bx-gift text-3xl" aria-hidden="true" />
+        <img className="reward-item-slot__image" src={getRewardImage(tier.status)} alt="" />
         <span>{getRewardSummary()}</span>
       </div>
 
