@@ -1,17 +1,22 @@
-import { Link } from 'react-router-dom'
+﻿import { Link } from 'react-router-dom'
+import { supportDiscordUrl } from '../../data/siteLinks'
+import { BRAND } from '../../config/brand'
+import { RoyalIcon } from '../icons'
 
 export default function Footer() {
   return (
-    <footer className="relative z-10 border-t border-white/10 bg-black/70 px-6 py-5 text-sm text-white/70">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
-        <p>Grand Fantasia Universe. Uma nova jornada começa aqui.</p>
-        <nav className="flex flex-wrap justify-center gap-4" aria-label="Links legais">
-          <Link className="font-semibold hover:text-white" to="/terms">
-            Termos de Uso
-          </Link>
-          <Link className="font-semibold hover:text-white" to="/privacy">
-            Política de Privacidade
-          </Link>
+    <footer className="gfr-footer">
+      <div className="gfr-footer-inner">
+        <div>
+          <Link className="gfr-footer-brand" to="/"><img className="gfr-brand-logo" src={BRAND.logo} alt="" /><span>Grand Fantasia Royal</span></Link>
+          <p>Portal oficial premium para sua jornada MMORPG.</p>
+        </div>
+        <nav className="gfr-footer-nav" aria-label="Links institucionais">
+          <Link to="/download">Download</Link>
+          <Link to="/hall-da-fama">Hall da Fama</Link>
+          <Link to="/terms">Termos de Uso</Link>
+          <Link to="/privacy">Política de Privacidade</Link>
+          <a href={supportDiscordUrl} rel="noopener noreferrer" target="_blank"><RoyalIcon name="discord" size="sm" />Discord</a>
         </nav>
       </div>
     </footer>

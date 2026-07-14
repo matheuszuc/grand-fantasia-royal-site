@@ -1,4 +1,5 @@
 import Card from '../../../components/ui/Card'
+import { royalAssets } from '../../../assets/royalAssets'
 import { useTranslation } from '../../../i18n'
 
 type CycleProgressProps = {
@@ -23,15 +24,17 @@ export default function CycleProgress({
   const progressAriaLabel = `${t.rewards.progressTitle}: ${progress}%`
 
   return (
-    <Card className="p-5">
+    <Card className="cycle-progress-card p-5">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-center">
         <div>
+          <img className="cycle-progress-card__emblem" src={royalAssets.crystals.blue} alt="" />
           <h2 className="panel-card-title">{t.rewards.progressTitle}</h2>
           <strong className="mt-2 block text-2xl text-white">{progressSummary}</strong>
           <p className="mt-3 text-sm leading-relaxed text-white/68">{t.rewards.progressNote}</p>
         </div>
 
-        <div className="rounded-lg border border-white/15 bg-white/[0.08] p-4">
+        <div className="cycle-progress-next">
+          <img src={royalAssets.rewards.chest} alt="" />
           <p className="text-xs font-black uppercase text-white/60">{t.rewards.nextRank}</p>
           <strong className="mt-1 block text-xl text-white">{nextRankName}</strong>
           <span className="mt-2 block text-sm font-bold text-cyan-100">{missingLabel}</span>

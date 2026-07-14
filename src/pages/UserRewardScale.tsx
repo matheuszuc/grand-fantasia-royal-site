@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
+import { royalAssets } from '../assets/royalAssets'
 import CycleProgress from '../features/user-panel/components/CycleProgress'
 import RewardTierCard from '../features/user-panel/components/RewardTierCard'
 import RewardTierDetailsModal from '../features/user-panel/components/RewardTierDetailsModal'
@@ -53,10 +54,10 @@ export default function UserRewardScale() {
       void loadScale()
     }
 
-    window.addEventListener('site-universe:payment-updated', refreshScaleAfterPayment)
+    window.addEventListener('grand-fantasia-royal:payment-updated', refreshScaleAfterPayment)
 
     return () => {
-      window.removeEventListener('site-universe:payment-updated', refreshScaleAfterPayment)
+      window.removeEventListener('grand-fantasia-royal:payment-updated', refreshScaleAfterPayment)
     }
   }, [])
 
@@ -80,20 +81,19 @@ export default function UserRewardScale() {
     <AuthenticatedLayout>
       <main className="panel-main">
         <section className="panel-hero">
-          <p className="panel-hero-kicker">{t.rewards.scaleKicker}</p>
-          <h1>{t.rewards.scaleTitle}</h1>
-          <p>{t.rewards.scaleDescription}</p>
-          <p className="reward-youtube-note">
-            {t.rewards.youtubeNote}{' '}
-            <a
-              href="https://youtube.com/@life_gx?si=uPc3KTTt9uHIXSzM"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {t.rewards.youtubeLinkLabel}
-            </a>
-            .
-          </p>
+          <div>
+            <p className="panel-hero-kicker">{t.rewards.scaleKicker}</p>
+            <h1>{t.rewards.scaleTitle}</h1>
+            <p>{t.rewards.scaleDescription}</p>
+            <p className="reward-youtube-note">
+              {t.rewards.youtubeNote}{' '}
+              <a href="https://youtube.com/@life_gx?si=uPc3KTTt9uHIXSzM" rel="noopener noreferrer" target="_blank">
+                {t.rewards.youtubeLinkLabel}
+              </a>
+              .
+            </p>
+          </div>
+          <img className="panel-hero-art" src={royalAssets.rewards.chest} alt="" />
         </section>
 
         {errorMessage && (

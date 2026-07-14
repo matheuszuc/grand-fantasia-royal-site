@@ -1,0 +1,10 @@
+﻿.gfr-focus-ring { outline: 2px solid transparent; outline-offset: 2px; }
+.gfr-focus-ring:focus-visible { outline-color: var(--gfr-color-crystal-500); box-shadow: 0 0 0 4px rgba(53,185,255,.18); }
+.gfr-fade-in { animation: gfrFadeIn var(--gfr-duration-slow) var(--gfr-ease-entrance) both; }
+.gfr-slide-up { animation: gfrSlideUp var(--gfr-duration-slow) var(--gfr-ease-entrance) both; }
+.gfr-scale-hover { transition: transform var(--gfr-duration-normal) var(--gfr-ease-standard), border-color var(--gfr-duration-normal) var(--gfr-ease-standard), box-shadow var(--gfr-duration-normal) var(--gfr-ease-standard); }
+.gfr-scale-hover:hover { transform: translateY(-2px) scale(1.01); }
+.gfr-loading-spin { animation: gfrSpin 900ms linear infinite; }
+@keyframes gfrFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gfrSlideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes gfrSpin { to { transform: rotate(360deg); } }

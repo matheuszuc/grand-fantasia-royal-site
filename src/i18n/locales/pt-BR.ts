@@ -146,6 +146,20 @@ export type Translations = {
   home: {
     featuredClass: string; createAccount: string; signIn: string; download: string
     panelFallback: string; panelPrefix: string; prevClass: string; nextClass: string
+    heroEyebrow: string; heroTitle: string; heroSubtitle: string; heroActionsLabel: string
+    heroPanelLabel: string; heroPanelKicker: string; heroPanelTitle: string; heroPanelText: string
+    continueLabel: string; rewardsCta: string; rewardsGuestCta: string; adminCta: string
+    introEyebrow: string; introTitle: string; introText: string
+    introFeatures: Array<{ title: string; text: string }>
+    newsEyebrow: string; newsTitle: string; newsSubtitle: string; newsPlaceholderAction: string
+    newsItems: Array<{ category: string; date: string; title: string; summary: string }>
+    downloadEyebrow: string; downloadTitle: string; downloadText: string; downloadCta: string; discordCta: string
+    classesEyebrow: string; classesTitle: string; classesSubtitle: string; classSelectorLabel: string; classSelectorItemLabel: string
+    rewardsEyebrow: string; rewardsTitle: string; rewardsText: string; rewardsTrackLabel: string
+    rewardSteps: Array<{ eyebrow: string; title: string; text: string }>
+    rankingEyebrow: string; rankingTitle: string; rankingText: string; rankingPodiumLabel: string; rankingCta: string
+    rankingCards: Array<{ eyebrow: string; title: string; text: string }>
+    communityEyebrow: string; communityTitle: string; communityText: string
   }
   validation: {
     emailRequired: string; emailInvalid: string; passwordRequired: string
@@ -203,7 +217,7 @@ const ptBR: Translations = {
   },
 
   login: {
-    title: 'Universe Login',
+    title: 'Login Royal',
     subtitle: 'Entre com seu e-mail e senha para acessar sua conta.',
     forgotPassword: 'Esqueci a senha',
     submit: 'Login',
@@ -225,10 +239,10 @@ const ptBR: Translations = {
   },
 
   register: {
-    title: 'Registro Universe',
-    subtitle: 'Crie sua conta para começar sua jornada no Site Universe.',
+    title: 'Registro Royal',
+    subtitle: 'Crie sua conta para começar sua jornada no Grand Fantasia Royal.',
     usernameLabel: 'Nome de usuário',
-    usernamePlaceholder: 'universeplayer',
+    usernamePlaceholder: 'royalplayer',
     usernameLowercaseNotice: 'Convertemos para minúsculas: o login do jogo diferencia maiúsculas de minúsculas.',
     confirmPasswordLabel: 'Confirmar senha',
     confirmPasswordPlaceholder: 'Repita a senha',
@@ -309,7 +323,7 @@ const ptBR: Translations = {
     submit: 'Continuar',
     submitting: 'Validando...',
     step2Title: 'Finalizar atualização da conta',
-    step2Subtitle: 'Adicione um e-mail e defina uma nova senha para sua conta no Site Universe.',
+    step2Subtitle: 'Adicione um e-mail e defina uma nova senha para sua conta no Grand Fantasia Royal.',
     accountFound: 'Conta encontrada:',
     emailLabel: 'E-mail',
     emailPlaceholder: 'seuemail@exemplo.com',
@@ -353,7 +367,7 @@ const ptBR: Translations = {
     homeLink: 'Home',
     loading: 'Carregando painel...',
     loadError: 'Não foi possível carregar os dados do painel.',
-    dashboardKicker: 'Site Universe',
+    dashboardKicker: 'Grand Fantasia Royal',
     dashboardTitle: 'Painel do jogador',
     dashboardSubtitle: 'Acompanhe os dados reais da sua conta, o status de verificação do e-mail e atalhos informativos da área do jogador.',
   },
@@ -452,7 +466,7 @@ const ptBR: Translations = {
     panelTitle: 'Painel Admin',
     validating: 'Validando acesso admin...',
     accessDenied: 'Acesso negado.',
-    baseKicker: 'Site Universe',
+    baseKicker: 'Grand Fantasia Royal',
     baseTitle: 'Base Admin',
     baseSubtitle: 'Área inicial para administração segura dos fluxos do site.',
     sessionKicker: 'Sessão admin',
@@ -535,9 +549,69 @@ const ptBR: Translations = {
     panelFallback: 'Ir para o painel',
     panelPrefix: 'Painel de',
     prevClass: 'Classe anterior',
-    nextClass: 'Próxima classe',
+    nextClass: 'Proxima classe',
+    heroEyebrow: 'Portal oficial MMORPG',
+    heroTitle: 'Grand Fantasia Royal',
+    heroSubtitle: 'Uma aventura de fantasia medieval com progressao, comunidade e batalhas para quem quer viver uma nova jornada em Saphael.',
+    heroActionsLabel: 'Acoes principais da Home',
+    heroPanelLabel: 'Destaque visual do Grand Fantasia Royal',
+    heroPanelKicker: 'Mundo em preparacao',
+    heroPanelTitle: 'Magia, cristais e reinos em conflito',
+    heroPanelText: 'Espaco reservado para a arte oficial. A composicao ja esta preparada para receber key art, personagens ou uma cena do mundo.',
+    continueLabel: 'Continuar pela Home',
+    rewardsCta: 'Ver recompensas',
+    rewardsGuestCta: 'Entrar para ver recompensas',
+    adminCta: 'Painel admin',
+    introEyebrow: 'Boas-vindas',
+    introTitle: 'Um portal feito para a jornada Royal',
+    introText: 'Grand Fantasia Royal reune acesso rapido ao jogo, novidades, classes, ranking e recompensas em uma experiencia publica clara e premium.',
+    introFeatures: [
+      { title: 'Aventura', text: 'Uma apresentacao focada no mundo, nas classes e na sensacao de descoberta.' },
+      { title: 'Progressao', text: 'Chamadas para download, painel e recompensas sem expor dados privados na Home.' },
+      { title: 'Comunidade', text: 'Acesso facil ao Discord e aos pontos principais para novos e antigos jogadores.' },
+    ],
+    newsEyebrow: 'Noticias e eventos',
+    newsTitle: 'Atualizacoes em destaque',
+    newsSubtitle: 'Blocos provisorios preparados para futuros comunicados oficiais, sem depender de novas APIs.',
+    newsPlaceholderAction: 'Conteudo provisorio',
+    newsItems: [
+      { category: 'Comunicado', date: 'Em breve', title: 'Espaco para anuncio oficial', summary: 'Card reservado para noticias reais do servidor quando a comunicacao oficial for definida.' },
+      { category: 'Evento', date: 'Em breve', title: 'Espaco para evento futuro', summary: 'Estrutura visual pronta para divulgar eventos sem inventar recompensas ou datas.' },
+      { category: 'Guia', date: 'Em breve', title: 'Espaco para guia de jogadores', summary: 'Area preparada para orientar novos jogadores sobre download, conta e primeiros passos.' },
+    ],
+    downloadEyebrow: 'Comece agora',
+    downloadTitle: 'Baixe o cliente e entre no mundo Royal',
+    downloadText: 'A rota de download existente continua sendo a fonte oficial para acessar o cliente e os espelhos configurados.',
+    downloadCta: 'Ir para download',
+    discordCta: 'Entrar no Discord',
+    classesEyebrow: 'Experiencia de jogo',
+    classesTitle: 'Escolha seu estilo de combate',
+    classesSubtitle: 'As classes atuais foram reaproveitadas para apresentar possibilidades de jogo sem alterar regras ou dados do servidor.',
+    classSelectorLabel: 'Selecionar classe em destaque',
+    classSelectorItemLabel: 'Mostrar classe',
+    rewardsEyebrow: 'Escala de recompensas',
+    rewardsTitle: 'Progresso visual, recompensas no painel',
+    rewardsText: 'A Home apresenta a ideia da escala sem consultar dados privados, sem simular progresso real e sem chamar APIs autenticadas.',
+    rewardsTrackLabel: 'Etapas conceituais da escala de recompensas',
+    rewardSteps: [
+      { eyebrow: 'Etapa 1', title: 'Acumule progresso', text: 'Compras elegiveis alimentam a escala dentro do sistema existente.' },
+      { eyebrow: 'Etapa 2', title: 'Libere caixas', text: 'Os ranks e caixas continuam sendo controlados pelo painel autenticado.' },
+      { eyebrow: 'Etapa 3', title: 'Resgate com seguranca', text: 'O resgate permanece no fluxo protegido do usuario.' },
+    ],
+    rankingEyebrow: 'Hall da Fama',
+    rankingTitle: 'A vitrine dos melhores jogadores',
+    rankingText: 'Uma chamada institucional para o ranking completo, sem duplicar a implementacao da rota Hall da Fama.',
+    rankingPodiumLabel: 'Previa visual do top 3',
+    rankingCta: 'Ver Hall da Fama',
+    rankingCards: [
+      { eyebrow: 'Ouro', title: 'Top 1', text: 'Destaque visual reservado para o lider.' },
+      { eyebrow: 'Prata', title: 'Top 2', text: 'Espaco para a disputa de elite.' },
+      { eyebrow: 'Bronze', title: 'Top 3', text: 'Fechando o podio da comunidade.' },
+    ],
+    communityEyebrow: 'Comunidade',
+    communityTitle: 'Jogue acompanhado',
+    communityText: 'Acompanhe avisos, suporte e conversas da comunidade pelo canal ja configurado do projeto.',
   },
-
   validation: {
     emailRequired: 'E-mail obrigatório.',
     emailInvalid: 'Digite um e-mail válido.',

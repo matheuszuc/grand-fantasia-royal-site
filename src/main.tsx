@@ -1,8 +1,12 @@
-import React from 'react'
+﻿import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import './styles/theme.css'
+import './styles/tokens.css'
+import './styles/animations.css'
 import './styles/globals.css'
+import './styles/royal.css'
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
