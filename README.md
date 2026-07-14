@@ -1,4 +1,4 @@
-# Site Universe
+# Site Royal
 
 Frontend e backend do módulo inicial de autenticação do Site Universe.
 
