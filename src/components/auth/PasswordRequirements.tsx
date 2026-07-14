@@ -1,0 +1,19 @@
+import styles from './AuthForm.module.css'
+
+type PasswordRule = {
+  label: string
+  met: boolean
+}
+
+export default function PasswordRequirements({ rules }: { rules: PasswordRule[] }) {
+  return (
+    <ul className={styles.passwordRules} aria-label="Requisitos da senha">
+      {rules.map((rule) => (
+        <li className={rule.met ? styles.ruleMet : styles.rulePending} key={rule.label}>
+          <span aria-hidden="true">{rule.met ? 'OK' : '-'}</span>
+          {rule.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
