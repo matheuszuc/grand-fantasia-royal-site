@@ -22,6 +22,8 @@ const Register = lazy(() => import('../pages/Register'))
 const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
 const UserAccount = lazy(() => import('../pages/UserAccount'))
+const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
+const UserDailyLogin = lazy(() => import('../pages/UserDailyLogin'))
 const UserDashboard = lazy(() => import('../pages/UserDashboard'))
 const UserRewardScale = lazy(() => import('../pages/UserRewardScale'))
 const UserStore = lazy(() => import('../pages/UserStore'))
@@ -56,6 +58,8 @@ export default function AppRoutes() {
         <Route path="/admin/audit-logs" element={<AdminRoute><AdminAuditLogs /></AdminRoute>} />
         <Route path="/admin/champions" element={<AdminRoute><AdminRankingChampions /></AdminRoute>} />
         <Route path="/painel" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
+        <Route path="/painel/login-diario" element={<ProtectedRoute><UserDailyLogin /></ProtectedRoute>} />
+        <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
         <Route path="/painel/recompensas" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
         <Route path="/painel/escala" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />

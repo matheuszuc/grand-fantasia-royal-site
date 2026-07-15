@@ -38,8 +38,10 @@ type CpfModalProps = {
 // Pede o CPF antes de gerar o Pix: o Asaas exige cpfCnpj para criar o customer.
 // O valor nao e armazenado no banco (pendencia futura de LGPD).
 function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }: CpfModalProps) {
+  const { t } = useTranslation()
   const [cpf, setCpf] = useState('')
   const [cpfError, setCpfError] = useState<string>()
+  const isCpfReady = onlyDigits(cpf).length === 11
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -91,12 +93,12 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
         </button>
 
         <p className="panel-card-kicker">{storePackage.name}</p>
-        <h2 id="cpf-modal-title">Informe seu CPF</h2>
+        <h2 id="cpf-modal-title">{t.store.cpfTitle}</h2>
         <p>Digite seu CPF (somente números) para gerar o pagamento via Pix.</p>
 
         <form onSubmit={handleSubmit}>
           <div className="store-pix-copy">
-            <label htmlFor="cpf-input">CPF</label>
+            <label htmlFor="cpf-input">{t.store.cpfLabel}</label>
             <input
               autoFocus
               className="w-full rounded-lg border border-white/20 bg-white px-3 py-3 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-300"
@@ -120,11 +122,14 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
           )}
 
           <div className="store-order-actions">
-            <Button onClick={onClose} type="button" variant="secondary">
-              Cancelar
-            </Button>
-            <Button disabled={isCreating} type="submit" variant="primary">
-              {isCreating ? 'Gerando Pix...' : 'Continuar'}
+            <Button onClick={onClose} type="button" variant="secondary">{t.store.cancel}</Button>
+            <Button
+              className="purchase-cpf-continue"
+              disabled={isCreating || !isCpfReady}
+              type="submit"
+              variant="primary"
+            >
+              {isCreating ? t.store.generatingPix : t.store.continue}
             </Button>
           </div>
         </form>
@@ -245,8 +250,8 @@ function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
             <strong>{order.order.packageName || storePackage.name}</strong>
           </div>
           <div>
-            <span>{t.store.unicoinLabel}</span>
-            <strong>{formatApAmount(apAmount)} Unicoin</strong>
+            <span>{t.store.royalCoinLabel}</span>
+            <strong>{formatApAmount(apAmount)} Royal Coin</strong>
           </div>
           <div>
             <span>{t.store.valueLabel}</span>

@@ -1146,3 +1146,599 @@
   .app-header { min-height: auto; padding: 22px; }
   .dash-grid { grid-template-columns: 1fr; }
 }
+/* Daily Login mock page */
+.daily-login-page,
+.battle-pass-page {
+  display: grid;
+  gap: 22px;
+  padding-top: 0;
+}
+
+.daily-login-hero,
+.battle-pass-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(260px, 0.42fr);
+  gap: 24px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background:
+    linear-gradient(110deg, rgba(5, 7, 16, 0.9), rgba(19, 26, 58, 0.72)),
+    url('/assets/royal/backgrounds/panel-banner.png');
+  background-position: center;
+  background-size: cover;
+  padding: clamp(22px, 4vw, 34px);
+  box-shadow: 0 24px 58px rgba(0, 0, 0, 0.24);
+}
+
+.daily-login-hero {
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(260px, 0.42fr);
+}
+
+.daily-login-hero::after,
+.battle-pass-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 76% 28%, rgba(240, 210, 100, 0.15), transparent 0 18rem);
+}
+
+.daily-login-hero-copy,
+.daily-login-hero-art,
+.daily-login-hero-clock,
+.daily-login-progress-card,
+.battle-pass-hero-copy,
+.battle-pass-hero-art,
+.battle-pass-progress-panel {
+  position: relative;
+  z-index: 1;
+}
+
+.daily-login-kicker,
+.battle-pass-kicker {
+  margin: 0;
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.daily-login-hero h1,
+.battle-pass-hero h1 {
+  margin: 8px 0 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.daily-login-hero p:not(.daily-login-kicker),
+.battle-pass-hero p:not(.battle-pass-kicker) {
+  max-width: 42rem;
+  margin: 14px 0 0;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.daily-login-hero-copy > strong,
+.battle-pass-hero-copy > strong {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 18px;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  border-radius: 999px;
+  background: rgba(201, 162, 39, 0.1);
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 8px 12px;
+  text-transform: capitalize;
+}
+
+.daily-login-hero-copy > span {
+  display: block;
+  max-width: 42rem;
+  margin-top: 14px;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+}
+
+.daily-login-hero-art,
+.daily-login-hero-clock,
+.battle-pass-hero-art {
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+
+.daily-login-hero-clock {
+  width: clamp(92px, 10vw, 128px);
+  height: clamp(92px, 10vw, 128px);
+}
+
+.daily-login-clock-ring {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border: 1px solid rgba(240, 210, 100, 0.72);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(201, 162, 39, 0.2), transparent 0 35%),
+    radial-gradient(circle at 50% 50%, rgba(111, 214, 232, 0.08), transparent 0 66%),
+    rgba(5, 7, 16, 0.68);
+  box-shadow:
+    inset 0 0 0 6px rgba(201, 162, 39, 0.06),
+    inset 0 0 0 1px rgba(111, 214, 232, 0.14),
+    0 0 28px rgba(201, 162, 39, 0.2),
+    0 0 42px rgba(111, 214, 232, 0.08);
+}
+
+.daily-login-clock-symbol {
+  color: var(--gold-bright);
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(2.4rem, 5vw, 3.25rem);
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(240, 210, 100, 0.36);
+}
+
+.daily-login-clock-mark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--crystal);
+  box-shadow: 0 0 12px rgba(111, 214, 232, 0.48);
+}
+
+.daily-login-clock-mark--top {
+  top: 12px;
+}
+
+.daily-login-clock-mark--right {
+  right: 12px;
+}
+
+.daily-login-clock-mark--bottom {
+  bottom: 12px;
+}
+
+.daily-login-clock-mark--left {
+  left: 12px;
+}
+
+.daily-login-hero-art img,
+.battle-pass-hero-art {
+  width: clamp(110px, 14vw, 170px);
+  filter: drop-shadow(0 0 28px rgba(240, 210, 100, 0.25));
+}
+
+.daily-login-progress-card,
+.battle-pass-progress-panel {
+  display: grid;
+  align-self: center;
+  gap: 12px;
+  border: 1px solid rgba(201, 162, 39, 0.24);
+  border-radius: 14px;
+  background: rgba(10, 14, 31, 0.72);
+  padding: 18px;
+}
+
+.daily-login-progress-card span,
+.battle-pass-progress-panel span {
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.daily-login-progress-card strong,
+.battle-pass-progress-panel strong {
+  color: var(--parchment);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+}
+
+.daily-login-progress-track,
+.battle-pass-progress-track {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+}
+
+.daily-login-progress-track span,
+.battle-pass-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold-bright));
+}
+
+.battle-pass-progress-track--crystal span {
+  background: linear-gradient(90deg, var(--crystal-dim), var(--crystal));
+}
+
+.daily-login-message,
+.battle-pass-message {
+  min-height: 24px;
+  color: var(--gold-bright);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+}
+
+.daily-login-featured,
+.battle-pass-premium-banner,
+.battle-pass-premium-active,
+.daily-login-info,
+.battle-pass-info,
+.battle-pass-tabs {
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.daily-login-featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+  padding: 22px;
+}
+
+.daily-login-featured h2,
+.daily-login-info h2,
+.battle-pass-premium-banner h2,
+.battle-pass-info h2 {
+  margin: 8px 0 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.daily-login-featured strong,
+.daily-login-featured span {
+  display: block;
+  margin-top: 8px;
+  color: var(--parchment);
+}
+
+.daily-login-featured span {
+  color: var(--crystal);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.daily-login-featured img {
+  width: clamp(92px, 12vw, 142px);
+  filter: drop-shadow(0 0 22px rgba(111, 214, 232, 0.22));
+}
+
+.daily-login-featured button,
+.daily-login-reward-card button,
+.battle-pass-premium-banner button,
+.battle-pass-reward-card button {
+  margin-top: 14px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  color: var(--ink);
+  cursor: pointer;
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 10px 14px;
+  text-transform: uppercase;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+
+.daily-login-featured button:hover,
+.daily-login-reward-card button:hover,
+.battle-pass-premium-banner button:hover,
+.battle-pass-reward-card button:hover {
+  box-shadow: 0 0 20px rgba(201, 162, 39, 0.32);
+  transform: translateY(-1px);
+}
+
+.daily-login-grid,
+.battle-pass-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.daily-login-reward-card,
+.battle-pass-reward-card {
+  display: grid;
+  min-height: 210px;
+  gap: 8px;
+  justify-items: center;
+  border: 1px solid rgba(237, 227, 203, 0.1);
+  border-radius: 12px;
+  background: rgba(19, 26, 58, 0.86);
+  padding: 13px;
+  text-align: center;
+}
+
+.daily-login-reward-card--available,
+.battle-pass-reward-card--available {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px -8px rgba(201, 162, 39, 0.62);
+}
+
+.daily-login-reward-card--claimed,
+.battle-pass-reward-card--claimed {
+  border-color: rgba(111, 216, 154, 0.32);
+  background: rgba(64, 168, 96, 0.08);
+}
+
+.daily-login-reward-card--locked,
+.battle-pass-reward-card--locked,
+.battle-pass-reward-card--premium-required {
+  opacity: 0.62;
+}
+
+.battle-pass-reward-card--premium-required {
+  border-color: rgba(240, 210, 100, 0.26);
+  background: linear-gradient(180deg, rgba(201, 162, 39, 0.08), rgba(19, 26, 58, 0.86));
+}
+
+.daily-login-reward-top,
+.battle-pass-reward-level {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gold-bright);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.battle-pass-reward-level {
+  justify-content: center;
+  gap: 7px;
+}
+
+.battle-pass-reward-level span {
+  color: var(--parchment-dim);
+  font-size: 10px;
+}
+
+.daily-login-reward-image,
+.battle-pass-reward-image {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 14px rgba(111, 214, 232, 0.18));
+}
+
+.daily-login-reward-card--claimed .daily-login-reward-image,
+.battle-pass-reward-card--claimed .battle-pass-reward-image {
+  filter: grayscale(0.45) drop-shadow(0 0 10px rgba(111, 216, 154, 0.12));
+  opacity: 0.75;
+}
+
+.daily-login-reward-card h3,
+.battle-pass-reward-card h3 {
+  margin: 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.daily-login-reward-card p,
+.battle-pass-reward-card p {
+  margin: 0;
+  color: var(--crystal);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.daily-login-reward-state,
+.battle-pass-reward-state {
+  width: fit-content;
+  border: 1px solid rgba(237, 227, 203, 0.12);
+  border-radius: 999px;
+  color: var(--parchment-dim);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
+.daily-login-info,
+.battle-pass-info {
+  padding: 22px;
+}
+
+.daily-login-info ul,
+.battle-pass-info ul {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+}
+
+/* Battle Pass mock page */
+.battle-pass-progress-panel {
+  grid-template-columns: 1fr;
+}
+
+.battle-pass-progress-panel > div {
+  display: grid;
+  gap: 6px;
+}
+
+.battle-pass-progress-panel > div:first-child {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-bottom: 1px solid rgba(201, 162, 39, 0.16);
+  padding-bottom: 10px;
+}
+
+.battle-pass-progress-panel > div:first-child strong {
+  display: inline-grid;
+  min-width: 38px;
+  min-height: 38px;
+  place-items: center;
+  border: 1px solid rgba(201, 162, 39, 0.32);
+  border-radius: 10px;
+  background: rgba(201, 162, 39, 0.1);
+  color: var(--gold-bright);
+}
+
+.battle-pass-premium-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 20px;
+}
+
+.battle-pass-premium-banner img {
+  width: 86px;
+}
+
+.battle-pass-premium-banner p:not(.battle-pass-kicker) {
+  margin: 8px 0 0;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+}
+
+.battle-pass-premium-banner strong {
+  display: block;
+  margin-top: 10px;
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+}
+
+.battle-pass-premium-active {
+  border-color: rgba(111, 216, 154, 0.38);
+  color: #6fd89a;
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  padding: 16px 18px;
+}
+
+.battle-pass-tabs {
+  padding: 16px;
+}
+
+.battle-pass-tabs [role='tablist'] {
+  display: inline-flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(237, 227, 203, 0.1);
+  border-radius: 999px;
+  background: rgba(5, 7, 16, 0.38);
+  padding: 5px;
+}
+
+.battle-pass-tab {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--parchment-dim);
+  cursor: pointer;
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 10px 16px;
+  text-transform: uppercase;
+}
+
+.battle-pass-tab--active {
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+  color: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .daily-login-hero,
+  .battle-pass-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .daily-login-hero-clock {
+    justify-self: end;
+  }
+
+  .daily-login-progress-card,
+  .battle-pass-progress-panel {
+    grid-column: 1 / -1;
+  }
+
+  .daily-login-grid,
+  .battle-pass-reward-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .daily-login-grid,
+  .battle-pass-reward-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .battle-pass-premium-banner {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .battle-pass-premium-banner button {
+    grid-column: 1 / -1;
+    width: fit-content;
+  }
+}
+
+@media (max-width: 640px) {
+  .daily-login-page,
+  .battle-pass-page {
+    gap: 18px;
+    padding-top: 18px;
+  }
+
+  .daily-login-hero,
+  .battle-pass-hero,
+  .daily-login-featured,
+  .battle-pass-premium-banner {
+    grid-template-columns: 1fr;
+  }
+
+  .daily-login-hero-art,
+  .daily-login-hero-clock,
+  .battle-pass-hero-art,
+  .daily-login-featured img,
+  .battle-pass-premium-banner img {
+    justify-self: center;
+  }
+
+  .daily-login-grid,
+  .battle-pass-reward-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .battle-pass-tabs [role='tablist'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}

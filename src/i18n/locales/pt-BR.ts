@@ -73,21 +73,40 @@ export type Translations = {
   panel: {
     validating: string; playerArea: string; userPanel: string; logout: string
     loggingOut: string; menuLabel: string
-    nav: { panel: string; store: string; rewards: string; support: string }
+    nav: {
+      panel: string; store: string; rewards: string; dailyLogin: string
+      battlePass: string; support: string
+    }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
+    sessionAuthenticated: string; blocked: string; active: string
+    pending: string; verified: string; emailPending: string
+    dashboard: {
+      title: string; subtitle: string; account: string; accountActive: string
+      accountPending: string; accountRestricted: string; accountGood: string
+      accountVerifyEmail: string; accountLimited: string; verification: string
+      scale: string; points: string; cycleCurrent: string; characters: string
+      yourCharacters: string; noCharacters: string; shortcuts: string
+      quickAccess: string; viewScale: string; viewScaleDescription: string
+      storeDescription: string; dailyLoginDescription: string
+      battlePassDescription: string; retry: string; loadingLabel: string
+      preferences: string
+    }
   }
   store: {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
     noPackages: string; retry: string; createError: string
     emailNotVerified: string; resendVerification: string
     orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string
-    packageLabel: string; unicoinLabel: string; valueLabel: string; statusLabel: string
+    packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
     confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string
     buy: string; buying: string
     orderSummaryLabel: string; pixQrAlt: string
+    cpfTitle: string; cpfDescription: string; cpfLabel: string
+    cpfPlaceholder: string; cpfInvalid: string; cancel: string
+    continue: string; generatingPix: string
   }
   rewards: {
     loadError: string; loading: string
@@ -105,7 +124,31 @@ export type Translations = {
     missingToUnlock: string; itemsInsideBox: string
     quantityLabel: string; closeButton: string; registeringClaim: string
     closeModalLabel: string; scaleGridLabel: string
+    publicSubtitle: string; loginNotice: string; pointsAccumulated: string
+    missingNextRank: string; rankLabel: string; requiredPoints: string
+    viewBoxItems: string; claim: string; claimingShort: string
     items: Record<string, string>
+  }
+  dailyLogin: {
+    kicker: string; title: string; layoutSubtitle: string; subtitle: string
+    notice: string; progressLabel: string; daysLabel: string
+    currentRewardKicker: string; dayLabel: string; claimFeatured: string
+    claim: string; gridLabel: string; claimSuccess: string; infoTitle: string
+    states: { claimed: string; available: string; locked: string }
+    rewards: Record<string, string>
+    infoItems: string[]
+  }
+  battlePass: {
+    kicker: string; title: string; layoutSubtitle: string; subtitle: string
+    currentLevel: string; levelXp: string; dailyXp: string; levelLabel: string
+    premiumTitle: string; premiumText: string; activatePremium: string
+    premiumDemoMessage: string; premiumActive: string; tabsLabel: string
+    freeTab: string; premiumTab: string; claim: string; claimSuccess: string
+    infoTitle: string; infoItems: string[]
+    states: {
+      claimed: string; available: string; locked: string; 'premium-required': string
+    }
+    rewards: Record<string, string>
   }
   admin: {
     menuLabel: string; brandShort: string; brandTitle: string
@@ -169,7 +212,6 @@ export type Translations = {
   privacy: { title: string }
   languageSwitcher: { label: string }
 }
-
 const ptBR: Translations = {
   lang: { label: 'Português (Brasil)', short: 'PT' },
 
@@ -352,61 +394,103 @@ const ptBR: Translations = {
   },
 
   panel: {
-    validating: 'Validando sessão...',
-    playerArea: 'Área do jogador',
-    userPanel: 'Painel do Usuário',
+    validating: 'Validando sessao...',
+    playerArea: 'Area do jogador',
+    userPanel: 'Painel do Usuario',
     logout: 'Sair',
     loggingOut: 'Saindo...',
-    menuLabel: 'Menu da área logada',
+    menuLabel: 'Menu da area logada',
     nav: {
-      panel: 'Painel',
-      store: 'Loja',
-      rewards: 'Recompensas',
+      panel: 'Visao geral',
+      store: 'Loja de Royal Coin',
+      rewards: 'Escala de Recompensas',
+      dailyLogin: 'Login Diario',
+      battlePass: 'Passe de Batalha',
       support: 'Suporte',
     },
-    homeLink: 'Home',
+    homeLink: 'Voltar ao inicio',
     loading: 'Carregando painel...',
-    loadError: 'Não foi possível carregar os dados do painel.',
+    loadError: 'Nao foi possivel carregar os dados do painel.',
     dashboardKicker: 'Grand Fantasia Royal',
     dashboardTitle: 'Painel do jogador',
-    dashboardSubtitle: 'Acompanhe os dados reais da sua conta, o status de verificação do e-mail e atalhos informativos da área do jogador.',
+    dashboardSubtitle: 'Acompanhe os dados reais da sua conta, o status de verificacao do e-mail e atalhos informativos da area do jogador.',
+    sessionAuthenticated: 'Sessao autenticada',
+    blocked: 'Bloqueado',
+    active: 'Ativo',
+    pending: 'Pendente',
+    verified: 'Verificado',
+    emailPending: 'E-mail pendente',
+    dashboard: {
+      title: 'Visao Geral',
+      subtitle: 'Seu progresso e recompensas em um so lugar',
+      account: 'Conta',
+      accountActive: 'Ativa',
+      accountPending: 'Pendente',
+      accountRestricted: 'Restrita',
+      accountGood: 'Conta em bom estado',
+      accountVerifyEmail: 'Verifique seu e-mail para liberar todos os recursos',
+      accountLimited: 'Algumas funcoes podem estar indisponiveis',
+      verification: 'Verificacao',
+      scale: 'Escala',
+      points: 'pontos',
+      cycleCurrent: 'Ciclo atual',
+      characters: 'Personagens',
+      yourCharacters: 'Seus personagens',
+      noCharacters: 'Conecte sua conta do jogo para ver seus personagens',
+      shortcuts: 'Atalhos',
+      quickAccess: 'Acesso rapido',
+      viewScale: 'Ver Escala',
+      viewScaleDescription: 'Veja seus ranks e resgates',
+      storeDescription: 'Compre Royal Coin via Pix',
+      dailyLoginDescription: 'Resgate a proxima visita do mes',
+      battlePassDescription: 'Avance pelos 25 niveis da temporada',
+      retry: 'Tentar novamente',
+      loadingLabel: 'Carregando painel',
+      preferences: 'Preferencias do painel',
+    },
   },
-
   store: {
-    kicker: 'Loja de Unicoin',
+    kicker: 'Loja de Royal Coin',
     title: 'Pacotes para evoluir',
-    subtitle: 'Escolha um pacote de Unicoin. O pedido é criado com segurança e o pagamento é feito somente via Pix.',
+    subtitle: 'Escolha um pacote de Royal Coin. O pedido e criado com seguranca e o pagamento e feito somente via Pix.',
     loading: 'Carregando pacotes...',
-    loadError: 'Não foi possível carregar os pacotes de Unicoin. Tente novamente.',
-    noPackages: 'Nenhum pacote disponível no momento.',
+    loadError: 'Nao foi possivel carregar os pacotes de Royal Coin. Tente novamente.',
+    noPackages: 'Nenhum pacote disponivel no momento.',
     retry: 'Tentar novamente',
-    createError: 'Não foi possível criar o pedido Pix. Tente novamente.',
-    emailNotVerified: 'Verifique seu e-mail antes de comprar Unicoin.',
-    resendVerification: 'Reenviar verificação',
+    createError: 'Nao foi possivel criar o pedido Pix. Tente novamente.',
+    emailNotVerified: 'Verifique seu e-mail antes de comprar Royal Coin.',
+    resendVerification: 'Reenviar verificacao',
     orderCreated: 'Pedido criado',
     orderPaid: 'Pago',
     orderWaiting: 'Aguardando pagamento Pix',
     orderCreatedNote: 'criado com sucesso.',
     packageLabel: 'Pacote',
-    unicoinLabel: 'Unicoin',
+    royalCoinLabel: 'Royal Coin',
     valueLabel: 'Valor',
     statusLabel: 'Status',
     pixCopiaECola: 'Pix copia e cola',
-    copyPix: 'Copiar código Pix',
-    pixCopied: 'Código Pix copiado.',
+    copyPix: 'Copiar codigo Pix',
+    pixCopied: 'Codigo Pix copiado.',
     simulatePayment: 'Simular pagamento aprovado',
     simulating: 'Simulando...',
-    simulateError: 'Não foi possível simular o pagamento agora.',
+    simulateError: 'Nao foi possivel simular o pagamento agora.',
     confirm: 'Entendi',
-    closeOrder: 'Fechar confirmação do pedido',
-    pixWaiting: 'O Unicoin será creditado somente após confirmação real do pagamento Pix.',
-    paidDescription: 'Pagamento confirmado. O saldo Unicoin será atualizado pelo servidor.',
-    buy: 'Comprar Unicoin',
+    closeOrder: 'Fechar confirmacao do pedido',
+    pixWaiting: 'O Royal Coin sera creditado somente apos confirmacao real do pagamento Pix.',
+    paidDescription: 'Pagamento confirmado. O saldo Royal Coin sera atualizado pelo servidor.',
+    buy: 'Comprar Royal Coin',
     buying: 'Criando pedido...',
     orderSummaryLabel: 'Resumo do pedido',
     pixQrAlt: 'QR Code Pix do pedido',
+    cpfTitle: 'Informe seu CPF',
+    cpfDescription: 'Digite seu CPF (somente numeros) para gerar o pagamento via Pix.',
+    cpfLabel: 'CPF',
+    cpfPlaceholder: 'Somente numeros',
+    cpfInvalid: 'Digite um CPF valido com 11 digitos (somente numeros).',
+    cancel: 'Cancelar',
+    continue: 'Continuar',
+    generatingPix: 'Gerando Pix...',
   },
-
   rewards: {
     loadError: 'Não foi possível carregar a escala de recompensas. Tente novamente.',
     loading: 'Carregando escala...',
@@ -447,9 +531,94 @@ const ptBR: Translations = {
     registeringClaim: 'Registrando resgate...',
     closeModalLabel: 'Fechar detalhes do rank',
     scaleGridLabel: 'Ranks da escala de recompensas',
+    publicSubtitle: 'Acumule Royal Coin em compras e resgate recompensas a cada rank.',
+    loginNotice: 'Faca login para ver seu progresso e resgatar recompensas.',
+    pointsAccumulated: '{current} / {max} pontos acumulados',
+    missingNextRank: 'Faltam {amount} pontos para o proximo rank',
+    rankLabel: 'Rank {rank}',
+    requiredPoints: '{amount} pontos necessarios',
+    viewBoxItems: 'Ver itens da caixa ->',
+    claim: 'Resgatar',
+    claimingShort: 'Resgatando...',
     items: {},
   },
 
+  dailyLogin: {
+    kicker: 'Temporada Mensal',
+    title: 'Login Diario',
+    layoutSubtitle: 'Recompensas mensais por visitas autenticadas em dias diferentes.',
+    subtitle: 'Visite o site em dias diferentes para liberar a proxima recompensa da temporada.',
+    notice: 'As recompensas desbloqueadas podem ser resgatadas ate o encerramento da temporada.',
+    progressLabel: 'Progresso mensal',
+    daysLabel: 'dias',
+    currentRewardKicker: 'Disponivel agora',
+    dayLabel: 'Dia',
+    claimFeatured: 'Resgatar recompensa',
+    claim: 'Resgatar',
+    gridLabel: 'Grade de recompensas do Login Diario',
+    claimSuccess: 'Recompensa do Dia {day} resgatada nesta demonstracao visual.',
+    infoTitle: 'Regras da temporada',
+    states: { claimed: 'Coletado', available: 'Disponivel', locked: 'Bloqueado' },
+    rewards: {
+      arcaneCrystal: 'Cristal Arcano',
+      blueCrystal: 'Cristal Azul',
+      goldCrystal: 'Cristal Dourado',
+      royalCoins: 'Royal Coin',
+      supplyChest: 'Bau de Suprimentos',
+      upgradeStone: 'Pedra de Aprimoramento',
+    },
+    infoItems: [
+      'Uma visita valida por dia.',
+      'Dias ausentes nao geram penalidade.',
+      'O progresso nao recupera dias pulados.',
+      'A temporada reinicia mensalmente.',
+    ],
+  },
+
+  battlePass: {
+    kicker: 'Temporada Mensal',
+    title: 'Passe de Batalha',
+    layoutSubtitle: 'Avance por 25 niveis com recompensas gratuitas e premium.',
+    subtitle: 'Complete missoes dentro do jogo, conquiste XP e avance pelos 25 niveis da temporada.',
+    currentLevel: 'Nivel atual',
+    levelXp: 'Proximo nivel',
+    dailyXp: 'XP diario',
+    levelLabel: 'Nivel',
+    premiumTitle: 'Desbloqueie a Trilha Premium',
+    premiumText: 'Ative o Premium para liberar recompensas dos niveis ja alcancados de forma retroativa.',
+    activatePremium: 'Ativar Passe Premium',
+    premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
+    premiumActive: 'Passe Premium ativo nesta temporada',
+    tabsLabel: 'Trilhas do Passe de Batalha',
+    freeTab: 'Gratuito',
+    premiumTab: 'Premium',
+    claim: 'Resgatar',
+    claimSuccess: 'Recompensa do nivel {level} resgatada nesta demonstracao visual.',
+    infoTitle: 'Como ganhar XP',
+    infoItems: [
+      'Complete quests elegiveis dentro do jogo.',
+      'Alcance ate 100 XP por dia.',
+      'Cada nivel exige 100 XP.',
+      'O Passe possui 25 niveis.',
+      'O progresso reinicia na proxima temporada.',
+    ],
+    states: {
+      claimed: 'Coletado',
+      available: 'Disponivel',
+      locked: 'Bloqueado',
+      'premium-required': 'Ative Premium',
+    },
+    rewards: {
+      arcaneCrystal: 'Cristal Arcano',
+      blueCrystal: 'Cristal Azul',
+      goldCrystal: 'Cristal Dourado',
+      premiumRelic: 'Reliquia Premium',
+      royalChest: 'Bau Royal',
+      royalCoins: 'Royal Coin',
+      supplyChest: 'Bau de Suprimentos',
+      upgradeStone: 'Pedra de Aprimoramento',
+    },
+  },
   admin: {
     menuLabel: 'Menu administrativo do site',
     brandShort: 'SU',
