@@ -1,39 +1,142 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import LanguageSwitcher from '../components/LanguageSwitcher'
+import { RoyalIcon, type RoyalIconName } from '../components/icons'
+import { RoyalButton } from '../components/ui'
+import { useAuth } from '../contexts/AuthContext'
 import EmailVerificationCard from '../features/user-panel/components/EmailVerificationCard'
 import { getUserPanelData } from '../features/user-panel/services/userPanelService'
-import type { UserOrderSummary, UserPanelData } from '../features/user-panel/types/userPanelTypes'
-import { BRAND } from '../config/brand'
-import { royalAssets } from '../assets/royalAssets'
-import { useAuth } from '../contexts/AuthContext'
-import { supportDiscordUrl } from '../data/siteLinks'
+import type { UserPanelData } from '../features/user-panel/types/userPanelTypes'
+import { useTranslation, type Translations } from '../i18n'
+import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, getApiErrorMessage } from '../services/api'
+import styles from './UserDashboard.module.css'
 
 const SCALE_CAP = 30000
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '-'
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('pt-BR')
+type DashboardCopy = Translations['panel']['dashboard']
+
+function accountStatusLabel(data: UserPanelData, copy: DashboardCopy) {
+  if (data.user.accountStatus === 'active') return copy.accountActive
+  if (data.user.accountStatus === 'pending_verification') return copy.accountPending
+  return copy.accountRestricted
 }
 
-function orderTitle(order: UserOrderSummary): string {
-  if (order.apAmount > 0) return `${order.apAmount.toLocaleString('pt-BR')} Moedas da Realeza`
-  return order.packageName
+function accountStatusHint(data: UserPanelData, copy: DashboardCopy) {
+  if (data.user.accountStatus === 'active') return copy.accountGood
+  if (data.user.accountStatus === 'pending_verification') return copy.accountVerifyEmail
+  return copy.accountLimited
+}
+
+function DashboardSkeleton({ label }: { label: string }) {
+  return (
+    <div className={styles.skeleton} role="status" aria-label={label}>
+      <div className={styles.summaryGrid}>
+        <div className={styles.skeletonCard} />
+        <div className={styles.skeletonCard} />
+        <div className={styles.skeletonCard} />
+      </div>
+      <div className={styles.skeletonWide} />
+    </div>
+  )
+}
+
+function SummaryCard({
+  accent,
+  helper,
+  label,
+  mono,
+  value,
+}: {
+  accent: 'gold' | 'crystal'
+  helper: string
+  label: string
+  mono?: boolean
+  value: string
+}) {
+  return (
+    <article className={`${styles.summaryCard} ${accent === 'crystal' ? styles.summaryCardCrystal : styles.summaryCardGold}`}>
+      <p>{label}</p>
+      <strong className={mono ? styles.monoValue : undefined}>{value}</strong>
+      <span>{helper}</span>
+    </article>
+  )
+}
+
+function QuickAction({
+  description,
+  icon,
+  label,
+  symbol,
+  tone,
+  to,
+}: {
+  description: string
+  icon?: RoyalIconName
+  label: string
+  symbol?: string
+  tone: 'gold' | 'crystal'
+  to: string
+}) {
+  return (
+    <Link className={styles.quickAction} to={to}>
+      <span className={`${styles.quickIcon} ${tone === 'gold' ? styles.quickIconGold : styles.quickIconCrystal}`} aria-hidden="true">
+        {icon ? <RoyalIcon name={icon} /> : symbol}
+      </span>
+      <span className={styles.quickText}>
+        <strong>{label}</strong>
+        <span>{description}</span>
+      </span>
+      <span className={styles.quickArrow} aria-hidden="true">
+        {'\u2192'}
+      </span>
+    </Link>
+  )
 }
 
 export default function UserDashboard() {
-  const { setUser, logout, user } = useAuth()
+  const { setUser } = useAuth()
+  const { formatAmount, t } = useTranslation()
   const navigate = useNavigate()
   const [panelData, setPanelData] = useState<UserPanelData | null>(null)
   const [errorMessage, setErrorMessage] = useState<string>()
   const [isLoading, setIsLoading] = useState(true)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  async function loadDashboard() {
+    setIsLoading(true)
+    setErrorMessage(undefined)
+
+    try {
+      const data = await getUserPanelData()
+
+      setPanelData(data)
+      setUser({
+        id: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+        role: data.user.role,
+        status: data.user.status,
+        emailVerified: data.user.emailVerified,
+      })
+    } catch (error) {
+      setPanelData(null)
+
+      if (error instanceof ApiError && error.status === 401) {
+        setUser(null)
+        navigate('/login', { replace: true })
+        return
+      }
+
+      setErrorMessage(getApiErrorMessage(error))
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   useEffect(() => {
     let isMounted = true
 
-    async function loadDashboard() {
+    async function loadMountedDashboard() {
       setIsLoading(true)
       setErrorMessage(undefined)
 
@@ -68,7 +171,7 @@ export default function UserDashboard() {
       }
     }
 
-    loadDashboard()
+    loadMountedDashboard()
 
     return () => {
       isMounted = false
@@ -106,140 +209,118 @@ export default function UserDashboard() {
     }
   }, [setUser])
 
-  async function handleLogout() {
-    setIsLoggingOut(true)
-    try {
-      await logout()
-      navigate('/login', { replace: true })
-    } catch (error) {
-      setErrorMessage(getApiErrorMessage(error))
-    } finally {
-      setIsLoggingOut(false)
-    }
-  }
-
-  const displayName = panelData?.user.name || user?.name || user?.email || 'Jogador'
-  const initial = displayName.charAt(0).toUpperCase()
-  const availableAp = panelData?.balances.availableAp ?? 0
   const accumulated = panelData?.balances.cycleAccumulatedAp ?? 0
   const scalePercent = Math.min(100, Math.round((accumulated / SCALE_CAP) * 100))
-  const paidOrders = panelData?.balances.paidOrdersCount ?? 0
-  const recentOrders = (panelData?.orders ?? []).slice(0, 5)
-
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    isActive ? 'app-nav-item active' : 'app-nav-item'
 
   return (
-    <div className="gfr">
-      <div className="starfield" />
-      <div className="app-shell">
-        <aside className="app-sidebar">
-          <div className="app-brand">
-            <img className="app-brand-logo" src={BRAND.logo} alt={BRAND.name} />
-            <span className="app-brand-word">Painel Royal</span>
+    <AuthenticatedLayout title={t.panel.dashboard.title} subtitle={t.panel.dashboard.subtitle}>
+      {isLoading && <DashboardSkeleton label={t.panel.dashboard.loadingLabel} />}
+
+      {!isLoading && errorMessage && (
+        <main className={styles.page}>
+          <section className={styles.errorState} role="alert">
+            <p>{errorMessage}</p>
+            <RoyalButton onClick={loadDashboard} type="button">
+              {t.panel.dashboard.retry}
+            </RoyalButton>
+          </section>
+        </main>
+      )}
+
+      {!isLoading && panelData && (
+        <main className={styles.page}>
+          <div className={styles.pageTools} aria-label={t.panel.dashboard.preferences}>
+            <LanguageSwitcher className={styles.languageSwitcher} />
           </div>
 
-          <nav className="app-nav-group" aria-label="Menu do painel">
-            <NavLink to="/painel" end className={navLinkClass}><span className="icon">⌂</span> Painel</NavLink>
-            <NavLink to="/painel/recompensas" className={navLinkClass}><span className="icon">♛</span> Escala de Recompensas</NavLink>
-            <NavLink to="/painel/conta" className={navLinkClass}><span className="icon">○</span> Conta</NavLink>
-            <NavLink to="/painel/loja" className={navLinkClass}><span className="icon">◆</span> Comprar Moeda da Realeza</NavLink>
-            <NavLink to="/hall-da-fama" className={navLinkClass}><span className="icon">⚑</span> Hall da Fama</NavLink>
-            <a className="app-nav-item" href={supportDiscordUrl} target="_blank" rel="noopener noreferrer"><span className="icon">✦</span> Discord</a>
-          </nav>
+          {!panelData.user.emailVerified && <EmailVerificationCard user={panelData.user} />}
 
-          <div className="app-sidebar-footer">
-            <div className="app-user-chip">
-              <div className="app-user-avatar"><img src={royalAssets.crystals.blue} alt="" /><span>{initial}</span></div>
-              <div className="app-user-info">
-                <div className="app-user-name">{displayName}</div>
-                <div className="app-user-role">Membro do Reino</div>
-              </div>
-            </div>
-            <button type="button" className="app-nav-item" onClick={handleLogout} disabled={isLoggingOut} style={{ marginTop: 8 }}>
-              <span className="icon">⎋</span> {isLoggingOut ? 'Saindo...' : 'Sair'}
-            </button>
-          </div>
-        </aside>
-
-        <main className="app-main">
-          <section className="app-header">
-            <div>
-              <p className="app-header-kicker">Salao do Jogador</p>
-              <h1>Bem-vindo, {displayName}</h1>
-              <p>Resumo real da sua conta, saldo, compras e progresso no ciclo atual.</p>
-            </div>
-            <img className="app-header-crystal" src={royalAssets.crystals.gold} alt="" />
+          <section className={styles.summaryGrid} aria-label={t.panel.dashboard.account}>
+            <SummaryCard
+              accent="gold"
+              helper={accountStatusHint(panelData, t.panel.dashboard)}
+              label={t.panel.dashboard.account}
+              value={accountStatusLabel(panelData, t.panel.dashboard)}
+            />
+            <SummaryCard
+              accent="crystal"
+              helper={panelData.user.email}
+              label={t.panel.dashboard.verification}
+              value={panelData.user.emailVerified ? t.panel.verified : t.panel.pending}
+            />
+            <SummaryCard
+              accent="gold"
+              helper={`${formatAmount(accumulated)} / ${formatAmount(SCALE_CAP)} ${t.panel.dashboard.points}`}
+              label={t.panel.dashboard.scale}
+              mono
+              value={`${scalePercent}%`}
+            />
           </section>
 
-          {isLoading && <div className="dash-card" role="status">Carregando o painel...</div>}
-
-          {!isLoading && errorMessage && (
-            <div className="dash-card" role="alert" style={{ borderColor: 'var(--gfr-color-danger-500)' }}>{errorMessage}</div>
-          )}
-
-          {!isLoading && panelData && (
-            <>
-              <div className="dash-grid">
-                <div className="dash-card">
-                  <img className="dash-card-art" src={royalAssets.rewards.coins} alt="" />
-                  <div className="dash-label">Moeda da Realeza</div>
-                  <div className="dash-value">{availableAp.toLocaleString('pt-BR')}</div>
-                  <div className="dash-hint">Saldo disponivel</div>
-                </div>
-                <div className="dash-card">
-                  <img className="dash-card-art" src={royalAssets.crystals.blue} alt="" />
-                  <div className="dash-label">Progresso da Escala</div>
-                  <div className="dash-value">{scalePercent}%</div>
-                  <div className="dash-hint">
-                    {accumulated.toLocaleString('pt-BR')} / {SCALE_CAP.toLocaleString('pt-BR')} pontos
-                    {panelData.balances.currentCycleNumber ? ` · ciclo ${panelData.balances.currentCycleNumber}` : ''}
-                  </div>
-                </div>
-                <div className="dash-card">
-                  <img className="dash-card-art" src={royalAssets.rewards.chest} alt="" />
-                  <div className="dash-label">Compras</div>
-                  <div className="dash-value">{paidOrders}</div>
-                  <div className="dash-hint">Pedidos pagos</div>
-                </div>
+          {panelData.features.rewardsEnabled && (
+            <section className={styles.scaleCard} aria-labelledby="scale-card-title">
+              <p className={styles.kicker}>{t.rewards.scaleTitle}</p>
+              <h3 id="scale-card-title">{t.panel.dashboard.cycleCurrent}</h3>
+              <div className={styles.progressTrack} aria-hidden="true">
+                <span style={{ width: `${scalePercent}%` }} />
               </div>
-
-              {!panelData.user.emailVerified && <div style={{ marginBottom: 12 }}><EmailVerificationCard user={panelData.user} /></div>}
-
-              <section className="dashboard-quest-board" aria-labelledby="dashboard-quest-title">
-                <div>
-                  <p className="app-header-kicker">Escala de Recompensas</p>
-                  <h2 id="dashboard-quest-title">Proxima rota de progressao</h2>
-                  <p>{accumulated.toLocaleString('pt-BR')} pontos acumulados no ciclo atual. O resgate continua na rota protegida da escala.</p>
-                </div>
-                <NavLink className="royal-home-cta royal-home-cta--primary" to="/painel/recompensas">Ver escala</NavLink>
-              </section>
-
-              <div className="dash-section-title">Ultimas Compras</div>
-              {recentOrders.length === 0 ? (
-                <div className="dash-card dash-empty-state">
-                  <img src={royalAssets.rewards.chest} alt="" />
-                  <div>
-                    <strong>Nenhuma compra registrada</strong>
-                    <div className="dash-hint">Quando houver pedidos reais no backend, eles aparecerao aqui.</div>
-                  </div>
-                </div>
-              ) : (
-                recentOrders.map((order) => (
-                  <div className="char-row" key={order.id}>
-                    <div className="char-avatar square"><img src={royalAssets.rewards.coins} alt="" /></div>
-                    <div className="char-info">
-                      <h4>{orderTitle(order)}</h4>
-                      <p>{order.packageName} · {formatDate(order.paidAt ?? order.createdAt)}</p>
-                    </div>
-                    <div className="char-level gold">{order.formattedPrice}</div>
-                  </div>
-                ))
-              )}
-            </>
+              <p className={styles.progressText}>
+                {formatAmount(accumulated)} {t.panel.dashboard.points} · {scalePercent}%
+              </p>
+            </section>
           )}
+
+          <section className={styles.bottomGrid}>
+            <section className={styles.panelCard} aria-labelledby="characters-title">
+              <p className={styles.kicker}>{t.panel.dashboard.characters}</p>
+              <h3 id="characters-title">{t.panel.dashboard.yourCharacters}</h3>
+              <div className={styles.emptyCharacters}>
+                <span aria-hidden="true">{'\u25c7'}</span>
+                <p>{t.panel.dashboard.noCharacters}</p>
+              </div>
+            </section>
+
+            <section className={styles.panelCard} aria-labelledby="quick-title">
+              <p className={styles.kicker}>{t.panel.dashboard.shortcuts}</p>
+              <h3 id="quick-title">{t.panel.dashboard.quickAccess}</h3>
+              <div className={styles.quickGrid}>
+                {panelData.features.rewardsEnabled && (
+                  <QuickAction
+                    description={t.panel.dashboard.viewScaleDescription}
+                    label={t.panel.dashboard.viewScale}
+                    symbol="♛"
+                    tone="gold"
+                    to="/painel/recompensas"
+                  />
+                )}
+                {panelData.features.shopEnabled && (
+                  <QuickAction
+                    description={t.panel.dashboard.storeDescription}
+                    label={t.panel.nav.store}
+                    symbol="◆"
+                    tone="crystal"
+                    to="/painel/loja"
+                  />
+                )}
+                <QuickAction
+                  description={t.panel.dashboard.dailyLoginDescription}
+                  label={t.panel.nav.dailyLogin}
+                  symbol="◷"
+                  tone="gold"
+                  to="/painel/login-diario"
+                />
+                <QuickAction
+                  description={t.panel.dashboard.battlePassDescription}
+                  icon="trophy"
+                  label={t.panel.nav.battlePass}
+                  tone="crystal"
+                  to="/painel/passe-de-batalha"
+                />
+              </div>
+            </section>
+          </section>
         </main>
-      </div>
-    </div>
+      )}
+    </AuthenticatedLayout>
   )
 }

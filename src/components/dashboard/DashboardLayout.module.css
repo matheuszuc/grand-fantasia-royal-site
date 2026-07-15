@@ -1,0 +1,509 @@
+.shell {
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(111, 214, 232, 0.08), transparent 0 24rem),
+    radial-gradient(circle at 90% 18%, rgba(201, 162, 39, 0.09), transparent 0 22rem),
+    linear-gradient(135deg, #050710 0%, #0a0e1f 42%, #0f1530 100%);
+  color: var(--parchment);
+}
+
+.shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.48), transparent 75%);
+}
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: flex;
+  width: 288px;
+  flex-direction: column;
+  border-right: 1px solid rgba(201, 162, 39, 0.2);
+  background:
+    linear-gradient(180deg, rgba(15, 21, 48, 0.94), rgba(5, 7, 16, 0.98)),
+    #0a0e1f;
+  box-shadow: 24px 0 60px rgba(0, 0, 0, 0.28);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 22px 18px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(240, 210, 100, 0.38), 0 14px 28px rgba(0, 0, 0, 0.34);
+}
+
+.brand span,
+.userMeta span,
+.navLabel {
+  display: block;
+  color: rgba(237, 227, 203, 0.58);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.brand strong {
+  display: block;
+  margin-top: 3px;
+  color: #fff8e3;
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+.nav {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.navLabel {
+  padding: 12px 10px 6px;
+  color: rgba(240, 210, 100, 0.74);
+}
+
+.navItem,
+.logoutButton,
+.homeLink {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(237, 227, 203, 0.76);
+  font: inherit;
+  padding: 11px 12px;
+  text-align: left;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.navItem:hover,
+.logoutButton:hover,
+.homeLink:hover {
+  border-color: rgba(201, 162, 39, 0.2);
+  background: rgba(237, 227, 203, 0.055);
+  color: #fff8e3;
+}
+
+.navItemActive {
+  border-color: rgba(240, 210, 100, 0.36);
+  background: linear-gradient(90deg, rgba(201, 162, 39, 0.16), rgba(111, 214, 232, 0.06));
+  color: var(--gold-bright);
+  box-shadow: inset 3px 0 0 rgba(240, 210, 100, 0.72);
+}
+
+.navUnicodeIcon {
+  display: inline-grid;
+  width: 1em;
+  min-width: 1em;
+  place-items: center;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.sidebarFooter {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  border-top: 1px solid rgba(201, 162, 39, 0.16);
+  padding: 16px 14px 18px;
+}
+
+.userCard {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid rgba(237, 227, 203, 0.1);
+  border-radius: 14px;
+  background: rgba(237, 227, 203, 0.045);
+  padding: 10px;
+}
+
+.avatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 26%, rgba(111, 214, 232, 0.34), transparent 0 38%),
+    linear-gradient(135deg, rgba(201, 162, 39, 0.28), rgba(61, 122, 138, 0.2));
+  color: #fff8e3;
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(240, 210, 100, 0.28);
+}
+
+.userMeta strong {
+  display: block;
+  overflow: hidden;
+  color: #fff8e3;
+  font-size: 0.94rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userMeta span {
+  margin-top: 2px;
+  letter-spacing: 0.04em;
+}
+
+.logoutButton {
+  cursor: pointer;
+}
+
+.logoutButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.homeLink {
+  font-size: 0.9rem;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  padding-left: 288px;
+}
+
+.contentInner {
+  width: min(100%, 1260px);
+  margin: 0 auto;
+  padding: 24px clamp(18px, 3vw, 36px) 48px;
+}
+
+.header {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(201, 162, 39, 0.18);
+  border-radius: 20px;
+  background:
+    linear-gradient(90deg, rgba(5, 7, 16, 0.86), rgba(5, 7, 16, 0.58)),
+    url('/assets/royal/backgrounds/panel-banner.png');
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.24);
+}
+
+.header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 82% 35%, rgba(111, 214, 232, 0.12), transparent 0 16rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.18));
+}
+
+.headerContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 170px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px clamp(20px, 4vw, 36px);
+}
+
+.menuButton {
+  display: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(201, 162, 39, 0.22);
+  border-radius: 12px;
+  background: rgba(5, 7, 16, 0.52);
+  color: var(--parchment);
+}
+
+.compactHeader {
+  display: none;
+  margin-bottom: 12px;
+}
+
+.titleGroup p {
+  margin: 0;
+  color: var(--gold-bright);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.titleGroup h1 {
+  margin: 8px 0 0;
+  color: #fff8e3;
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(1.9rem, 3vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.06;
+}
+
+.titleGroup span {
+  display: block;
+  max-width: 42rem;
+  margin-top: 10px;
+  color: rgba(237, 227, 203, 0.74);
+  font-family: Spectral, Georgia, serif;
+  line-height: 1.55;
+}
+
+.accountPill {
+  display: grid;
+  min-width: 230px;
+  gap: 8px;
+  border: 1px solid rgba(237, 227, 203, 0.12);
+  border-radius: 16px;
+  background: rgba(5, 7, 16, 0.48);
+  padding: 14px;
+}
+
+.accountPill strong {
+  overflow: hidden;
+  color: #fff8e3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountPill span {
+  color: rgba(237, 227, 203, 0.62);
+  font-size: 0.86rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.error {
+  margin-top: 16px;
+  border: 1px solid rgba(230, 112, 112, 0.32);
+  border-radius: 14px;
+  background: rgba(114, 28, 28, 0.16);
+  padding: 12px 14px;
+  color: #ffd6d6;
+}
+
+.drawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.54);
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  width: min(86vw, 316px);
+  transform: translateX(-100%);
+  transition: transform 180ms ease;
+}
+
+.drawerOpen {
+  transform: translateX(0);
+}
+
+.drawer .sidebar {
+  position: static;
+  width: 100%;
+  height: 100%;
+}
+
+.drawerClose {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(237, 227, 203, 0.14);
+  border-radius: 10px;
+  background: rgba(5, 7, 16, 0.54);
+  color: var(--parchment);
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(201, 162, 39, 0.18);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(237, 227, 203, 0.075), rgba(237, 227, 203, 0.035)),
+    rgba(10, 14, 31, 0.78);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+
+.card[data-accent]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  opacity: 0.92;
+}
+
+.card[data-accent='gold']::before {
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold-bright), transparent);
+}
+
+.card[data-accent='crystal']::before {
+  background: linear-gradient(90deg, var(--crystal-dim), var(--crystal), transparent);
+}
+
+.cardBody {
+  position: relative;
+  z-index: 1;
+  padding: 20px;
+}
+
+.cardKicker {
+  margin: 0 0 8px;
+  color: rgba(240, 210, 100, 0.82);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.card[data-accent='gold'] .cardKicker {
+  color: var(--gold-bright);
+}
+
+.card[data-accent='crystal'] .cardKicker {
+  color: #9cecff;
+}
+
+.cardTitle {
+  margin: 0;
+  color: #fff8e3;
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1.22rem;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.badgeActive,
+.badgeVerified,
+.badgeClaimed {
+  border-color: rgba(109, 211, 153, 0.34);
+  background: rgba(30, 105, 66, 0.16);
+  color: #ccefd7;
+}
+
+.badgePending,
+.badgeAvailable {
+  border-color: rgba(240, 210, 100, 0.36);
+  background: rgba(201, 162, 39, 0.14);
+  color: #ffe8a6;
+}
+
+.badgeBlocked,
+.badgeError {
+  border-color: rgba(230, 112, 112, 0.34);
+  background: rgba(114, 28, 28, 0.18);
+  color: #ffd6d6;
+}
+
+.badgeNeutral {
+  border-color: rgba(111, 214, 232, 0.28);
+  background: rgba(61, 122, 138, 0.14);
+  color: #d9f8fc;
+}
+
+@media (max-width: 980px) {
+  .sidebar {
+    display: none;
+  }
+
+  .drawer .sidebar {
+    display: flex;
+  }
+
+  .content {
+    padding-left: 0;
+  }
+
+  .menuButton {
+    display: grid;
+  }
+
+  .compactHeader {
+    display: flex;
+  }
+
+  .headerContent {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .contentInner {
+    padding: 14px 14px 32px;
+  }
+
+  .headerContent {
+    min-height: 156px;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .accountPill {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .titleGroup h1 {
+    font-size: 1.95rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
