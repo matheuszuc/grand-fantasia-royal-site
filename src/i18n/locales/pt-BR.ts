@@ -75,7 +75,7 @@ export type Translations = {
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; rewards: string; dailyLogin: string
-      battlePass: string; support: string
+      battlePass: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -406,6 +406,7 @@ const ptBR: Translations = {
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
+      wiki: 'Wiki Royal',
       support: 'Suporte',
     },
     homeLink: 'Voltar ao inicio',

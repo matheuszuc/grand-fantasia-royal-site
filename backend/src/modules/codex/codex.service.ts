@@ -1,0 +1,335 @@
+import { Prisma } from "@prisma/client";
+
+import { prisma } from "../../database/prisma.js";
+import {
+  decodeRestrictClasses,
+  getItemQualityMeta,
+  getItemTypeLabel,
+  type ItemQualityMeta
+} from "./item-metadata.js";
+
+export type CodexItemSource = "item" | "itemmall";
+
+export type CodexItemSummary = {
+  description: string | null;
+  iconName: string;
+  id: number;
+  itemQuality: number | null;
+  itemType: number | null;
+  itemTypeLabel: string | null;
+  name: string;
+  restrictLevel: number | null;
+  source: CodexItemSource;
+};
+
+// Numeric stats shown in the detail page. Kept null when absent in the .ini
+// (never 0) so the UI can decide to hide the row.
+export type CodexItemStats = {
+  attack: number | null;
+  attackRange: number | null;
+  attackSpeed: number | null;
+  con: number | null;
+  dex: number | null;
+  dodgeRate: number | null;
+  hitRate: number | null;
+  int: number | null;
+  magicDamage: number | null;
+  magicDefence: number | null;
+  maxHp: number | null;
+  maxMp: number | null;
+  physicoDefence: number | null;
+  str: number | null;
+  vol: number | null;
+};
+
+export type CodexCraftIngredient = {
+  exists: boolean;
+  itemId: number;
+  name: string | null;
+  quantity: number | null;
+};
+
+export type CodexCraftRecipe = {
+  goldCost: number | null;
+  id: number;
+  ingredients: CodexCraftIngredient[];
+};
+
+export type CodexItemDetails = CodexItemSummary & {
+  attackRange: number | null;
+  attackSpeed: number | null;
+  description: string | null;
+  elfSkillId: number | null;
+  elfSkillName: string | null;
+  equipType: number | null;
+  itemQualityMeta: ItemQualityMeta | null;
+  maxDurability: number | null;
+  maxStack: number | null;
+  // ModelFilename (raw index 3). Read from raw_fields so no schema change is
+  // needed; null until items are re-imported with raw_fields populated.
+  modelName: string | null;
+  nameRaw: string;
+  // Raw hex bitmask kept for reference, plus the decoded list of allowed class
+  // names (deduplicated; empty when the item has no class restriction).
+  restrictClassRaw: string | null;
+  restrictClasses: string[];
+  // Elf-companion combine recipes that produce this item (usually 0 or 1).
+  craftRecipes: CodexCraftRecipe[];
+  stats: CodexItemStats;
+  sysPrice: number | null;
+};
+
+type ListItemsInput = {
+  itemTypes?: number[];
+  limit: number;
+  page: number;
+  search?: string;
+  source?: CodexItemSource;
+};
+
+type CountRow = {
+  count: bigint;
+};
+
+type ItemSummaryRow = {
+  description: string | null;
+  icon_name: string;
+  id: number;
+  item_quality: number | null;
+  item_type: number | null;
+  name: string;
+  restrict_level: number | null;
+  source: CodexItemSource;
+};
+
+type ItemDetailsRow = ItemSummaryRow & {
+  attack: number | null;
+  attack_range: number | null;
+  attack_speed: number | null;
+  con: number | null;
+  elf_skill_name: string | null;
+  raw_fields: unknown;
+  dex: number | null;
+  dodge_rate: number | null;
+  elf_skill_id: number | null;
+  equip_type: number | null;
+  hit_rate: number | null;
+  int: number | null;
+  magic_damage: number | null;
+  magic_defence: number | null;
+  max_durability: number | null;
+  max_hp: number | null;
+  max_mp: number | null;
+  max_stack: number | null;
+  name_raw: string;
+  physico_defence: number | null;
+  restrict_class_raw: string | null;
+  str: number | null;
+  // BIGINT column: Prisma $queryRaw deserializes it as a JS bigint.
+  sys_price: bigint | null;
+  vol: number | null;
+};
+
+function buildWhereClause(search?: string, source?: CodexItemSource, itemTypes?: number[]) {
+  const clauses: Prisma.Sql[] = [];
+
+  if (source) {
+    clauses.push(Prisma.sql`"source" = ${source}`);
+  }
+
+  if (itemTypes && itemTypes.length > 0) {
+    clauses.push(Prisma.sql`"item_type" IN (${Prisma.join(itemTypes)})`);
+  }
+
+  const normalizedSearch = search?.trim();
+
+  if (normalizedSearch) {
+    const likeSearch = `%${normalizedSearch}%`;
+    const numericId = /^\d+$/.test(normalizedSearch) ? Number.parseInt(normalizedSearch, 10) : null;
+
+    if (numericId !== null && Number.isSafeInteger(numericId)) {
+      clauses.push(
+        Prisma.sql`("id" = ${numericId} OR "name" ILIKE ${likeSearch} OR "name_raw" ILIKE ${likeSearch})`
+      );
+    } else {
+      clauses.push(Prisma.sql`("name" ILIKE ${likeSearch} OR "name_raw" ILIKE ${likeSearch})`);
+    }
+  }
+
+  if (clauses.length === 0) {
+    return Prisma.empty;
+  }
+
+  return Prisma.sql`WHERE ${Prisma.join(clauses, " AND ")}`;
+}
+
+// raw_fields is the full cleaned 93-field array; index 3 is ModelFilename.
+function readModelName(rawFields: unknown): string | null {
+  if (!Array.isArray(rawFields)) {
+    return null;
+  }
+
+  const model = rawFields[3];
+
+  return typeof model === "string" && model.trim() !== "" ? model.trim() : null;
+}
+
+type CraftRow = {
+  gold_cost: number | null;
+  ingredient_item_id: number | null;
+  ingredient_name: string | null;
+  quantity: number | null;
+  recipe_id: number;
+};
+
+// Fetch every Elf-companion recipe whose output is this item, grouped into
+// recipes with their ingredients. Ingredient names come from "items" via a LEFT
+// JOIN, so an ingredient still lists (exists: false) if its item is unknown.
+async function fetchCraftRecipes(outputItemId: number): Promise<CodexCraftRecipe[]> {
+  const rows = await prisma.$queryRaw<CraftRow[]>`
+    SELECT r."id" AS "recipe_id", r."gold_cost",
+      ci."item_id" AS "ingredient_item_id", ci."quantity",
+      it."name" AS "ingredient_name"
+    FROM "craft_recipes" r
+    LEFT JOIN "craft_ingredients" ci ON ci."recipe_id" = r."id"
+    LEFT JOIN "items" it ON it."id" = ci."item_id"
+    WHERE r."output_item_id" = ${outputItemId}
+    ORDER BY r."id" ASC, ci."id" ASC
+  `;
+
+  const byRecipe = new Map<number, CodexCraftRecipe>();
+
+  for (const row of rows) {
+    let recipe = byRecipe.get(row.recipe_id);
+
+    if (!recipe) {
+      recipe = { id: row.recipe_id, goldCost: row.gold_cost, ingredients: [] };
+      byRecipe.set(row.recipe_id, recipe);
+    }
+
+    if (row.ingredient_item_id !== null) {
+      recipe.ingredients.push({
+        itemId: row.ingredient_item_id,
+        quantity: row.quantity,
+        name: row.ingredient_name,
+        exists: row.ingredient_name !== null
+      });
+    }
+  }
+
+  return [...byRecipe.values()];
+}
+
+function toSummary(row: ItemSummaryRow): CodexItemSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    iconName: row.icon_name,
+    source: row.source,
+    itemType: row.item_type,
+    itemTypeLabel: getItemTypeLabel(row.item_type),
+    itemQuality: row.item_quality,
+    restrictLevel: row.restrict_level,
+    description: row.description
+  };
+}
+
+function toDetails(row: ItemDetailsRow, craftRecipes: CodexCraftRecipe[]): CodexItemDetails {
+  return {
+    ...toSummary(row),
+    nameRaw: row.name_raw,
+    description: row.description,
+    itemQualityMeta: getItemQualityMeta(row.item_quality),
+    equipType: row.equip_type,
+    restrictClassRaw: row.restrict_class_raw,
+    restrictClasses: decodeRestrictClasses(row.restrict_class_raw),
+    craftRecipes,
+    elfSkillId: row.elf_skill_id,
+    elfSkillName: row.elf_skill_name,
+    // Convert bigint -> number for JSON serialization (values are < 2^53).
+    sysPrice: row.sys_price === null ? null : Number(row.sys_price),
+    maxDurability: row.max_durability,
+    maxStack: row.max_stack,
+    modelName: readModelName(row.raw_fields),
+    attackRange: row.attack_range,
+    attackSpeed: row.attack_speed,
+    stats: {
+      str: row.str,
+      con: row.con,
+      int: row.int,
+      vol: row.vol,
+      dex: row.dex,
+      maxHp: row.max_hp,
+      maxMp: row.max_mp,
+      attack: row.attack,
+      physicoDefence: row.physico_defence,
+      magicDamage: row.magic_damage,
+      magicDefence: row.magic_defence,
+      hitRate: row.hit_rate,
+      dodgeRate: row.dodge_rate,
+      attackRange: row.attack_range,
+      attackSpeed: row.attack_speed
+    }
+  };
+}
+
+export const codexService = {
+  async listItems(input: ListItemsInput) {
+    const page = Math.max(1, input.page);
+    const limit = Math.min(Math.max(1, input.limit), 120);
+    const offset = (page - 1) * limit;
+    const whereClause = buildWhereClause(input.search, input.source, input.itemTypes);
+
+    const [items, countRows] = await Promise.all([
+      prisma.$queryRaw<ItemSummaryRow[]>`
+        SELECT "id", "name", "icon_name", "source", "item_type", "item_quality", "restrict_level", "description"
+        FROM "items"
+        ${whereClause}
+        ORDER BY "name" ASC, "id" ASC
+        LIMIT ${limit}
+        OFFSET ${offset}
+      `,
+      prisma.$queryRaw<CountRow[]>`
+        SELECT COUNT(*)::bigint AS "count"
+        FROM "items"
+        ${whereClause}
+      `
+    ]);
+
+    const total = Number(countRows[0]?.count ?? 0n);
+    const pages = Math.max(1, Math.ceil(total / limit));
+
+    return {
+      items: items.map(toSummary),
+      total,
+      page,
+      pages
+    };
+  },
+
+  async getItemById(id: number) {
+    const rows = await prisma.$queryRaw<ItemDetailsRow[]>`
+      SELECT i."id", i."name", i."name_raw", i."icon_name", i."description", i."source",
+        i."item_type", i."equip_type", i."item_quality", i."restrict_level", i."restrict_class_raw",
+        i."str", i."con", i."int", i."vol", i."dex", i."max_hp", i."max_mp",
+        i."attack", i."physico_defence", i."magic_damage", i."magic_defence",
+        i."hit_rate", i."dodge_rate", i."attack_range", i."attack_speed",
+        i."max_durability", i."max_stack", i."sys_price", i."elf_skill_id", i."raw_fields",
+        s."name" AS "elf_skill_name"
+      FROM "items" i
+      LEFT JOIN "spells" s ON s."id" = i."elf_skill_id"
+      WHERE i."id" = ${id}
+      LIMIT 1
+    `;
+
+    const row = rows[0];
+
+    if (!row) {
+      return null;
+    }
+
+    const craftRecipes = await fetchCraftRecipes(id);
+
+    return toDetails(row, craftRecipes);
+  }
+};

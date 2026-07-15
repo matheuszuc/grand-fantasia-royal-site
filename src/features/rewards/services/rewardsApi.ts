@@ -40,6 +40,10 @@ type BackendRewardScaleResponse = {
   tiers: BackendRewardTier[]
 }
 
+type BackendPublicRewardTiersResponse = {
+  tiers: Array<Omit<BackendRewardTier, 'status'>>
+}
+
 export type RewardScale = {
   currentCycle: {
     cycleNumber: number
@@ -116,6 +120,13 @@ function normalizeTier(tier: BackendRewardTier): RewardTier {
   }
 }
 
+function normalizePublicTier(tier: Omit<BackendRewardTier, 'status'>): RewardTier {
+  return normalizeTier({
+    ...tier,
+    status: 'locked',
+  })
+}
+
 function normalizeScale(response: BackendRewardScaleResponse): RewardScale {
   const nextRankRequiredAp = response.nextTier
     ? getRewardTierRequiredAp(response.nextTier)
@@ -156,6 +167,12 @@ export async function getRewardScale() {
   const response = await apiRequest<BackendRewardScaleResponse>('/api/rewards/scale')
 
   return normalizeScale(response)
+}
+
+export async function getPublicRewardTiers() {
+  const response = await apiRequest<BackendPublicRewardTiersResponse>('/api/rewards/tiers/public')
+
+  return response.tiers.map(normalizePublicTier)
 }
 
 export function claimRewardTier(tierCode: string) {

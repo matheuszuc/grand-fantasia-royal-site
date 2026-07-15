@@ -1,0 +1,353 @@
+.page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at top left, rgba(111, 214, 232, 0.12), transparent 34rem),
+    radial-gradient(circle at 80% 8%, rgba(201, 162, 39, 0.11), transparent 28rem),
+    linear-gradient(180deg, var(--midnight), #070a16 64%, var(--midnight));
+  color: var(--parchment);
+  padding: 48px clamp(18px, 4vw, 56px);
+}
+
+.header {
+  max-width: 1120px;
+  margin: 0 auto 22px;
+}
+
+.backRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 18px;
+}
+
+/* Mirror ContextBackLink's pill/button style so both back-links look identical. */
+.wikiLink {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(5, 7, 16, 0.36);
+  color: var(--parchment-dim);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 9px 13px;
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.wikiLink:hover {
+  border-color: var(--gold);
+  background: rgba(201, 162, 39, 0.1);
+  color: var(--gold-bright);
+}
+
+.header p {
+  margin: 0;
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.header h1 {
+  margin: 8px 0 0;
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.header span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 12px;
+}
+
+.header span em {
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(5, 7, 16, 0.55);
+  color: var(--parchment-dim);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-style: normal;
+  padding: 4px 10px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr) minmax(220px, 300px);
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+.card {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgba(19, 26, 58, 0.82);
+  padding: 18px;
+}
+
+.cardTitle {
+  margin: 0 0 14px;
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.iconWrap {
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: rgba(5, 7, 16, 0.5);
+  padding: 18px;
+}
+
+.itemIcon {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.iconFallback {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid rgba(237, 227, 203, 0.12);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--parchment-dim);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.infoList {
+  display: grid;
+  gap: 2px;
+}
+
+.infoRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(237, 227, 203, 0.07);
+}
+
+.infoRow:last-child {
+  border-bottom: 0;
+}
+
+.infoLabel {
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 13px;
+}
+
+.infoValue {
+  color: var(--parchment);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  text-align: right;
+  word-break: break-word;
+}
+
+.detailName {
+  display: block;
+  margin-bottom: 16px;
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.statList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px 18px;
+}
+
+.statRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(237, 227, 203, 0.07);
+}
+
+.statLabel {
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 13px;
+}
+
+.statValue {
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.classesBlock {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.classesLabel {
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.classesValue {
+  color: var(--parchment);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.flavor {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.98rem;
+  font-style: italic;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.sideColumn {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.talentName {
+  margin: 0 0 4px;
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.recipe {
+  display: grid;
+  gap: 8px;
+}
+
+.recipe + .recipe {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.recipeHeading {
+  margin: 6px 0 0;
+  color: var(--parchment-dim);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ingredientList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredient {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(237, 227, 203, 0.07);
+}
+
+.ingredient:last-child {
+  border-bottom: 0;
+}
+
+.ingredientLink {
+  color: var(--crystal);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.ingredientLink:hover {
+  color: var(--gold-bright);
+  text-decoration: underline;
+}
+
+.ingredientMissing {
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+}
+
+.ingredientQty {
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.muted {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+  font-style: italic;
+}
+
+.state {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgba(19, 26, 58, 0.82);
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  padding: 28px;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: 30px 14px;
+  }
+}

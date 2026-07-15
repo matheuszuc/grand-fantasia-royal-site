@@ -20,7 +20,7 @@ export default function StorePackageCard({
   const { t } = useTranslation()
 
   return (
-    <Card className="relative overflow-hidden p-5">
+    <Card className="store-package-card relative overflow-hidden p-5">
       {storePackage.badge && (
         <span className="store-package-badge">{storePackage.badge}</span>
       )}
@@ -33,15 +33,15 @@ export default function StorePackageCard({
 
       <p className="panel-card-kicker">{t.store.kicker}</p>
       <h2 className="mt-3 text-3xl font-black text-white">
-        {formatApAmount(storePackage.apAmount)} Unicoin
+        {formatApAmount(storePackage.apAmount)} Royal Coin
       </h2>
       <p className="mt-2 text-lg font-black text-cyan-100">{storePackage.formattedPrice}</p>
 
       <Button
-        className="mt-5 w-full"
+        className="store-buy-button mt-5 w-full"
         disabled={isCreating || disabled}
         onClick={() => onSelect(storePackage)}
-        variant="secondary"
+        variant="primary"
       >
         <i className="bx bx-cart-add text-xl" aria-hidden="true" />
         {isCreating ? t.store.buying : t.store.buy}

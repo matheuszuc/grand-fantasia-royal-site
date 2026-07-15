@@ -36,6 +36,15 @@ export async function getRewardScaleController(
   reply.send(scale);
 }
 
+export async function getPublicRewardTiersController(
+  _request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const tiers = await userRewardCycleService.getPublicTiers();
+
+  reply.send(tiers);
+}
+
 export async function claimRewardTierController(
   request: FastifyRequest,
   reply: FastifyReply

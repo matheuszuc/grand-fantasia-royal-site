@@ -194,6 +194,7 @@ const fr: Translations = {
       rewards: 'Echelle de recompenses',
       dailyLogin: 'Connexion Quotidienne',
       battlePass: 'Passe de Bataille',
+      wiki: 'Wiki Royal',
       support: 'Support',
     },
     homeLink: 'Retour a l accueil',

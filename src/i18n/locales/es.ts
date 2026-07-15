@@ -194,6 +194,7 @@ const es: Translations = {
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Pase de Batalla',
+      wiki: 'Wiki Royal',
       support: 'Soporte',
     },
     homeLink: 'Volver al inicio',

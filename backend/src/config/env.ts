@@ -24,7 +24,7 @@ const envSchema = z.object({
   ACCOUNT_MIGRATION_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().min(1).default("Site Universe <noreply@siteuniverse.com>"),
+  EMAIL_FROM: z.string().min(1).default("Grand Fantasia Royal <noreply@grandfantasiaroyal.com>"),
   EMAIL_VERIFICATION_TOKEN_TTL_HOURS: z.coerce.number().int().positive().default(24),
   EMAIL_VERIFICATION_EXPIRES_MINUTES: z.coerce.number().int().positive().default(30),
   EMAIL_VERIFICATION_CODE_LENGTH: z.coerce.number().int().min(6).max(8).default(6),
@@ -48,6 +48,8 @@ const envSchema = z.object({
   ACCOUNT_MIGRATION_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   RANKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   RANKING_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
+  CODEX_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+  CODEX_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   ACCOUNT_MIGRATION_ENABLED: booleanStringSchema.default(true),
   RECAPTCHA_ENABLED: booleanStringSchema.default(false),
   RECAPTCHA_SECRET_KEY: z.string().optional(),
@@ -83,7 +85,7 @@ const envSchema = z.object({
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
   // true quando NODE_ENV=production. So tem efeito junto com NODE_ENV=development.
   ALLOW_PAYMENT_SIMULATOR: booleanStringSchema.default(false),
-  // Provedor de pagamento Pix. O Site Universe aceita SOMENTE Pix, via Asaas.
+  // Provedor de pagamento Pix. O Grand Fantasia Royal aceita SOMENTE Pix, via Asaas.
   // Mercado Pago, Banco Inter e OpenPix NAO sao usados.
   PAYMENT_PROVIDER: z.enum(["asaas"]).default("asaas"),
   // ASAAS_ACCESS_TOKEN e ASAAS_WEBHOOK_TOKEN sao segredos: NUNCA vao para o git
@@ -130,7 +132,12 @@ const envSchema = z.object({
   // >= N falhas de login na mesma conta (userId) no dia -> "ataque direcionado a conta".
   SECURITY_REPORT_ACCOUNT_FAILURE_THRESHOLD: z.coerce.number().int().positive().default(3),
   // >= N rejeicoes de reCAPTCHA do mesmo ip_hash no dia -> "trafego automatizado".
-  SECURITY_REPORT_RECAPTCHA_IP_THRESHOLD: z.coerce.number().int().positive().default(10)
+  SECURITY_REPORT_RECAPTCHA_IP_THRESHOLD: z.coerce.number().int().positive().default(10),
+  CITEM_PATH: z.string().optional(),
+  CITEM_MALL_PATH: z.string().optional(),
+  TITEM_PATH: z.string().optional(),
+  TITEM_MALL_PATH: z.string().optional(),
+  ITEM_ICONS_PATH: z.string().optional()
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -1,5 +1,5 @@
 {
-  "name": "site-universe-backend",
+  "name": "grand-fantasia-royal-backend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,10 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "game-deliveries:process": "tsx src/scripts/process-game-deliveries.ts"
+    "game-deliveries:process": "tsx src/scripts/process-game-deliveries.ts",
+    "items:import": "tsx src/scripts/import-items.ts",
+    "spells:import": "tsx src/scripts/import-spells.ts",
+    "craft:import": "tsx src/scripts/import-craft.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

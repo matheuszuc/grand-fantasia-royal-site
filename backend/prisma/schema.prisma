@@ -158,6 +158,93 @@ model StorePackage {
   @@map("store_packages")
 }
 
+model Item {
+  id          Int      @id
+  source      String   @default("item")
+  iconName    String   @map("icon_name")
+  nameRaw     String   @map("name_raw")
+  name        String
+  description String?
+
+  // Decoded stats from C_Item.ini / C_ItemMall.ini (confirmed indices).
+  // All nullable: an empty .ini field is null, never 0.
+  itemType         Int?    @map("item_type")
+  equipType        Int?    @map("equip_type")
+  restrictLevel    Int?    @map("restrict_level")
+  restrictClassRaw String? @map("restrict_class_raw") // hex bitmask, NOT decoded yet
+  itemQuality      Int?    @map("item_quality")
+  str              Int?
+  con              Int?
+  intel            Int?    @map("int") // "int" is a reserved word in Prisma; column stays "int"
+  vol              Int?
+  dex              Int?
+  maxHp            Int?    @map("max_hp")
+  maxMp            Int?    @map("max_mp")
+  attack           Int?
+  physicoDefence   Int?    @map("physico_defence")
+  magicDamage      Int?    @map("magic_damage")
+  magicDefence     Int?    @map("magic_defence")
+  hitRate          Int?    @map("hit_rate")
+  dodgeRate        Int?    @map("dodge_rate")
+  attackRange      Int?    @map("attack_range")
+  attackSpeed      Int?    @map("attack_speed")
+  maxDurability    Int?    @map("max_durability")
+  maxStack         Int?    @map("max_stack")
+  sysPrice         BigInt? @map("sys_price") // BIGINT: SysPrice can exceed INT range
+  elfSkillId       Int?    @map("elf_skill_id")
+
+  // Full cleaned 93-field array, so undecoded fields can be mapped later
+  // without re-importing from the .ini.
+  rawFields   Json?    @map("raw_fields")
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([source, name])
+  @@index([name])
+  @@index([nameRaw])
+  @@index([itemType])
+  @@index([source, itemType])
+  @@map("items")
+}
+
+model Spell {
+  id          Int      @id
+  name        String
+  category    String?
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([name])
+  @@map("spells")
+}
+
+model CraftRecipe {
+  id           Int                @id
+  outputItemId Int                @map("output_item_id") // loose ref to items.id (no FK)
+  goldCost     Int?               @map("gold_cost")
+  rawFields    Json?              @map("raw_fields")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  ingredients  CraftIngredient[]
+
+  @@index([outputItemId])
+  @@map("craft_recipes")
+}
+
+model CraftIngredient {
+  id       Int         @id @default(autoincrement())
+  recipeId Int         @map("recipe_id")
+  itemId   Int         @map("item_id") // loose ref to items.id (no FK)
+  quantity Int?
+  recipe   CraftRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+  @@index([itemId])
+  @@map("craft_ingredients")
+}
+
 model Order {
   id           String    @id @default(uuid()) @db.Uuid
   userId       String    @map("user_id") @db.Uuid

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import PublicLayout from '../components/layout/PublicLayout'
+import { ContextBackLink } from '../components/navigation'
 import { useTranslation } from '../i18n'
 import { getMonthlyMvpRanking, type RankingEntry } from '../services/rankingApi'
 
@@ -48,6 +49,7 @@ export default function HallDaFama() {
     <PublicLayout>
       <main className="hall-page">
         <section className="hall-hero">
+          <ContextBackLink />
           <p className="legal-kicker">{tr.kicker}</p>
           <h1>{tr.title}</h1>
           <p>{tr.subtitle}</p>

@@ -1,5 +1,5 @@
 ﻿import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Loading } from '../components/ui'
 import AdminRoute from './AdminRoute'
 import ProtectedRoute from './ProtectedRoute'
@@ -21,13 +21,14 @@ const PrivacyPolicy = lazy(() => import('../pages/PrivacyPolicy'))
 const Register = lazy(() => import('../pages/Register'))
 const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
-const UserAccount = lazy(() => import('../pages/UserAccount'))
 const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
 const UserDailyLogin = lazy(() => import('../pages/UserDailyLogin'))
 const UserDashboard = lazy(() => import('../pages/UserDashboard'))
 const UserRewardScale = lazy(() => import('../pages/UserRewardScale'))
 const UserStore = lazy(() => import('../pages/UserStore'))
 const VerifyEmail = lazy(() => import('../pages/VerifyEmail'))
+const WikiRoyal = lazy(() => import('../pages/WikiRoyal'))
+const WikiRoyalItem = lazy(() => import('../pages/WikiRoyalItem'))
 
 function RouteFallback() {
   return <div className="grid min-h-screen place-items-center bg-[var(--gfr-gradient-page)] text-[var(--gfr-color-white-soft)]"><Loading /></div>
@@ -38,8 +39,13 @@ export default function AppRoutes() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/codex" element={<Navigate to="/wiki" replace />} />
+        <Route path="/wiki" element={<WikiRoyal />} />
+        <Route path="/wiki/:id" element={<WikiRoyalItem />} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
+        <Route path="/escala" element={<UserRewardScale />} />
+        <Route path="/loja" element={<UserStore />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
         <Route path="/registro" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
@@ -63,7 +69,6 @@ export default function AppRoutes() {
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
         <Route path="/painel/recompensas" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
         <Route path="/painel/escala" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
-        <Route path="/painel/conta" element={<ProtectedRoute><UserAccount /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
         <Route path="/dashboard/store" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
         <Route path="/dashboard/rewards" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
