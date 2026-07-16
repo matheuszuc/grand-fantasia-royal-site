@@ -3,34 +3,30 @@ import type {
   AdminAuditLogsResponse,
   AdminChampionsResponse,
   AdminGameDeliveriesResponse,
+  AdminListQuery,
   AdminMeResponse,
   AdminOrdersResponse,
+  AdminSummaryResponse,
   AdminUsersResponse,
 } from '../types/adminTypes'
 
+function withQuery(path: string, query: AdminListQuery = {}) {
+  const params = new URLSearchParams()
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  })
+  const serialized = params.toString()
+  return serialized ? `${path}?${serialized}` : path
+}
+
 export const adminApi = {
-  me() {
-    return apiRequest<AdminMeResponse>('/admin/me')
-  },
-  getUsers() {
-    return apiRequest<AdminUsersResponse>('/admin/users')
-  },
-  getOrders() {
-    return apiRequest<AdminOrdersResponse>('/admin/orders')
-  },
-  getGameDeliveries() {
-    return apiRequest<AdminGameDeliveriesResponse>('/admin/game-deliveries')
-  },
-  getAuditLogs() {
-    return apiRequest<AdminAuditLogsResponse>('/admin/audit-logs')
-  },
+  me: () => apiRequest<AdminMeResponse>('/admin/me'),
+  getSummary: () => apiRequest<AdminSummaryResponse>('/admin/summary'),
+  getUsers: (query?: AdminListQuery) => apiRequest<AdminUsersResponse>(withQuery('/admin/users', query)),
+  getOrders: (query?: AdminListQuery) => apiRequest<AdminOrdersResponse>(withQuery('/admin/orders', query)),
+  getGameDeliveries: (query?: AdminListQuery) => apiRequest<AdminGameDeliveriesResponse>(withQuery('/admin/game-deliveries', query)),
+  getAuditLogs: (query?: AdminListQuery) => apiRequest<AdminAuditLogsResponse>(withQuery('/admin/audit-logs', query)),
   getChampions(month?: number, year?: number) {
-    const params = new URLSearchParams()
-    if (typeof month === 'number') params.set('month', String(month))
-    if (typeof year === 'number') params.set('year', String(year))
-    const query = params.toString()
-    return apiRequest<AdminChampionsResponse>(
-      `/api/admin/ranking/champions${query ? `?${query}` : ''}`,
-    )
+    return apiRequest<AdminChampionsResponse>(withQuery('/api/admin/ranking/champions', { month, year }))
   },
 }

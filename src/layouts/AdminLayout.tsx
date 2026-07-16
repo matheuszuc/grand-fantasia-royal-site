@@ -10,7 +10,7 @@ import { AppShell, ShellLogoutButton } from './AppShell'
 type AdminLayoutProps = { children: ReactNode }
 
 export default function AdminLayout({ children }: AdminLayoutProps) {
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [errorMessage, setErrorMessage] = useState<string>()
@@ -27,5 +27,5 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     setIsLoggingOut(true); setErrorMessage(undefined)
     try { await logout(); navigate('/login', { replace: true }) } catch (error) { setErrorMessage(getApiErrorMessage(error)) } finally { setIsLoggingOut(false) }
   }
-  return <AppShell actions={<><LanguageSwitcher /><ShellLogoutButton isLoading={isLoggingOut} onClick={handleLogout}>{isLoggingOut ? t.admin.signingOut : t.admin.signOut}</ShellLogoutButton></>} brandHref="/admin" brandLabel="Admin Royal" brandShort="GFR" errorMessage={errorMessage} footerLink={{ label: t.admin.playerPanelLink, to: '/painel' }} navItems={navItems} topbarLabel={t.admin.administrationLabel} topbarTitle={t.admin.panelTitle}>{children}</AppShell>
+  return <AppShell actions={<><span className="admin-user-name">{user?.name}</span><LanguageSwitcher /><ShellLogoutButton isLoading={isLoggingOut} onClick={handleLogout}>{isLoggingOut ? t.admin.signingOut : t.admin.signOut}</ShellLogoutButton></>} brandHref="/admin" brandLabel="Grand Fantasia Royal" brandShort="ADMIN" errorMessage={errorMessage} footerLink={{ label: t.admin.playerPanelLink, to: '/painel' }} mobileNavigationLabel={t.admin.menuLabel} navItems={navItems} topbarLabel={t.admin.administrationLabel} topbarTitle={t.admin.panelTitle}>{children}</AppShell>
 }

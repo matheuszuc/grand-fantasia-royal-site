@@ -12,6 +12,7 @@ import {
   getAdminGameDeliveriesController,
   getAdminMeController,
   getAdminOrdersController,
+  getAdminSummaryController,
   getAdminUsersController,
   postAdminCreateApiKeyController,
   postAdminReplaceTierItemsController,
@@ -39,6 +40,7 @@ const issuerWritePreHandler = [
 
 export async function adminRoutes(app: FastifyInstance) {
   app.get("/me", { preHandler }, getAdminMeController);
+  app.get("/summary", { preHandler }, getAdminSummaryController);
   app.get("/users", { preHandler }, getAdminUsersController);
   app.get("/orders", { preHandler }, getAdminOrdersController);
   app.get("/game-deliveries", { preHandler }, getAdminGameDeliveriesController);

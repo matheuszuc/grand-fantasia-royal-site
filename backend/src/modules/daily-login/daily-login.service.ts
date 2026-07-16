@@ -10,11 +10,12 @@ import {
   applyDailyVisitProgress,
   assertDailyLoginDay,
   fromDatabaseDate,
-  getSaoPauloDateKey,
   getDailyLoginRewardState,
+  getSaoPauloDateKey,
   hasDailyLoginDiscordRequirement,
   toDatabaseDate
 } from "./daily-login.logic.js";
+import { ensureCurrentDailyLoginSeasonTx } from "./daily-login.seasons.js";
 
 type DailyLoginTx = Prisma.TransactionClient;
 
@@ -53,16 +54,6 @@ type ClaimDailyRewardInput = {
   idempotencyKey: string;
   requestInfo: AuditRequestInfo;
 };
-
-const seasonNotFoundError = new AppError(
-  404,
-  "DAILY_LOGIN_SEASON_NOT_FOUND",
-  "Temporada do Login Diario nao encontrada."
-);
-
-function isActiveSeasonStatus(status: string) {
-  return status === "ACTIVE" || status === "SCHEDULED";
-}
 
 function itemIconUrl(iconName: string | null | undefined) {
   return iconName ? `/icons/${iconName}.png` : null;
@@ -301,28 +292,7 @@ export class DailyLoginService {
   }
 
   private async resolveActiveSeasonTx(tx: DailyLoginTx, now: Date) {
-    const season = await tx.dailyLoginSeason.findFirst({
-      where: {
-        startsAt: {
-          lte: now
-        },
-        endsAt: {
-          gt: now
-        },
-        status: {
-          in: ["ACTIVE", "SCHEDULED"]
-        }
-      },
-      orderBy: {
-        startsAt: "desc"
-      }
-    });
-
-    if (!season || !isActiveSeasonStatus(season.status)) {
-      throw seasonNotFoundError;
-    }
-
-    return season;
+    return ensureCurrentDailyLoginSeasonTx(tx, now);
   }
 
   private async getOrCreateCycleTx(tx: DailyLoginTx, userId: string, seasonId: string) {

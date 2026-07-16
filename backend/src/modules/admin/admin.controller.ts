@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { Prisma } from "@prisma/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { sessionCookieName } from "../../config/cookies.js";
@@ -11,12 +12,24 @@ import { recordPaymentAudit } from "../payments/audit.service.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
 import { adminApiKeyService } from "./admin-api-key.service.js";
 import {
+  adminAuditLogsQuerySchema,
+  adminGameDeliveriesQuerySchema,
+  adminOrdersQuerySchema,
+  adminUsersQuerySchema,
   apiKeyIdParamsSchema,
   createApiKeyBodySchema,
   replaceTierItemsBodySchema,
   resetRewardScaleBodySchema,
   updateTierBoxBodySchema
 } from "./admin.schemas.js";
+import {
+  endOfUtcDay,
+  getPagination,
+  getSaoPauloMonthRange,
+  maskIpAddress,
+  sanitizeAuditMetadata,
+  toPagination
+} from "./admin-read.utils.js";
 
 function getRequestInfo(request: FastifyRequest) {
   return {
@@ -58,24 +71,168 @@ export async function getAdminMeController(
   });
 }
 
-export async function getAdminUsersController(
+export async function getAdminSummaryController(
   _request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const users = await prisma.user.findMany({
-    take: 100,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      status: true,
-      emailVerifiedAt: true,
-      createdAt: true,
-      lastLoginAt: true
-    }
+  const period = getSaoPauloMonthRange();
+  const paidStatuses = ["paid", "fulfilled"];
+  const monthlyPaidWhere: Prisma.OrderWhereInput = {
+    status: { in: paidStatuses },
+    paidAt: { gte: period.start, lt: period.end }
+  };
+
+  const [
+    totalUsers,
+    activeUsers,
+    verifiedUsers,
+    discordUsers,
+    pendingOrders,
+    monthlyPaidOrders,
+    monthlyRevenue,
+    pendingDeliveries,
+    failedDeliveries,
+    monthlyDailyClaims,
+    recentOrders,
+    recentDeliveries,
+    recentAuditLogs,
+    latestSnapshot
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { status: "active" } }),
+    prisma.user.count({ where: { emailVerifiedAt: { not: null } } }),
+    prisma.user.count({ where: { discordUserId: { not: null } } }),
+    prisma.order.count({ where: { status: "pending_payment" } }),
+    prisma.order.count({ where: monthlyPaidWhere }),
+    prisma.order.aggregate({
+      where: monthlyPaidWhere,
+      _sum: { amountCents: true, rewardAmount: true }
+    }),
+    prisma.gameDelivery.count({ where: { status: { in: ["pending", "processing"] } } }),
+    prisma.gameDelivery.count({ where: { status: "failed" } }),
+    prisma.dailyLoginClaim.count({
+      where: { claimedAt: { gte: period.start, lt: period.end } }
+    }),
+    prisma.order.findMany({
+      take: 5,
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { name: true, email: true } } }
+    }),
+    prisma.gameDelivery.findMany({
+      take: 5,
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { name: true, email: true } } }
+    }),
+    prisma.paymentAuditLog.findMany({
+      take: 5,
+      orderBy: { createdAt: "desc" },
+      select: { id: true, eventType: true, success: true, createdAt: true }
+    }),
+    prisma.rankingMonthlySnapshot.findFirst({
+      orderBy: [{ snapshotYear: "desc" }, { snapshotMonth: "desc" }, { createdAt: "desc" }],
+      select: { snapshotMonth: true, snapshotYear: true, createdAt: true }
+    })
+  ]);
+
+  reply.send({
+    period: { month: period.month, year: period.year },
+    metrics: {
+      totalUsers,
+      activeUsers,
+      verifiedUsers,
+      discordUsers,
+      pendingOrders,
+      monthlyPaidOrders,
+      monthlyRevenueCents: monthlyRevenue._sum.amountCents ?? 0,
+      monthlyRoyalCoin: monthlyRevenue._sum.rewardAmount ?? 0,
+      pendingDeliveries,
+      failedDeliveries,
+      monthlyDailyClaims
+    },
+    recentOrders: recentOrders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      userName: order.user.name,
+      userEmail: order.user.email,
+      amountCents: order.amountCents,
+      currency: order.currency,
+      status: order.status,
+      createdAt: order.createdAt.toISOString()
+    })),
+    recentDeliveries: recentDeliveries.map((delivery) => ({
+      id: delivery.id,
+      userName: delivery.user.name,
+      userEmail: delivery.user.email,
+      type: delivery.type,
+      status: delivery.status,
+      gfAccountName: delivery.gfAccountName,
+      itemId: delivery.itemId,
+      itemQuantity: delivery.itemQuantity,
+      createdAt: delivery.createdAt.toISOString()
+    })),
+    recentAuditLogs: recentAuditLogs.map((log) => ({
+      ...log,
+      createdAt: log.createdAt.toISOString()
+    })),
+    latestSnapshot: latestSnapshot ? {
+      month: latestSnapshot.snapshotMonth,
+      year: latestSnapshot.snapshotYear,
+      createdAt: latestSnapshot.createdAt.toISOString()
+    } : null
   });
+}
+
+export async function getAdminUsersController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const query = adminUsersQuerySchema.parse(request.query);
+  const where: Prisma.UserWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.role ? { role: query.role } : {}),
+    ...(query.emailVerified === undefined ? {} : {
+      emailVerifiedAt: query.emailVerified ? { not: null } : null
+    }),
+    ...(query.discordLinked === undefined ? {} : {
+      discordUserId: query.discordLinked ? { not: null } : null
+    }),
+    ...(query.gameLinked === undefined ? {} : {
+      gameAccounts: query.gameLinked ? { some: {} } : { none: {} }
+    }),
+    ...(query.search ? {
+      OR: [
+        { name: { contains: query.search, mode: "insensitive" } },
+        { email: { contains: query.search, mode: "insensitive" } },
+        { gameAccounts: { some: { gameLogin: { contains: query.search, mode: "insensitive" } } } }
+      ]
+    } : {})
+  };
+  const [total, users] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      ...getPagination(query.page, query.pageSize),
+      where,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        emailVerifiedAt: true,
+        discordUserId: true,
+        discordUsername: true,
+        discordGlobalName: true,
+        createdAt: true,
+        lastLoginAt: true,
+        gameAccounts: {
+          take: 1,
+          orderBy: { createdAt: "asc" },
+          select: { gameLogin: true, status: true, linkedAt: true }
+        }
+      }
+    })
+  ]);
 
   reply.send({
     users: users.map((u) => ({
@@ -85,23 +242,54 @@ export async function getAdminUsersController(
       role: u.role,
       status: u.status,
       emailVerified: Boolean(u.emailVerifiedAt),
+      discordLinked: Boolean(u.discordUserId),
+      discordUsername: u.discordGlobalName ?? u.discordUsername ?? null,
+      gameAccount: u.gameAccounts[0] ? {
+        gameLogin: u.gameAccounts[0].gameLogin,
+        status: u.gameAccounts[0].status,
+        linkedAt: u.gameAccounts[0].linkedAt?.toISOString() ?? null
+      } : null,
       createdAt: u.createdAt.toISOString(),
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null
-    }))
+    })),
+    pagination: toPagination(query.page, query.pageSize, total)
   });
 }
 
 export async function getAdminOrdersController(
-  _request: FastifyRequest,
+  request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const orders = await prisma.order.findMany({
-    take: 100,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { email: true, name: true } }
-    }
-  });
+  const query = adminOrdersQuerySchema.parse(request.query);
+  const where: Prisma.OrderWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.provider ? { payment: { is: { provider: query.provider } } } : {}),
+    ...(query.dateFrom || query.dateTo ? {
+      createdAt: {
+        ...(query.dateFrom ? { gte: query.dateFrom } : {}),
+        ...(query.dateTo ? { lte: endOfUtcDay(query.dateTo) } : {})
+      }
+    } : {}),
+    ...(query.search ? {
+      OR: [
+        { orderNumber: { contains: query.search, mode: "insensitive" } },
+        { user: { name: { contains: query.search, mode: "insensitive" } } },
+        { user: { email: { contains: query.search, mode: "insensitive" } } }
+      ]
+    } : {})
+  };
+  const [total, orders] = await Promise.all([
+    prisma.order.count({ where }),
+    prisma.order.findMany({
+      ...getPagination(query.page, query.pageSize),
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { email: true, name: true } },
+        payment: { select: { provider: true, providerPaymentId: true, status: true } }
+      }
+    })
+  ]);
 
   reply.send({
     orders: orders.map((o) => ({
@@ -115,23 +303,49 @@ export async function getAdminOrdersController(
       currency: o.currency,
       rewardAmount: o.rewardAmount,
       status: o.status,
+      provider: o.payment?.provider ?? null,
+      paymentStatus: o.payment?.status ?? null,
+      externalPaymentId: o.payment?.providerPaymentId ?? null,
       createdAt: o.createdAt.toISOString(),
       paidAt: o.paidAt?.toISOString() ?? null
-    }))
+    })),
+    pagination: toPagination(query.page, query.pageSize, total)
   });
 }
 
 export async function getAdminGameDeliveriesController(
-  _request: FastifyRequest,
+  request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const deliveries = await prisma.gameDelivery.findMany({
-    take: 100,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { email: true, name: true } }
-    }
-  });
+  const query = adminGameDeliveriesQuerySchema.parse(request.query);
+  const where: Prisma.GameDeliveryWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(query.source === "daily_login" ? { idempotencyKey: { startsWith: "game-daily-login:" } } : {}),
+    ...(query.source === "reward_scale" ? { rewardTierClaimId: { not: null } } : {}),
+    ...(query.source === "credit_purchase" ? { orderId: { not: null }, type: "CREDIT_AP" } : {}),
+    ...(query.itemId ? { itemId: query.itemId } : {}),
+    ...(query.gameLogin ? {
+      gfAccountName: { contains: query.gameLogin, mode: "insensitive" }
+    } : {}),
+    ...(query.dateFrom || query.dateTo ? {
+      createdAt: {
+        ...(query.dateFrom ? { gte: query.dateFrom } : {}),
+        ...(query.dateTo ? { lte: endOfUtcDay(query.dateTo) } : {})
+      }
+    } : {})
+  };
+  const [total, deliveries] = await Promise.all([
+    prisma.gameDelivery.count({ where }),
+    prisma.gameDelivery.findMany({
+      ...getPagination(query.page, query.pageSize),
+      where,
+      orderBy: { createdAt: "desc" },
+      include: {
+        user: { select: { email: true, name: true } }
+      }
+    })
+  ]);
 
   reply.send({
     deliveries: deliveries.map((d) => ({
@@ -139,43 +353,81 @@ export async function getAdminGameDeliveriesController(
       userName: d.user.name,
       userEmail: d.user.email,
       type: d.type,
+      source: d.idempotencyKey.startsWith("game-daily-login:")
+        ? "daily_login"
+        : d.rewardTierClaimId
+          ? "reward_scale"
+          : d.orderId
+            ? "credit_purchase"
+            : d.type.toLowerCase(),
       status: d.status,
       rewardTierCode: d.rewardTierCode ?? null,
+      gameLogin: d.gfAccountName ?? null,
+      itemId: d.itemId ?? null,
+      quantity: d.itemQuantity ?? d.apAmount ?? null,
+      domainReference: d.rewardTierClaimId ?? d.rewardDeliveryId ?? d.orderId ?? null,
       attempts: d.attempts,
       lastError: d.lastError ?? null,
       createdAt: d.createdAt.toISOString(),
       deliveredAt: d.deliveredAt?.toISOString() ?? null
-    }))
+    })),
+    pagination: toPagination(query.page, query.pageSize, total)
   });
 }
 
 export async function getAdminAuditLogsController(
-  _request: FastifyRequest,
+  request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const logs = await prisma.paymentAuditLog.findMany({
-    take: 100,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      actorType: true,
-      actorId: true,
-      eventType: true,
-      entityType: true,
-      userId: true,
-      orderId: true,
-      success: true,
-      reason: true,
-      createdAt: true,
-      user: { select: { name: true, email: true } }
-    }
-  });
+  const query = adminAuditLogsQuerySchema.parse(request.query);
+  const where: Prisma.PaymentAuditLogWhereInput = {
+    ...(query.action ? { eventType: { contains: query.action, mode: "insensitive" } } : {}),
+    ...(query.actor ? {
+      OR: [
+        { actorType: { contains: query.actor, mode: "insensitive" } },
+        { actorId: { contains: query.actor, mode: "insensitive" } }
+      ]
+    } : {}),
+    ...(query.success === undefined ? {} : { success: query.success }),
+    ...(query.targetType ? { entityType: { contains: query.targetType, mode: "insensitive" } } : {}),
+    ...(query.dateFrom || query.dateTo ? {
+      createdAt: {
+        ...(query.dateFrom ? { gte: query.dateFrom } : {}),
+        ...(query.dateTo ? { lte: endOfUtcDay(query.dateTo) } : {})
+      }
+    } : {})
+  };
+  const [total, logs] = await Promise.all([
+    prisma.paymentAuditLog.count({ where }),
+    prisma.paymentAuditLog.findMany({
+      ...getPagination(query.page, query.pageSize),
+      where,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        actorType: true,
+        actorId: true,
+        eventType: true,
+        entityType: true,
+        entityId: true,
+        userId: true,
+        orderId: true,
+        success: true,
+        reason: true,
+        ipAddress: true,
+        metadata: true,
+        createdAt: true,
+        user: { select: { name: true, email: true } }
+      }
+    })
+  ]);
 
   reply.send({
     logs: logs.map((l) => ({
       id: l.id,
       eventType: l.eventType,
       entityType: l.entityType,
+      entityId: l.entityId ?? null,
       actorType: l.actorType,
       actorId: l.actorId ?? null,
       userId: l.userId ?? null,
@@ -184,8 +436,11 @@ export async function getAdminAuditLogsController(
       orderId: l.orderId ?? null,
       success: l.success,
       reason: l.reason ?? null,
+      ipAddress: maskIpAddress(l.ipAddress),
+      metadata: sanitizeAuditMetadata(l.metadata),
       createdAt: l.createdAt.toISOString()
-    }))
+    })),
+    pagination: toPagination(query.page, query.pageSize, total)
   });
 }
 

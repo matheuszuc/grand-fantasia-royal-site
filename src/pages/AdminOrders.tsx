@@ -1,113 +1,36 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
+import { useCallback, useState } from 'react'
 import { useTranslation } from '../i18n'
-import { adminApi } from '../features/admin/services/adminApi'
-import type { AdminOrder } from '../features/admin/types/adminTypes'
-import AdminLayout from '../layouts/AdminLayout'
-import { ApiError, getApiErrorMessage } from '../services/api'
 import { formatCurrencyFromCents } from '../data/storePackages'
+import { AdminDataState, AdminField, AdminFilterBar, AdminPageHeader, AdminPagination, AdminStatusBadge, AdminTableShell } from '../features/admin/components/AdminUi'
+import { useAdminQuery } from '../features/admin/hooks/useAdminQuery'
+import { adminApi } from '../features/admin/services/adminApi'
+import type { AdminListQuery } from '../features/admin/types/adminTypes'
+import AdminLayout from '../layouts/AdminLayout'
+
+const initialFilters = { search: '', status: '', provider: '', dateFrom: '', dateTo: '' }
+const orderStatuses = ['pending_payment', 'paid', 'fulfilled', 'cancelled', 'expired', 'failed', 'refunded']
 
 export default function AdminOrders() {
-  const { setUser } = useAuth()
-  const { t, formatAmount } = useTranslation()
-  const navigate = useNavigate()
-  const [orders, setOrders] = useState<AdminOrder[]>([])
-  const [errorMessage, setErrorMessage] = useState<string>()
-  const [isLoading, setIsLoading] = useState(true)
+  const { t, lang, formatAmount } = useTranslation(); const a = t.admin
+  const [draft, setDraft] = useState(initialFilters)
+  const [query, setQuery] = useState<AdminListQuery>({ page: 1, pageSize: 20 })
+  const load = useCallback(() => adminApi.getOrders(query), [query])
+  const { data, error, isLoading, retry } = useAdminQuery(load, [load])
+  const date = (value: string | null) => value ? new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : a.noDataLabel
+  const apply = () => setQuery({ page: 1, pageSize: 20, ...draft })
+  const clear = () => { setDraft(initialFilters); setQuery({ page: 1, pageSize: 20 }) }
+  const partialId = (value: string | null) => value && value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value ?? a.noDataLabel
 
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadOrders() {
-      setIsLoading(true)
-      setErrorMessage(undefined)
-
-      try {
-        const response = await adminApi.getOrders()
-        if (isMounted) setOrders(response.orders)
-      } catch (error) {
-        if (!isMounted) return
-
-        if (error instanceof ApiError && error.status === 401) {
-          setUser(null)
-          navigate('/login', { replace: true })
-          return
-        }
-
-        setErrorMessage(getApiErrorMessage(error))
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-
-    loadOrders()
-    return () => { isMounted = false }
-  }, [navigate, setUser])
-
-  function formatDate(iso: string | null) {
-    if (!iso) return t.admin.noDataLabel
-    return new Date(iso).toLocaleDateString()
-  }
-
-  return (
-    <AdminLayout>
-      <main className="panel-main">
-        <section className="panel-hero">
-          <p className="panel-hero-kicker">{t.admin.ordersKicker}</p>
-          <h1>{t.admin.ordersTitle}</h1>
-          <p>{t.admin.ordersSubtitle}</p>
-        </section>
-
-        {isLoading && (
-          <div className="panel-state" role="status">{t.admin.ordersLoading}</div>
-        )}
-
-        {!isLoading && errorMessage && (
-          <div className="panel-state panel-state-error" role="alert">{errorMessage}</div>
-        )}
-
-        {!isLoading && !errorMessage && orders.length === 0 && (
-          <div className="panel-state">{t.admin.ordersEmpty}</div>
-        )}
-
-        {!isLoading && orders.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="admin-table w-full text-sm">
-              <thead>
-                <tr>
-                  <th>{t.admin.orderNumberLabel}</th>
-                  <th>{t.admin.nameLabel}</th>
-                  <th>{t.admin.packageLabel}</th>
-                  <th>Royal Coin</th>
-                  <th>{t.admin.amountLabel}</th>
-                  <th>{t.admin.orderStatusLabel}</th>
-                  <th>{t.admin.createdAtLabel}</th>
-                  <th>{t.admin.paidAtLabel}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="font-mono text-xs text-white">{order.orderNumber}</td>
-                    <td>{order.userName}</td>
-                    <td>{order.packageName}</td>
-                    <td>{formatAmount(order.rewardAmount)}</td>
-                    <td>{formatCurrencyFromCents(order.amountCents, order.currency)}</td>
-                    <td>
-                      <span className={`admin-badge ${order.status === 'paid' || order.status === 'fulfilled' ? 'admin-badge--paid' : 'admin-badge--pending'}`}>
-                        {order.status}
-                      </span>
-                    </td>
-                    <td>{formatDate(order.createdAt)}</td>
-                    <td>{formatDate(order.paidAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </main>
-    </AdminLayout>
-  )
+  return <AdminLayout><main className="panel-main admin-main">
+    <AdminPageHeader eyebrow={a.ordersKicker} title={a.ordersTitle} subtitle={a.ordersSubtitle} />
+    <AdminFilterBar clearLabel={a.clearFilters} onClear={clear} onSubmit={apply} submitLabel={a.applyFilters}>
+      <AdminField label={a.searchLabel}><input onChange={(e) => setDraft({ ...draft, search: e.target.value })} placeholder={a.orderSearchPlaceholder} value={draft.search} /></AdminField>
+      <AdminField label={a.orderStatusLabel}><select onChange={(e) => setDraft({ ...draft, status: e.target.value })} value={draft.status}><option value="">{a.allLabel}</option>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></AdminField>
+      <AdminField label={a.providerLabel}><input onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="asaas" value={draft.provider} /></AdminField>
+      <AdminField label={a.dateFromLabel}><input onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} type="date" value={draft.dateFrom} /></AdminField>
+      <AdminField label={a.dateToLabel}><input onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} type="date" value={draft.dateTo} /></AdminField>
+    </AdminFilterBar>
+    <AdminDataState emptyLabel={a.ordersEmpty} error={error} isEmpty={!data?.orders.length} isLoading={isLoading} loadingLabel={a.ordersLoading} onRetry={retry} retryLabel={a.retry} />
+    {data?.orders.length ? <><AdminTableShell><table className="admin-table"><thead><tr><th>{a.orderNumberLabel}</th><th>{a.userLabel}</th><th>{a.packageLabel}</th><th>Royal Coin</th><th>{a.amountLabel}</th><th>{a.providerLabel}</th><th>{a.statusLabel}</th><th>{a.externalIdLabel}</th><th>{a.createdAtLabel}</th><th>{a.paidAtLabel}</th></tr></thead><tbody>{data.orders.map((order) => <tr key={order.id}><td className="font-mono text-xs">{order.orderNumber}</td><td><strong>{order.userName}</strong><small className="admin-cell-secondary">{order.userEmail}</small></td><td>{order.packageName}</td><td>{formatAmount(order.rewardAmount)}</td><td>{formatCurrencyFromCents(order.amountCents, order.currency)}</td><td>{order.provider ?? a.noDataLabel}</td><td><AdminStatusBadge value={order.status} /></td><td className="font-mono text-xs" title={order.externalPaymentId ?? undefined}>{partialId(order.externalPaymentId)}</td><td>{date(order.createdAt)}</td><td>{date(order.paidAt)}</td></tr>)}</tbody></table></AdminTableShell><AdminPagination nextLabel={a.nextPage} onPageChange={(page) => setQuery({ ...query, page })} pageLabel={a.pageOf} pagination={data.pagination} previousLabel={a.previousPage} /></> : null}
+  </main></AdminLayout>
 }
