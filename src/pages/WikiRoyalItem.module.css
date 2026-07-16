@@ -228,6 +228,45 @@
   line-height: 1.5;
 }
 
+.enchantBlock {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.enchant {
+  display: grid;
+  gap: 4px;
+}
+
+.enchant + .enchant {
+  margin-top: 6px;
+}
+
+.enchantName {
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.enchantEffects {
+  display: grid;
+  gap: 3px;
+  margin: 2px 0 0;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.enchantEffects li {
+  color: var(--parchment);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
 .flavor {
   margin: 18px 0 0;
   padding-top: 16px;
@@ -285,9 +324,10 @@
 
 .ingredient {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
   padding: 7px 0;
   border-bottom: 1px solid rgba(237, 227, 203, 0.07);
 }
@@ -297,24 +337,72 @@
 }
 
 .ingredientLink {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
   color: var(--crystal);
   font-family: Spectral, Georgia, serif;
   font-size: 0.95rem;
   text-decoration: none;
 }
 
-.ingredientLink:hover {
+.ingredientLink:hover .ingredientName {
   color: var(--gold-bright);
   text-decoration: underline;
 }
 
 .ingredientMissing {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
   color: var(--parchment-dim);
   font-family: Spectral, Georgia, serif;
   font-size: 0.95rem;
 }
 
+.ingredientIcon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(111, 214, 232, 0.32);
+  border-radius: 8px;
+  background: rgba(5, 7, 16, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.1);
+}
+
+.ingredientIconImage {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.ingredientIconFallback {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--parchment-dim);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ingredientName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
 .ingredientQty {
+  flex: 0 0 auto;
   color: var(--gold-bright);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;

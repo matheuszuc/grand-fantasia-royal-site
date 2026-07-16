@@ -10,6 +10,8 @@ import { accountMigrationRoutes } from "./modules/account-migration/account-migr
 import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
+import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
+import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
 import { adminDashboardRoutes, dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
@@ -78,6 +80,12 @@ export async function buildApp() {
   });
   await app.register(rewardsRoutes, {
     prefix: "/api/rewards"
+  });
+  await app.register(dailyLoginRoutes, {
+    prefix: "/api/daily-login"
+  });
+  await app.register(discordIntegrationRoutes, {
+    prefix: "/api/integrations/discord"
   });
   await app.register(rankingRoutes, {
     prefix: "/api/ranking"

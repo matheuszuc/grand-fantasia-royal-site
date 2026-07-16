@@ -43,6 +43,12 @@ const friendlyMessagesByCode: Record<string, string> = {
   INVALID_CREDENTIALS: 'E-mail ou senha inválidos.',
   INVALID_OR_EXPIRED_TOKEN: 'Token inválido ou expirado.',
   EMAIL_NOT_VERIFIED: 'Confirme seu e-mail antes de acessar sua conta.',
+  DISCORD_NOT_LINKED: 'Conecte sua conta Discord para resgatar esta recompensa.',
+  DISCORD_ALREADY_LINKED: 'Esta conta Discord ja esta vinculada a outro usuario.',
+  DISCORD_RECONNECT_MISMATCH: 'Desconecte a conta atual antes de vincular outro Discord.',
+  DISCORD_OAUTH_INVALID_STATE: 'A conexao com o Discord expirou. Tente novamente.',
+  DISCORD_OAUTH_FAILED: 'Nao foi possivel conectar sua conta Discord.',
+  DISCORD_OAUTH_NOT_CONFIGURED: 'A integracao com Discord esta indisponivel no momento.',
   LOGIN_BLOCKED_ACCOUNT_LOCKED: 'Muitas tentativas de login. Tente novamente mais tarde.',
   NOT_FOUND: 'Recurso não encontrado.',
   RATE_LIMITED: 'Muitas tentativas. Tente novamente em instantes.',
@@ -63,7 +69,7 @@ export class ApiError extends Error {
   }
 }
 
-function getApiBaseUrl() {
+export function getApiBaseUrl() {
   return (import.meta.env.VITE_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '')
 }
 

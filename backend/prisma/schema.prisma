@@ -8,39 +8,46 @@ datasource db {
 }
 
 model User {
-  id                 String    @id @default(uuid()) @db.Uuid
-  name               String
-  email              String    @unique
-  emailNormalized    String    @unique @map("email_normalized")
-  passwordHash       String    @map("password_hash")
-  role               String    @default("USER")
-  status             String    @default("pending_verification")
-  emailVerifiedAt    DateTime? @map("email_verified_at")
-  failedLoginCount   Int       @default(0) @map("failed_login_count")
-  lockedUntil        DateTime? @map("locked_until")
-  lastLoginAt        DateTime? @map("last_login_at")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String
+  email             String    @unique
+  emailNormalized   String    @unique @map("email_normalized")
+  passwordHash      String    @map("password_hash")
+  role              String    @default("USER")
+  status            String    @default("pending_verification")
+  emailVerifiedAt   DateTime? @map("email_verified_at")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until")
+  lastLoginAt       DateTime? @map("last_login_at")
+  discordUserId     String?   @unique @map("discord_user_id")
+  discordUsername   String?   @map("discord_username")
+  discordGlobalName String?   @map("discord_global_name")
+  discordAvatar     String?   @map("discord_avatar")
+  discordLinkedAt   DateTime? @map("discord_linked_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  sessions                Session[]
-  emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens     PasswordResetToken[]
-  securityEvents          SecurityEvent[]
-  orders                  Order[]
-  payments                Payment[]
-  walletTransactions      WalletTransaction[]
-  rewardDeliveries        RewardDelivery[]
-  idempotencyKeys         IdempotencyKey[]
-  paymentAuditLogs        PaymentAuditLog[]
-  rewardCycles            UserRewardCycle[]
-  rewardCycleEvents       UserRewardCycleProgressEvent[]
-  rewardTierClaims        UserRewardTierClaim[]
-  gameAccounts            GameAccount[]
-  gameDeliveries          GameDelivery[]
+  sessions                  Session[]
+  emailVerificationTokens   EmailVerificationToken[]
+  passwordResetTokens       PasswordResetToken[]
+  securityEvents            SecurityEvent[]
+  orders                    Order[]
+  payments                  Payment[]
+  walletTransactions        WalletTransaction[]
+  rewardDeliveries          RewardDelivery[]
+  idempotencyKeys           IdempotencyKey[]
+  paymentAuditLogs          PaymentAuditLog[]
+  rewardCycles              UserRewardCycle[]
+  rewardCycleEvents         UserRewardCycleProgressEvent[]
+  rewardTierClaims          UserRewardTierClaim[]
+  dailyLoginCycles          DailyLoginCycle[]
+  dailyLoginClaims          DailyLoginClaim[]
+  gameAccounts              GameAccount[]
+  gameDeliveries            GameDelivery[]
   accountMigrationAuditLogs AccountMigrationAuditLog[]
-  adminAuditLogs          AdminAuditLog[]             @relation("AdminAuditLogs")
-  adminApiKeys            AdminApiKey[]               @relation("AdminApiKeyOwner")
-  issuedAdminApiKeys      AdminApiKey[]               @relation("AdminApiKeyIssuer")
+  adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
+  adminApiKeys              AdminApiKey[]                  @relation("AdminApiKeyOwner")
+  issuedAdminApiKeys        AdminApiKey[]                  @relation("AdminApiKeyIssuer")
 
   @@index([emailNormalized])
   @@map("users")
@@ -109,13 +116,13 @@ model EmailVerificationToken {
 }
 
 model PasswordResetToken {
-  id                String    @id @default(uuid()) @db.Uuid
-  userId            String    @map("user_id") @db.Uuid
-  tokenHash         String    @unique @map("token_hash")
-  expiresAt         DateTime  @map("expires_at")
-  usedAt            DateTime? @map("used_at")
-  requestedIpHash   String?   @map("requested_ip_hash")
-  createdAt         DateTime  @default(now()) @map("created_at")
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  tokenHash       String    @unique @map("token_hash")
+  expiresAt       DateTime  @map("expires_at")
+  usedAt          DateTime? @map("used_at")
+  requestedIpHash String?   @map("requested_ip_hash")
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -159,10 +166,10 @@ model StorePackage {
 }
 
 model Item {
-  id          Int      @id
-  source      String   @default("item")
-  iconName    String   @map("icon_name")
-  nameRaw     String   @map("name_raw")
+  id          Int     @id
+  source      String  @default("item")
+  iconName    String  @map("icon_name")
+  nameRaw     String  @map("name_raw")
   name        String
   description String?
 
@@ -195,10 +202,10 @@ model Item {
 
   // Full cleaned 93-field array, so undecoded fields can be mapped later
   // without re-importing from the .ini.
-  rawFields   Json?    @map("raw_fields")
+  rawFields Json? @map("raw_fields")
 
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([source, name])
   @@index([name])
@@ -220,13 +227,23 @@ model Spell {
   @@map("spells")
 }
 
+model Enchant {
+  id        Int      @id
+  name      String
+  effects   Json     @default("[]") // string[] of effect lines
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("enchants")
+}
+
 model CraftRecipe {
-  id           Int                @id
-  outputItemId Int                @map("output_item_id") // loose ref to items.id (no FK)
-  goldCost     Int?               @map("gold_cost")
-  rawFields    Json?              @map("raw_fields")
-  createdAt    DateTime           @default(now()) @map("created_at")
-  updatedAt    DateTime           @updatedAt @map("updated_at")
+  id           Int               @id
+  outputItemId Int               @map("output_item_id") // loose ref to items.id (no FK)
+  goldCost     Int?              @map("gold_cost")
+  rawFields    Json?             @map("raw_fields")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
   ingredients  CraftIngredient[]
 
   @@index([outputItemId])
@@ -264,9 +281,9 @@ model Order {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  user               User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  payment            Payment?                        @relation("OrderCurrentPayment", fields: [paymentId], references: [id], onDelete: Restrict)
-  payments           Payment[]                       @relation("OrderPayments")
+  user               User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payment            Payment?                       @relation("OrderCurrentPayment", fields: [paymentId], references: [id], onDelete: Restrict)
+  payments           Payment[]                      @relation("OrderPayments")
   walletTransactions WalletTransaction[]
   rewardDeliveries   RewardDelivery[]
   gameDeliveries     GameDelivery[]
@@ -297,9 +314,9 @@ model Payment {
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
-  order              Order                            @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
-  user               User                             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  currentForOrders   Order[]                          @relation("OrderCurrentPayment")
+  order              Order                          @relation("OrderPayments", fields: [orderId], references: [id], onDelete: Restrict)
+  user               User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  currentForOrders   Order[]                        @relation("OrderCurrentPayment")
   walletTransactions WalletTransaction[]
   rewardDeliveries   RewardDelivery[]
   gameDeliveries     GameDelivery[]
@@ -330,13 +347,13 @@ model WalletTransaction {
   postedAt         DateTime? @map("posted_at")
   reversedAt       DateTime? @map("reversed_at")
 
-  user              User                             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  order             Order?                           @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  payment           Payment?                         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  rewardDelivery    RewardDelivery?                  @relation("WalletRewardDelivery", fields: [rewardDeliveryId], references: [id], onDelete: SetNull)
-  rewardDeliverySource RewardDelivery?               @relation("RewardDeliveryWalletTransaction")
-  paymentAuditLogs  PaymentAuditLog[]
-  rewardCycleEvents UserRewardCycleProgressEvent[]
+  user                 User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order                Order?                         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment              Payment?                       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  rewardDelivery       RewardDelivery?                @relation("WalletRewardDelivery", fields: [rewardDeliveryId], references: [id], onDelete: SetNull)
+  rewardDeliverySource RewardDelivery?                @relation("RewardDeliveryWalletTransaction")
+  paymentAuditLogs     PaymentAuditLog[]
+  rewardCycleEvents    UserRewardCycleProgressEvent[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -377,6 +394,7 @@ model RewardDelivery {
   walletSource      WalletTransaction[]   @relation("WalletRewardDelivery")
   paymentAuditLogs  PaymentAuditLog[]
   tierClaims        UserRewardTierClaim[]
+  dailyLoginClaims  DailyLoginClaim[]
   gameDeliveries    GameDelivery[]
 
   @@index([userId, createdAt(sort: Desc)])
@@ -462,34 +480,35 @@ model RewardTier {
 }
 
 model GameDelivery {
-  id               String    @id @default(uuid()) @db.Uuid
-  userId           String    @map("user_id") @db.Uuid
-  type             String
-  status           String    @default("pending")
-  idempotencyKey   String    @unique @map("idempotency_key")
-  orderId          String?   @map("order_id") @db.Uuid
-  paymentId        String?   @map("payment_id") @db.Uuid
-  rewardDeliveryId String?   @map("reward_delivery_id") @db.Uuid
-  rewardTierClaimId String?  @map("reward_tier_claim_id") @db.Uuid
-  rewardTierCode   String?   @map("reward_tier_code")
-  gfAccountName    String?   @map("gf_account_name")
-  apAmount         Int?      @map("ap_amount")
-  itemId           Int?      @map("item_id")
-  itemQuantity     Int?      @map("item_quantity")
-  point            Int?      @default(0)
-  attempts         Int       @default(0)
-  maxAttempts      Int       @default(5) @map("max_attempts")
-  lastError        String?   @map("last_error")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  deliveredAt      DateTime? @map("delivered_at")
-  lockedAt         DateTime? @map("locked_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  type              String
+  status            String    @default("pending")
+  idempotencyKey    String    @unique @map("idempotency_key")
+  orderId           String?   @map("order_id") @db.Uuid
+  paymentId         String?   @map("payment_id") @db.Uuid
+  rewardDeliveryId  String?   @map("reward_delivery_id") @db.Uuid
+  rewardTierClaimId String?   @map("reward_tier_claim_id") @db.Uuid
+  rewardTierCode    String?   @map("reward_tier_code")
+  gfAccountName     String?   @map("gf_account_name")
+  apAmount          Int?      @map("ap_amount")
+  itemId            Int?      @map("item_id")
+  itemQuantity      Int?      @map("item_quantity")
+  point             Int?      @default(0)
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(5) @map("max_attempts")
+  lastError         String?   @map("last_error")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deliveredAt       DateTime? @map("delivered_at")
+  lockedAt          DateTime? @map("locked_at")
 
-  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  order          Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  payment        Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  rewardDelivery RewardDelivery? @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
-  rewardTierClaim UserRewardTierClaim? @relation(fields: [rewardTierClaimId], references: [id], onDelete: Restrict)
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order            Order?               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment          Payment?             @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  rewardDelivery   RewardDelivery?      @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
+  rewardTierClaim  UserRewardTierClaim? @relation(fields: [rewardTierClaimId], references: [id], onDelete: Restrict)
+  dailyLoginClaims DailyLoginClaim[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -500,6 +519,90 @@ model GameDelivery {
   @@index([rewardTierClaimId])
   @@index([rewardTierCode])
   @@map("game_deliveries")
+}
+
+model DailyLoginSeason {
+  id        String   @id @default(uuid()) @db.Uuid
+  year      Int
+  month     Int
+  status    String
+  startsAt  DateTime @map("starts_at")
+  endsAt    DateTime @map("ends_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  rewards DailyLoginReward[]
+  cycles  DailyLoginCycle[]
+
+  @@unique([year, month])
+  @@index([status, startsAt, endsAt])
+  @@map("daily_login_seasons")
+}
+
+model DailyLoginReward {
+  id         String   @id @default(uuid()) @db.Uuid
+  seasonId   String   @map("season_id") @db.Uuid
+  day        Int
+  rewardType String   @map("reward_type")
+  itemId     Int      @map("item_id")
+  quantity   Int
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  season DailyLoginSeason  @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  claims DailyLoginClaim[]
+
+  @@unique([seasonId, day])
+  @@index([itemId])
+  @@map("daily_login_rewards")
+}
+
+model DailyLoginCycle {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  seasonId      String    @map("season_id") @db.Uuid
+  currentDay    Int       @default(0) @map("current_day")
+  lastVisitDate DateTime? @map("last_visit_date") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season DailyLoginSeason  @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  claims DailyLoginClaim[]
+
+  @@unique([userId, seasonId])
+  @@index([seasonId, currentDay])
+  @@map("daily_login_cycles")
+}
+
+model DailyLoginClaim {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  cycleId          String   @map("cycle_id") @db.Uuid
+  rewardId         String   @map("reward_id") @db.Uuid
+  day              Int
+  status           String   @default("delivery_pending")
+  deliveryStatus   String   @default("pending_game_integration") @map("delivery_status")
+  rewardDeliveryId String?  @map("reward_delivery_id") @db.Uuid
+  gameDeliveryId   String?  @unique @map("game_delivery_id") @db.Uuid
+  idempotencyKey   String?  @unique @map("idempotency_key")
+  claimedAt        DateTime @map("claimed_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  cycle          DailyLoginCycle  @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  reward         DailyLoginReward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+  rewardDelivery RewardDelivery?  @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
+  gameDelivery   GameDelivery?    @relation(fields: [gameDeliveryId], references: [id], onDelete: Restrict)
+
+  @@unique([cycleId, day])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([rewardId])
+  @@index([rewardDeliveryId])
+  @@index([status, createdAt])
+  @@index([deliveryStatus, createdAt])
+  @@map("daily_login_claims")
 }
 
 model RewardTierItem {
@@ -532,7 +635,7 @@ model UserRewardCycle {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  user           User                            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user           User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
   progressEvents UserRewardCycleProgressEvent[]
   claims         UserRewardTierClaim[]
 
@@ -543,16 +646,16 @@ model UserRewardCycle {
 }
 
 model UserRewardCycleProgressEvent {
-  id                String   @id @default(uuid()) @db.Uuid
-  userId            String   @map("user_id") @db.Uuid
-  userRewardCycleId String   @map("user_reward_cycle_id") @db.Uuid
-  walletTransactionId String @unique @map("wallet_transaction_id") @db.Uuid
-  paymentId         String?  @map("payment_id") @db.Uuid
-  orderId           String?  @map("order_id") @db.Uuid
-  amountUp          Int      @map("amount_up")
-  sourceType        String   @map("source_type")
-  sourceId          String   @map("source_id")
-  createdAt         DateTime @default(now()) @map("created_at")
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  userRewardCycleId   String   @map("user_reward_cycle_id") @db.Uuid
+  walletTransactionId String   @unique @map("wallet_transaction_id") @db.Uuid
+  paymentId           String?  @map("payment_id") @db.Uuid
+  orderId             String?  @map("order_id") @db.Uuid
+  amountUp            Int      @map("amount_up")
+  sourceType          String   @map("source_type")
+  sourceId            String   @map("source_id")
+  createdAt           DateTime @default(now()) @map("created_at")
 
   user              User              @relation(fields: [userId], references: [id], onDelete: Restrict)
   userRewardCycle   UserRewardCycle   @relation(fields: [userRewardCycleId], references: [id], onDelete: Restrict)
@@ -581,11 +684,11 @@ model UserRewardTierClaim {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  userRewardCycle   UserRewardCycle  @relation(fields: [userRewardCycleId], references: [id], onDelete: Restrict)
-  rewardTier        RewardTier       @relation(fields: [rewardTierId], references: [id], onDelete: Restrict)
-  rewardDelivery    RewardDelivery?  @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
-  gameDeliveries    GameDelivery[]
+  user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userRewardCycle UserRewardCycle @relation(fields: [userRewardCycleId], references: [id], onDelete: Restrict)
+  rewardTier      RewardTier      @relation(fields: [rewardTierId], references: [id], onDelete: Restrict)
+  rewardDelivery  RewardDelivery? @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
+  gameDeliveries  GameDelivery[]
 
   @@unique([userRewardCycleId, rewardTierId])
   @@index([userId, createdAt(sort: Desc)])
@@ -597,18 +700,18 @@ model UserRewardTierClaim {
 }
 
 model GameAccount {
-  id                         String    @id @default(uuid()) @db.Uuid
-  userId                     String    @map("user_id") @db.Uuid
-  gameLogin                  String    @unique @map("game_login")
-  gameAccountId              String?   @map("game_account_id")
-  status                     String
-  linkedAt                   DateTime? @map("linked_at")
-  verifiedAt                 DateTime? @map("verified_at")
-  migratedAt                 DateTime? @map("migrated_at")
-  requiresEmailVerification  Boolean   @default(true) @map("requires_email_verification")
-  requiresPasswordUpdate     Boolean   @default(true) @map("requires_password_update")
-  createdAt                  DateTime  @default(now()) @map("created_at")
-  updatedAt                  DateTime  @updatedAt @map("updated_at")
+  id                        String    @id @default(uuid()) @db.Uuid
+  userId                    String    @map("user_id") @db.Uuid
+  gameLogin                 String    @unique @map("game_login")
+  gameAccountId             String?   @map("game_account_id")
+  status                    String
+  linkedAt                  DateTime? @map("linked_at")
+  verifiedAt                DateTime? @map("verified_at")
+  migratedAt                DateTime? @map("migrated_at")
+  requiresEmailVerification Boolean   @default(true) @map("requires_email_verification")
+  requiresPasswordUpdate    Boolean   @default(true) @map("requires_password_update")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
@@ -618,17 +721,17 @@ model GameAccount {
 }
 
 model LegacyAccountMigrationSession {
-  id             String    @id @default(uuid()) @db.Uuid
-  sessionTokenHash String  @unique @map("session_token_hash")
-  gameLogin      String    @map("game_login")
-  gameAccountId  String?   @map("game_account_id")
-  status         String
-  expiresAt      DateTime  @map("expires_at")
-  attempts       Int       @default(0)
-  ipHash         String?   @map("ip_hash")
-  userAgentHash  String?   @map("user_agent_hash")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  completedAt    DateTime? @map("completed_at")
+  id               String    @id @default(uuid()) @db.Uuid
+  sessionTokenHash String    @unique @map("session_token_hash")
+  gameLogin        String    @map("game_login")
+  gameAccountId    String?   @map("game_account_id")
+  status           String
+  expiresAt        DateTime  @map("expires_at")
+  attempts         Int       @default(0)
+  ipHash           String?   @map("ip_hash")
+  userAgentHash    String?   @map("user_agent_hash")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  completedAt      DateTime? @map("completed_at")
 
   @@index([sessionTokenHash])
   @@index([gameLogin])
@@ -641,19 +744,19 @@ model LegacyAccountMigrationSession {
 // action (login/register/account migration) once the code is validated. Not
 // tied to a User FK because register/migration have no user row yet.
 model RecaptchaFallbackChallenge {
-  id                 String    @id @default(uuid()) @db.Uuid
-  challengeTokenHash String    @unique @map("challenge_token_hash")
-  codeHash           String    @map("code_hash")
+  id                 String   @id @default(uuid()) @db.Uuid
+  challengeTokenHash String   @unique @map("challenge_token_hash")
+  codeHash           String   @map("code_hash")
   purpose            String
   email              String
-  payload            Json      @db.JsonB
+  payload            Json     @db.JsonB
   score              Float?
-  status             String    @default("pending")
-  expiresAt          DateTime  @map("expires_at")
-  attempts           Int       @default(0)
-  ipHash             String?   @map("ip_hash")
-  userAgentHash      String?   @map("user_agent_hash")
-  createdAt          DateTime  @default(now()) @map("created_at")
+  status             String   @default("pending")
+  expiresAt          DateTime @map("expires_at")
+  attempts           Int      @default(0)
+  ipHash             String?  @map("ip_hash")
+  userAgentHash      String?  @map("user_agent_hash")
+  createdAt          DateTime @default(now()) @map("created_at")
 
   @@index([email, createdAt])
   @@index([expiresAt])
@@ -661,16 +764,16 @@ model RecaptchaFallbackChallenge {
 }
 
 model AccountMigrationAuditLog {
-  id            String   @id @default(uuid()) @db.Uuid
-  eventType     String   @map("event_type")
-  success       Boolean
-  reason        String?
-  gameLogin     String?  @map("game_login")
-  userId        String?  @map("user_id") @db.Uuid
-  ipHash        String?  @map("ip_hash")
-  userAgent     String?  @map("user_agent")
-  metadata      Json?    @db.JsonB
-  createdAt     DateTime @default(now()) @map("created_at")
+  id        String   @id @default(uuid()) @db.Uuid
+  eventType String   @map("event_type")
+  success   Boolean
+  reason    String?
+  gameLogin String?  @map("game_login")
+  userId    String?  @map("user_id") @db.Uuid
+  ipHash    String?  @map("ip_hash")
+  userAgent String?  @map("user_agent")
+  metadata  Json?    @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
 

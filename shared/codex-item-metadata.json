@@ -67,8 +67,8 @@
     "63": "Saco da Sorte Opcional"
   },
   "itemQuality": {
-    "1": { "code": 1, "label": "Comum", "color": "#9aa3b2" },
-    "2": { "code": 2, "label": "Incomum", "color": "#5fbf7f" },
+    "1": { "code": 1, "label": "Comum", "color": "#c6ccd6" },
+    "2": { "code": 2, "label": "Incomum", "color": "#6fcf8a" },
     "3": { "code": 3, "label": "Raro", "color": "#6fd6e8" },
     "4": { "code": 4, "label": "Épico", "color": "#e08a3c" },
     "5": { "code": 5, "label": "Lendário", "color": "#c9a227" },

@@ -27,6 +27,17 @@ type CreateRewardBoxDeliveryInput = {
   requestInfo?: AuditRequestInfo;
 };
 
+type CreateDailyLoginItemDeliveryInput = {
+  userId: string;
+  dailyLoginCycleId: string;
+  rewardDeliveryId: string;
+  dailyLoginClaimId: string;
+  day: number;
+  itemId: number;
+  itemQuantity: number;
+  requestInfo?: AuditRequestInfo;
+};
+
 function getSafeErrorMessage(error: unknown) {
   if (error instanceof AppError) {
     return error.message;
@@ -173,6 +184,70 @@ export class GameDeliveryService {
     return delivery;
   }
 
+  async createDailyLoginItemDeliveryTx(
+    tx: Prisma.TransactionClient,
+    input: CreateDailyLoginItemDeliveryInput
+  ) {
+    if (input.itemId <= 0 || input.itemQuantity <= 0) {
+      throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
+    }
+
+    await this.assertRewardItemAllowed(tx, input.itemId, "claim");
+
+    const idempotencyKey =
+      `game-daily-login:cycle:${input.dailyLoginCycleId}:day:${input.day}:user:${input.userId}`;
+    const existing = await tx.gameDelivery.findUnique({
+      where: {
+        idempotencyKey
+      }
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const gfAccountName = await this.findLinkedGfAccountNameTx(tx, input.userId);
+    const delivery = await tx.gameDelivery.create({
+      data: {
+        userId: input.userId,
+        type: "REWARD_BOX",
+        status: gfAccountName ? "pending" : "failed",
+        idempotencyKey,
+        rewardDeliveryId: input.rewardDeliveryId,
+        gfAccountName,
+        itemId: input.itemId,
+        itemQuantity: input.itemQuantity,
+        point: 0,
+        lastError: gfAccountName ? null : "Conta GF vinculada nao encontrada."
+      }
+    });
+
+    await recordPaymentAudit(tx, {
+      actorType: "system",
+      eventType: "GAME_DELIVERY_CREATED",
+      entityType: "game_delivery",
+      entityId: delivery.id,
+      userId: input.userId,
+      rewardDeliveryId: input.rewardDeliveryId,
+      idempotencyKey,
+      requestInfo: input.requestInfo,
+      success: Boolean(gfAccountName),
+      reason: gfAccountName ? null : "missing_linked_gf_account",
+      metadata: {
+        type: "REWARD_BOX",
+        source: "daily_login",
+        status: delivery.status,
+        dailyLoginClaimId: input.dailyLoginClaimId,
+        dailyLoginDay: input.day,
+        itemId: input.itemId,
+        itemQuantity: input.itemQuantity,
+        gfAccountName: maskAccountName(gfAccountName)
+      }
+    });
+
+    return delivery;
+  }
+
   async processDeliveryById(deliveryId: string, requestInfo?: AuditRequestInfo) {
     const delivery = await prisma.gameDelivery.findUnique({
       where: {
@@ -268,6 +343,16 @@ export class GameDeliveryService {
         });
       }
 
+      await prisma.dailyLoginClaim.updateMany({
+        where: {
+          gameDeliveryId: delivered.id
+        },
+        data: {
+          status: "claimed",
+          deliveryStatus: "delivered"
+        }
+      });
+
       if (delivered.rewardDeliveryId) {
         await prisma.rewardDelivery.update({
           where: {
@@ -310,6 +395,15 @@ export class GameDeliveryService {
           }
         });
       }
+
+      await prisma.dailyLoginClaim.updateMany({
+        where: {
+          gameDeliveryId: failed.id
+        },
+        data: {
+          deliveryStatus: "failed"
+        }
+      });
 
       if (failed.rewardDeliveryId) {
         await prisma.rewardDelivery.update({
@@ -396,8 +490,8 @@ export class GameDeliveryService {
       }
 
       // Ultima linha de defesa antes de escrever no banco do jogo: revalida o itemId
-      // contra a allowlist dinamica (box_game_item_id de reward_tiers ativos).
-      await this.assertRewardBoxItemAllowed(prisma, delivery.itemId, "delivery");
+      // contra a allowlist dinamica dos catalogos que podem enfileirar itens.
+      await this.assertRewardItemAllowed(prisma, delivery.itemId, "delivery");
 
       await gfDatabaseService.insertRewardBox({
         accountName: gfAccountName,
@@ -419,22 +513,40 @@ export class GameDeliveryService {
     itemId: number,
     context: "claim" | "delivery"
   ) {
-    const allowedCount = await client.rewardTier.count({
+    await this.assertRewardItemAllowed(client, itemId, context);
+  }
+
+  // Allowlist dinamica de itemId entregavel por fila: aceita caixas configuradas na
+  // Escala de Recompensas e itens presentes no catalogo de Login Diario. O claim
+  // diario ainda valida temporada ativa e dia antes de chegar aqui; esta e a ultima
+  // linha de defesa compartilhada antes da escrita em gf_ls.item_receivable.
+  private async assertRewardItemAllowed(
+    client: DeliveryClient,
+    itemId: number,
+    context: "claim" | "delivery"
+  ) {
+    const rewardTierAllowedCount = await client.rewardTier.count({
       where: {
         isActive: true,
         boxGameItemId: itemId
       }
     });
+    const dailyLoginAllowedCount = await client.dailyLoginReward.count({
+      where: {
+        rewardType: "ITEM",
+        itemId
+      }
+    });
 
-    if (allowedCount === 0) {
-      console.error(`reward box item id rejeitado pela allowlist (${context})`, {
+    if (rewardTierAllowedCount === 0 && dailyLoginAllowedCount === 0) {
+      console.error(`reward item id rejeitado pela allowlist (${context})`, {
         itemId
       });
       throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
     }
   }
 
-  private findLinkedGfAccountNameTx(client: DeliveryClient, userId: string) {
+  findLinkedGfAccountNameTx(client: DeliveryClient, userId: string) {
     return client.gameAccount
       .findFirst({
         where: {

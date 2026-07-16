@@ -103,6 +103,9 @@ export default function WikiRoyalItem() {
   const rarity = getRarity(item.itemQuality)
   const nameColor = getRarityColor(item.itemQuality)
   const typeLabel = item.itemTypeLabel ?? getItemTypeLabel(item.itemType)
+  const enchants = [item.enchant, item.expertEnchant].filter(
+    (enchant): enchant is NonNullable<typeof enchant> => enchant !== null,
+  )
 
   const attributeRows: StatRow[] = [
     { label: 'FOR', value: item.stats.str },
@@ -197,6 +200,24 @@ export default function WikiRoyalItem() {
             </div>
           )}
 
+          {enchants.length > 0 && (
+            <div className={styles.enchantBlock}>
+              <span className={styles.classesLabel}>Encantamentos</span>
+              {enchants.map((enchant) => (
+                <div className={styles.enchant} key={enchant.id}>
+                  <strong className={styles.enchantName}>{enchant.name}</strong>
+                  {enchant.effects.length > 0 && (
+                    <ul className={styles.enchantEffects}>
+                      {enchant.effects.map((effect, index) => (
+                        <li key={`${enchant.id}-${index}`}>{effect}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           {stripFlavorPrefix(item.description) && (
             <p className={styles.flavor}>{stripFlavorPrefix(item.description)}</p>
           )}
@@ -245,14 +266,32 @@ export default function WikiRoyalItem() {
                   {recipe.ingredients.map((ingredient, index) => {
                     const label = ingredient.name ?? `Item #${ingredient.itemId}`
                     const qty = ingredient.quantity !== null ? ` ×${ingredient.quantity}` : ''
+                    const icon = (
+                      <CodexItemIcon
+                        className={styles.ingredientIconImage}
+                        fallbackClassName={styles.ingredientIconFallback}
+                        iconName={ingredient.iconName ?? ''}
+                        id={ingredient.itemId}
+                        name={label}
+                      />
+                    )
                     return (
                       <li className={styles.ingredient} key={`${ingredient.itemId}-${index}`}>
                         {ingredient.exists ? (
                           <Link className={styles.ingredientLink} to={`/wiki/${ingredient.itemId}`}>
-                            {label}
+                            <span className={styles.ingredientIcon}>{icon}</span>
+                            <span
+                              className={styles.ingredientName}
+                              style={{ color: getRarityColor(ingredient.itemQuality) }}
+                            >
+                              {label}
+                            </span>
                           </Link>
                         ) : (
-                          <span className={styles.ingredientMissing}>{label}</span>
+                          <span className={styles.ingredientMissing}>
+                            <span className={styles.ingredientIcon}>{icon}</span>
+                            <span className={styles.ingredientName}>{label}</span>
+                          </span>
                         )}
                         <span className={styles.ingredientQty}>{qty}</span>
                       </li>

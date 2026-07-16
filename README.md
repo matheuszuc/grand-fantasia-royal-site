@@ -209,6 +209,10 @@ FRONTEND_URL=http://localhost:5173
 APP_PUBLIC_URL=http://localhost:5173
 SESSION_COOKIE_NAME=site_universe_session
 SESSION_TTL_DAYS=7
+# OAuth2 oficial do Discord. O secret existe somente no backend.
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_REDIRECT_URI=http://localhost:3333/api/integrations/discord/callback
 EMAIL_PROVIDER=resend
 RESEND_API_KEY=
 EMAIL_FROM="Site Universe <onboarding@resend.dev>"

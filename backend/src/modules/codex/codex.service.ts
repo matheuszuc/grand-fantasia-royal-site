@@ -44,7 +44,9 @@ export type CodexItemStats = {
 
 export type CodexCraftIngredient = {
   exists: boolean;
+  iconName: string | null;
   itemId: number;
+  itemQuality: number | null;
   name: string | null;
   quantity: number | null;
 };
@@ -55,12 +57,22 @@ export type CodexCraftRecipe = {
   ingredients: CodexCraftIngredient[];
 };
 
+export type CodexEnchant = {
+  effects: string[];
+  id: number;
+  name: string;
+};
+
 export type CodexItemDetails = CodexItemSummary & {
   attackRange: number | null;
   attackSpeed: number | null;
   description: string | null;
   elfSkillId: number | null;
   elfSkillName: string | null;
+  // Resolved enchantments (EnchantId=raw index 69, ExpertEnchantId=raw index 71);
+  // null when the item has no enchant or the referenced id is missing.
+  enchant: CodexEnchant | null;
+  expertEnchant: CodexEnchant | null;
   equipType: number | null;
   itemQualityMeta: ItemQualityMeta | null;
   maxDurability: number | null;
@@ -174,10 +186,64 @@ function readModelName(rawFields: unknown): string | null {
   return typeof model === "string" && model.trim() !== "" ? model.trim() : null;
 }
 
+// Read a positive integer id from raw_fields[index] (e.g. EnchantId=69,
+// ExpertEnchantId=71). Empty / "0" / non-numeric returns null.
+function readRawId(rawFields: unknown, index: number): number | null {
+  if (!Array.isArray(rawFields)) {
+    return null;
+  }
+
+  const value = rawFields[index];
+
+  if (typeof value !== "string" || !/^\d+$/.test(value.trim())) {
+    return null;
+  }
+
+  const parsed = Number.parseInt(value.trim(), 10);
+
+  return parsed > 0 ? parsed : null;
+}
+
+type EnchantRow = {
+  effects: unknown;
+  id: number;
+  name: string;
+};
+
+// Look up enchantments by id, returning a Map for O(1) resolution. Missing ids
+// simply don't appear in the map (the caller omits that enchant slot).
+async function fetchEnchants(ids: number[]): Promise<Map<number, CodexEnchant>> {
+  const uniqueIds = [...new Set(ids)];
+
+  if (uniqueIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await prisma.$queryRaw<EnchantRow[]>`
+    SELECT "id", "name", "effects"
+    FROM "enchants"
+    WHERE "id" IN (${Prisma.join(uniqueIds)})
+  `;
+
+  const byId = new Map<number, CodexEnchant>();
+
+  for (const row of rows) {
+    byId.set(row.id, {
+      id: row.id,
+      name: row.name,
+      effects: Array.isArray(row.effects) ? (row.effects as string[]) : []
+    });
+  }
+
+  return byId;
+}
+
 type CraftRow = {
   gold_cost: number | null;
+  ingredient_icon_name: string | null;
   ingredient_item_id: number | null;
   ingredient_name: string | null;
+  ingredient_quality: number | null;
   quantity: number | null;
   recipe_id: number;
 };
@@ -189,7 +255,8 @@ async function fetchCraftRecipes(outputItemId: number): Promise<CodexCraftRecipe
   const rows = await prisma.$queryRaw<CraftRow[]>`
     SELECT r."id" AS "recipe_id", r."gold_cost",
       ci."item_id" AS "ingredient_item_id", ci."quantity",
-      it."name" AS "ingredient_name"
+      it."name" AS "ingredient_name", it."icon_name" AS "ingredient_icon_name",
+      it."item_quality" AS "ingredient_quality"
     FROM "craft_recipes" r
     LEFT JOIN "craft_ingredients" ci ON ci."recipe_id" = r."id"
     LEFT JOIN "items" it ON it."id" = ci."item_id"
@@ -212,6 +279,8 @@ async function fetchCraftRecipes(outputItemId: number): Promise<CodexCraftRecipe
         itemId: row.ingredient_item_id,
         quantity: row.quantity,
         name: row.ingredient_name,
+        iconName: row.ingredient_icon_name,
+        itemQuality: row.ingredient_quality,
         exists: row.ingredient_name !== null
       });
     }
@@ -234,7 +303,12 @@ function toSummary(row: ItemSummaryRow): CodexItemSummary {
   };
 }
 
-function toDetails(row: ItemDetailsRow, craftRecipes: CodexCraftRecipe[]): CodexItemDetails {
+function toDetails(
+  row: ItemDetailsRow,
+  craftRecipes: CodexCraftRecipe[],
+  enchant: CodexEnchant | null,
+  expertEnchant: CodexEnchant | null
+): CodexItemDetails {
   return {
     ...toSummary(row),
     nameRaw: row.name_raw,
@@ -244,6 +318,8 @@ function toDetails(row: ItemDetailsRow, craftRecipes: CodexCraftRecipe[]): Codex
     restrictClassRaw: row.restrict_class_raw,
     restrictClasses: decodeRestrictClasses(row.restrict_class_raw),
     craftRecipes,
+    enchant,
+    expertEnchant,
     elfSkillId: row.elf_skill_id,
     elfSkillName: row.elf_skill_name,
     // Convert bigint -> number for JSON serialization (values are < 2^53).
@@ -328,8 +404,25 @@ export const codexService = {
       return null;
     }
 
-    const craftRecipes = await fetchCraftRecipes(id);
+    const enchantId = readRawId(row.raw_fields, 69);
+    const expertEnchantId = readRawId(row.raw_fields, 71);
 
-    return toDetails(row, craftRecipes);
+    const [craftRecipes, enchantMap] = await Promise.all([
+      fetchCraftRecipes(id),
+      fetchEnchants([enchantId, expertEnchantId].filter((value): value is number => value !== null))
+    ]);
+
+    const enchant = enchantId !== null ? enchantMap.get(enchantId) ?? null : null;
+    const expertEnchant = expertEnchantId !== null ? enchantMap.get(expertEnchantId) ?? null : null;
+
+    // Log referenced-but-missing enchant ids for future investigation.
+    if (enchantId !== null && enchant === null) {
+      console.warn(`Enchant ${enchantId} referenciado pelo item ${id} nao encontrado.`);
+    }
+    if (expertEnchantId !== null && expertEnchant === null) {
+      console.warn(`ExpertEnchant ${expertEnchantId} referenciado pelo item ${id} nao encontrado.`);
+    }
+
+    return toDetails(row, craftRecipes, enchant, expertEnchant);
   }
 };

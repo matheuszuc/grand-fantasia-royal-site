@@ -40,7 +40,15 @@ export type CodexCraftIngredient = {
   itemId: number
   quantity: number | null
   name: string | null
+  iconName: string | null
+  itemQuality: number | null
   exists: boolean
+}
+
+export type CodexEnchant = {
+  id: number
+  name: string
+  effects: string[]
 }
 
 export type CodexCraftRecipe = {
@@ -58,6 +66,8 @@ export type CodexItemDetails = CodexItemSummary & {
   restrictClasses: string[]
   elfSkillId: number | null
   elfSkillName: string | null
+  enchant: CodexEnchant | null
+  expertEnchant: CodexEnchant | null
   sysPrice: number | null
   maxDurability: number | null
   maxStack: number | null
