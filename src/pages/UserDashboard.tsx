@@ -270,54 +270,43 @@ export default function UserDashboard() {
             </section>
           )}
 
-          <section className={styles.bottomGrid}>
-            <section className={styles.panelCard} aria-labelledby="characters-title">
-              <p className={styles.kicker}>{t.panel.dashboard.characters}</p>
-              <h3 id="characters-title">{t.panel.dashboard.yourCharacters}</h3>
-              <div className={styles.emptyCharacters}>
-                <span aria-hidden="true">{'\u25c7'}</span>
-                <p>{t.panel.dashboard.noCharacters}</p>
-              </div>
-            </section>
-
-            <section className={styles.panelCard} aria-labelledby="quick-title">
-              <p className={styles.kicker}>{t.panel.dashboard.shortcuts}</p>
-              <h3 id="quick-title">{t.panel.dashboard.quickAccess}</h3>
-              <div className={styles.quickGrid}>
-                {panelData.features.rewardsEnabled && (
-                  <QuickAction
-                    description={t.panel.dashboard.viewScaleDescription}
-                    label={t.panel.dashboard.viewScale}
-                    symbol="♛"
-                    tone="gold"
-                    to="/painel/recompensas"
-                  />
-                )}
-                {panelData.features.shopEnabled && (
-                  <QuickAction
-                    description={t.panel.dashboard.storeDescription}
-                    label={t.panel.nav.store}
-                    symbol="◆"
-                    tone="crystal"
-                    to="/painel/loja"
-                  />
-                )}
+          <section className={styles.panelCard} aria-labelledby="quick-title">
+            <p className={styles.kicker}>{t.panel.dashboard.shortcuts}</p>
+            <h3 id="quick-title">{t.panel.dashboard.quickAccess}</h3>
+            <div className={styles.quickGrid}>
+              {panelData.features.rewardsEnabled && (
                 <QuickAction
-                  description={t.panel.dashboard.dailyLoginDescription}
-                  label={t.panel.nav.dailyLogin}
-                  symbol="◷"
+                  description={t.panel.dashboard.viewScaleDescription}
+                  label={t.panel.dashboard.viewScale}
+                  symbol="♛"
                   tone="gold"
-                  to="/painel/login-diario"
+                  to="/painel/recompensas"
                 />
+              )}
+              {panelData.features.shopEnabled && (
                 <QuickAction
-                  description={t.panel.dashboard.battlePassDescription}
-                  icon="trophy"
-                  label={t.panel.nav.battlePass}
+                  description={t.panel.dashboard.storeDescription}
+                  label={t.panel.nav.store}
+                  symbol="◆"
                   tone="crystal"
-                  to="/painel/passe-de-batalha"
+                  to="/painel/loja"
                 />
-              </div>
-            </section>
+              )}
+              <QuickAction
+                description={t.panel.dashboard.dailyLoginDescription}
+                label={t.panel.nav.dailyLogin}
+                symbol="◷"
+                tone="gold"
+                to="/painel/login-diario"
+              />
+              <QuickAction
+                description={t.panel.dashboard.battlePassDescription}
+                icon="trophy"
+                label={t.panel.nav.battlePass}
+                tone="crystal"
+                to="/painel/passe-de-batalha"
+              />
+            </div>
           </section>
         </main>
       )}
