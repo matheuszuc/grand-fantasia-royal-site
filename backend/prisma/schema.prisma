@@ -605,6 +605,43 @@ model DailyLoginClaim {
   @@map("daily_login_claims")
 }
 
+// Catalogo mensal do Passe de Batalha. Esta modelagem contem apenas a configuracao
+// administrativa das recompensas; progresso, claims e entregas pertencem a futuros modulos.
+model BattlePassSeason {
+  id        String   @id @default(uuid()) @db.Uuid
+  year      Int
+  month     Int
+  status    String
+  startsAt  DateTime @map("starts_at")
+  endsAt    DateTime @map("ends_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  rewards BattlePassReward[]
+
+  @@unique([year, month])
+  @@index([status, startsAt, endsAt])
+  @@map("battle_pass_seasons")
+}
+
+model BattlePassReward {
+  id         String   @id @default(uuid()) @db.Uuid
+  seasonId   String   @map("season_id") @db.Uuid
+  level      Int
+  track      String
+  rewardType String   @map("reward_type")
+  itemId     Int      @map("item_id")
+  quantity   Int
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+
+  @@unique([seasonId, level, track])
+  @@index([seasonId, track, level])
+  @@map("battle_pass_rewards")
+}
+
 model RewardTierItem {
   id              String   @id @default(uuid()) @db.Uuid
   rewardTierId    String   @map("reward_tier_id") @db.Uuid

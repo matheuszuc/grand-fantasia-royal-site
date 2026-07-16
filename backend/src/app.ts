@@ -9,6 +9,7 @@ import { env, isPaymentSimulatorEnabled } from "./config/env.js";
 import { accountMigrationRoutes } from "./modules/account-migration/account-migration.routes.js";
 import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
+import { adminBattlePassRoutes } from "./modules/battle-pass/admin-battle-pass.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
@@ -95,6 +96,9 @@ export async function buildApp() {
   });
   await app.register(adminRankingRoutes, {
     prefix: "/api/admin/ranking"
+  });
+  await app.register(adminBattlePassRoutes, {
+    prefix: "/api/admin/battle-pass"
   });
   await app.register(adminRewardsRoutes, {
     prefix: "/admin/rewards"

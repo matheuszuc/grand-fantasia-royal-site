@@ -89,10 +89,12 @@ export const replaceTierItemsBodySchema = z
 // reward_scale: acoes da Escala de Recompensas (POST /admin/rewards/*).
 // ranking_snapshot: dispara o fechamento mensal do ranking (POST /admin/ranking/snapshot).
 // revenue_dashboard: leitura do faturamento mensal (GET /admin/dashboard/revenue).
+// battle_pass: leitura e edicao do catalogo mensal do Passe de Batalha.
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_snapshot",
   "revenue_dashboard",
+  "battle_pass",
   "*"
 ]);
 
