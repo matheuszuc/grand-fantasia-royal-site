@@ -1,12 +1,10 @@
 import { prisma } from "../database/prisma.js";
 import {
-  DAILY_LOGIN_TOTAL_DAYS,
-  getSaoPauloMonthRange,
+  DAILY_LOGIN_DEFAULT_ITEM_ID,
+  DAILY_LOGIN_DEFAULT_QUANTITY,
   getSaoPauloYearMonth
 } from "../modules/daily-login/daily-login.logic.js";
-
-const DAILY_LOGIN_ITEM_ID = 40362;
-const DAILY_LOGIN_ITEM_QUANTITY = 1;
+import { ensureDailyLoginSeasonForYearMonthTx } from "../modules/daily-login/daily-login.seasons.js";
 
 function nextMonth(year: number, month: number) {
   return month === 12
@@ -15,56 +13,15 @@ function nextMonth(year: number, month: number) {
 }
 
 async function seedSeason(year: number, month: number, status: "ACTIVE" | "SCHEDULED") {
-  const { startsAt, endsAt } = getSaoPauloMonthRange(year, month);
-  const season = await prisma.dailyLoginSeason.upsert({
-    where: {
-      year_month: {
-        year,
-        month
-      }
-    },
-    update: {
-      status,
-      startsAt,
-      endsAt
-    },
-    create: {
-      year,
-      month,
-      status,
-      startsAt,
-      endsAt
-    }
-  });
-
-  for (let day = 1; day <= DAILY_LOGIN_TOTAL_DAYS; day += 1) {
-    await prisma.dailyLoginReward.upsert({
-      where: {
-        seasonId_day: {
-          seasonId: season.id,
-          day
-        }
-      },
-      update: {
-        rewardType: "ITEM",
-        itemId: DAILY_LOGIN_ITEM_ID,
-        quantity: DAILY_LOGIN_ITEM_QUANTITY
-      },
-      create: {
-        seasonId: season.id,
-        day,
-        rewardType: "ITEM",
-        itemId: DAILY_LOGIN_ITEM_ID,
-        quantity: DAILY_LOGIN_ITEM_QUANTITY
-      }
-    });
-  }
+  const season = await prisma.$transaction((tx) =>
+    ensureDailyLoginSeasonForYearMonthTx(tx, year, month, status)
+  );
 
   const rewardCount = await prisma.dailyLoginReward.count({
     where: {
       seasonId: season.id,
-      itemId: DAILY_LOGIN_ITEM_ID,
-      quantity: DAILY_LOGIN_ITEM_QUANTITY
+      itemId: DAILY_LOGIN_DEFAULT_ITEM_ID,
+      quantity: DAILY_LOGIN_DEFAULT_QUANTITY
     }
   });
 
@@ -73,11 +30,11 @@ async function seedSeason(year: number, month: number, status: "ACTIVE" | "SCHED
     year,
     month,
     status,
-    startsAt: startsAt.toISOString(),
-    endsAt: endsAt.toISOString(),
+    startsAt: season.startsAt.toISOString(),
+    endsAt: season.endsAt.toISOString(),
     rewardCount,
-    itemId: DAILY_LOGIN_ITEM_ID,
-    quantity: DAILY_LOGIN_ITEM_QUANTITY
+    itemId: DAILY_LOGIN_DEFAULT_ITEM_ID,
+    quantity: DAILY_LOGIN_DEFAULT_QUANTITY
   });
 }
 

@@ -1,117 +1,41 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
+import { useCallback, useState } from 'react'
 import { useTranslation } from '../i18n'
+import { AdminDataState, AdminField, AdminFilterBar, AdminPageHeader, AdminPagination, AdminStatusBadge, AdminTableShell } from '../features/admin/components/AdminUi'
+import { useAdminQuery } from '../features/admin/hooks/useAdminQuery'
 import { adminApi } from '../features/admin/services/adminApi'
-import type { AdminGameDelivery } from '../features/admin/types/adminTypes'
+import type { AdminListQuery } from '../features/admin/types/adminTypes'
 import AdminLayout from '../layouts/AdminLayout'
-import { ApiError, getApiErrorMessage } from '../services/api'
+
+const initialFilters = { status: '', source: '', itemId: '', gameLogin: '', dateFrom: '', dateTo: '' }
 
 export default function AdminGameDeliveries() {
-  const { setUser } = useAuth()
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const [deliveries, setDeliveries] = useState<AdminGameDelivery[]>([])
-  const [errorMessage, setErrorMessage] = useState<string>()
-  const [isLoading, setIsLoading] = useState(true)
+  const { t, lang } = useTranslation()
+  const a = t.admin
+  const [draft, setDraft] = useState(initialFilters)
+  const [query, setQuery] = useState<AdminListQuery>({ page: 1, pageSize: 20 })
+  const load = useCallback(() => adminApi.getGameDeliveries(query), [query])
+  const { data, error, isLoading, retry } = useAdminQuery(load, [load])
+  const date = (value: string | null) => value ? new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : a.noDataLabel
+  const apply = () => setQuery({ page: 1, pageSize: 20, ...draft })
+  const clear = () => { setDraft(initialFilters); setQuery({ page: 1, pageSize: 20 }) }
+  const origin = (source: string) => source === 'daily_login' ? a.dailyLoginOrigin : source === 'reward_scale' ? a.rewardScaleOrigin : source === 'credit_purchase' ? a.purchaseOrigin : source
 
-  useEffect(() => {
-    let isMounted = true
-
-    async function loadDeliveries() {
-      setIsLoading(true)
-      setErrorMessage(undefined)
-
-      try {
-        const response = await adminApi.getGameDeliveries()
-        if (isMounted) setDeliveries(response.deliveries)
-      } catch (error) {
-        if (!isMounted) return
-
-        if (error instanceof ApiError && error.status === 401) {
-          setUser(null)
-          navigate('/login', { replace: true })
-          return
-        }
-
-        setErrorMessage(getApiErrorMessage(error))
-      } finally {
-        if (isMounted) setIsLoading(false)
-      }
-    }
-
-    loadDeliveries()
-    return () => { isMounted = false }
-  }, [navigate, setUser])
-
-  function formatDate(iso: string | null) {
-    if (!iso) return t.admin.noDataLabel
-    return new Date(iso).toLocaleDateString()
-  }
-
-  return (
-    <AdminLayout>
-      <main className="panel-main">
-        <section className="panel-hero">
-          <p className="panel-hero-kicker">{t.admin.deliveriesKicker}</p>
-          <h1>{t.admin.deliveriesTitle}</h1>
-          <p>{t.admin.deliveriesSubtitle}</p>
-        </section>
-
-        {isLoading && (
-          <div className="panel-state" role="status">{t.admin.deliveriesLoading}</div>
-        )}
-
-        {!isLoading && errorMessage && (
-          <div className="panel-state panel-state-error" role="alert">{errorMessage}</div>
-        )}
-
-        {!isLoading && !errorMessage && deliveries.length === 0 && (
-          <div className="panel-state">{t.admin.deliveriesEmpty}</div>
-        )}
-
-        {!isLoading && deliveries.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="admin-table w-full text-sm">
-              <thead>
-                <tr>
-                  <th>{t.admin.nameLabel}</th>
-                  <th>{t.admin.typeLabel}</th>
-                  <th>{t.admin.deliveryStatusLabel}</th>
-                  <th>Rank</th>
-                  <th>{t.admin.attemptsLabel}</th>
-                  <th>{t.admin.createdAtLabel}</th>
-                  <th>{t.admin.deliveredAtLabel}</th>
-                  <th>{t.admin.lastErrorLabel}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deliveries.map((delivery) => (
-                  <tr key={delivery.id}>
-                    <td>
-                      <div className="font-medium text-white">{delivery.userName}</div>
-                      <div className="text-xs text-white/60">{delivery.userEmail}</div>
-                    </td>
-                    <td>{delivery.type}</td>
-                    <td>
-                      <span className={`admin-badge ${delivery.status === 'delivered' ? 'admin-badge--paid' : delivery.status === 'failed' ? 'admin-badge--error' : 'admin-badge--pending'}`}>
-                        {delivery.status}
-                      </span>
-                    </td>
-                    <td>{delivery.rewardTierCode ?? t.admin.noDataLabel}</td>
-                    <td>{delivery.attempts}</td>
-                    <td>{formatDate(delivery.createdAt)}</td>
-                    <td>{formatDate(delivery.deliveredAt)}</td>
-                    <td className="max-w-xs truncate text-xs text-red-300">
-                      {delivery.lastError ?? t.admin.noDataLabel}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </main>
-    </AdminLayout>
-  )
+  return <AdminLayout><main className="panel-main admin-main">
+    <AdminPageHeader eyebrow={a.deliveriesKicker} title={a.deliveriesTitle} subtitle={a.deliveriesSubtitle} />
+    <AdminFilterBar clearLabel={a.clearFilters} onClear={clear} onSubmit={apply} submitLabel={a.applyFilters}>
+      <AdminField label={a.deliveryStatusLabel}><select onChange={(e) => setDraft({ ...draft, status: e.target.value })} value={draft.status}><option value="">{a.allLabel}</option>{['pending', 'processing', 'delivered', 'failed'].map((status) => <option key={status}>{status}</option>)}</select></AdminField>
+      <AdminField label={a.originLabel}><select onChange={(e) => setDraft({ ...draft, source: e.target.value })} value={draft.source}><option value="">{a.allLabel}</option><option value="daily_login">{a.dailyLoginOrigin}</option><option value="reward_scale">{a.rewardScaleOrigin}</option><option value="credit_purchase">{a.purchaseOrigin}</option></select></AdminField>
+      <AdminField label={a.itemIdLabel}><input min="1" onChange={(e) => setDraft({ ...draft, itemId: e.target.value })} type="number" value={draft.itemId} /></AdminField>
+      <AdminField label={a.gameLoginLabel}><input onChange={(e) => setDraft({ ...draft, gameLogin: e.target.value })} value={draft.gameLogin} /></AdminField>
+      <AdminField label={a.dateFromLabel}><input onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} type="date" value={draft.dateFrom} /></AdminField>
+      <AdminField label={a.dateToLabel}><input onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} type="date" value={draft.dateTo} /></AdminField>
+    </AdminFilterBar>
+    <AdminDataState emptyLabel={a.deliveriesEmpty} error={error} isEmpty={!data?.deliveries.length} isLoading={isLoading} loadingLabel={a.deliveriesLoading} onRetry={retry} retryLabel={a.retry} />
+    {data?.deliveries.length ? <>
+      <AdminTableShell><table className="admin-table"><thead><tr><th>{a.idLabel}</th><th>{a.userLabel}</th><th>{a.gameLoginLabel}</th><th>{a.originLabel}</th><th>{a.itemIdLabel}</th><th>{a.quantityLabel}</th><th>{a.statusLabel}</th><th>{a.attemptsLabel}</th><th>{a.lastErrorLabel}</th><th>{a.createdAtLabel}</th><th>{a.deliveredAtLabel}</th></tr></thead><tbody>
+        {data.deliveries.map((delivery) => <tr key={delivery.id}><td className="font-mono text-xs" title={delivery.id}>{delivery.id.slice(0, 8)}...</td><td><strong>{delivery.userName}</strong><small className="admin-cell-secondary">{delivery.userEmail}</small></td><td className="font-mono text-xs">{delivery.gameLogin ?? a.noDataLabel}</td><td>{origin(delivery.source)}</td><td>{delivery.itemId ?? a.noDataLabel}</td><td>{delivery.quantity ?? a.noDataLabel}</td><td><AdminStatusBadge value={delivery.status} /></td><td>{delivery.attempts}</td><td className="admin-error-cell" title={delivery.lastError ?? undefined}>{delivery.lastError ?? a.noDataLabel}</td><td>{date(delivery.createdAt)}</td><td>{date(delivery.deliveredAt)}</td></tr>)}
+      </tbody></table></AdminTableShell>
+      <AdminPagination nextLabel={a.nextPage} onPageChange={(page) => setQuery({ ...query, page })} pageLabel={a.pageOf} pagination={data.pagination} previousLabel={a.previousPage} />
+    </> : null}
+  </main></AdminLayout>
 }

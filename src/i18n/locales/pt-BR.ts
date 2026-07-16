@@ -164,6 +164,7 @@ export type Translations = {
     rewards: Record<string, string>
   }
   admin: {
+    [key: string]: string
     menuLabel: string; brandShort: string; brandTitle: string
     baseLink: string; usersLink: string; ordersLink: string
     gameDeliveriesLink: string; auditLogsLink: string
@@ -758,6 +759,24 @@ const ptBR: Translations = {
     championLossesLabel: 'Derrotas',
     championMvpsLabel: 'MVPs',
     championPeriodLabel: 'Período',
+    dashboardEyebrow: 'Operacao do site',
+    dashboardTitle: 'Visao Geral',
+    dashboardSubtitle: 'Indicadores reais e atividade recente do Grand Fantasia Royal.',
+    dashboardEmpty: 'Nenhum indicador disponivel.',
+    loading: 'Carregando dados...', retry: 'Tentar novamente', metricsLabel: 'Indicadores administrativos',
+    totalUsersMetric: 'Total de usuarios', activeUsersMetric: 'Usuarios ativos', verifiedUsersMetric: 'E-mails verificados', discordUsersMetric: 'Discord conectado',
+    paidOrdersMetric: 'Pedidos pagos no mes', pendingOrdersMetric: 'Pedidos pendentes', monthlyRevenueMetric: 'Receita do mes', monthlyRoyalCoinMetric: 'Royal Coin vendido no mes',
+    pendingDeliveriesMetric: 'Entregas pendentes', failedDeliveriesMetric: 'Entregas com falha', dailyClaimsMetric: 'Resgates diarios no mes',
+    operationalAlertsTitle: 'Alertas operacionais', failedDeliveriesAlert: 'Existem entregas que exigem revisao', missingSnapshotAlert: 'Nenhum snapshot do Hall da Fama foi encontrado', reviewLabel: 'Revisar',
+    recentOrdersTitle: 'Pedidos recentes', recentDeliveriesTitle: 'Entregas recentes', recentAuditTitle: 'Eventos recentes de auditoria', snapshotStatusTitle: 'Snapshot do Hall da Fama',
+    viewAll: 'Ver todos', viewHallOfFame: 'Ver Hall da Fama', noSnapshotAvailable: 'Nenhum snapshot disponivel.',
+    allLabel: 'Todos', clearFilters: 'Limpar', applyFilters: 'Aplicar filtros', searchLabel: 'Busca',
+    userSearchPlaceholder: 'Nome, e-mail ou gameLogin', orderSearchPlaceholder: 'Pedido, nome ou e-mail',
+    discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Conta do jogo vinculada', gameLoginLabel: 'gameLogin',
+    nextPage: 'Proxima pagina', previousPage: 'Pagina anterior', pageOf: 'Pagina {page} de {total}', closeLabel: 'Fechar',
+    providerLabel: 'Provedor', dateFromLabel: 'Data inicial', dateToLabel: 'Data final', externalIdLabel: 'ID externo',
+    originLabel: 'Origem', itemIdLabel: 'Item ID', quantityLabel: 'Quantidade', dailyLoginOrigin: 'Login Diario', rewardScaleOrigin: 'Escala de Recompensas',
+    targetLabel: 'Alvo', ipLabel: 'IP', detailsLabel: 'Detalhes seguros', previousMonthLabel: 'Mes anterior', purchaseOrigin: 'Compra de Royal Coin',
   },
 
   home: {

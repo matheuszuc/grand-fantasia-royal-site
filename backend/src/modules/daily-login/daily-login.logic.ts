@@ -1,5 +1,16 @@
-export const DAILY_LOGIN_TOTAL_DAYS = 30;
-export const DAILY_LOGIN_TIME_ZONE = "America/Sao_Paulo";
+export {
+  DAILY_LOGIN_DEFAULT_ITEM_ID,
+  DAILY_LOGIN_DEFAULT_QUANTITY,
+  DAILY_LOGIN_DEFAULT_REWARD_TYPE,
+  DAILY_LOGIN_TIME_ZONE,
+  DAILY_LOGIN_TOTAL_DAYS,
+  buildDefaultDailyLoginRewards
+} from "./daily-login.config.js";
+
+import {
+  DAILY_LOGIN_TIME_ZONE,
+  DAILY_LOGIN_TOTAL_DAYS
+} from "./daily-login.config.js";
 
 type VisitProgressInput = {
   currentDay: number;

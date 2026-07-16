@@ -1,5 +1,62 @@
 import { z } from "zod";
 
+const optionalText = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().trim().min(1).max(120).optional()
+);
+const optionalBoolean = z.preprocess(
+  (value) => value === "true" ? true : value === "false" ? false : value,
+  z.boolean().optional()
+);
+const optionalDate = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.coerce.date().optional()
+);
+const paginationFields = {
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(20)
+};
+
+export const adminUsersQuerySchema = z.object({
+  ...paginationFields,
+  search: optionalText,
+  status: optionalText,
+  role: z.enum(["USER", "ADMIN"]).optional(),
+  emailVerified: optionalBoolean,
+  discordLinked: optionalBoolean,
+  gameLinked: optionalBoolean
+}).strict();
+
+export const adminOrdersQuerySchema = z.object({
+  ...paginationFields,
+  search: optionalText,
+  status: optionalText,
+  provider: optionalText,
+  dateFrom: optionalDate,
+  dateTo: optionalDate
+}).strict();
+
+export const adminGameDeliveriesQuerySchema = z.object({
+  ...paginationFields,
+  status: optionalText,
+  type: optionalText,
+  source: z.enum(["daily_login", "reward_scale", "credit_purchase"]).optional(),
+  itemId: z.coerce.number().int().positive().optional(),
+  gameLogin: optionalText,
+  dateFrom: optionalDate,
+  dateTo: optionalDate
+}).strict();
+
+export const adminAuditLogsQuerySchema = z.object({
+  ...paginationFields,
+  action: optionalText,
+  actor: optionalText,
+  success: optionalBoolean,
+  targetType: optionalText,
+  dateFrom: optionalDate,
+  dateTo: optionalDate
+}).strict();
+
 // Reset em massa da Escala de Recompensas. O confirmationCode e validado contra
 // env.ADMIN_RESET_CONFIRMATION_CODE no controller (falha fechada em 403).
 export const resetRewardScaleBodySchema = z
