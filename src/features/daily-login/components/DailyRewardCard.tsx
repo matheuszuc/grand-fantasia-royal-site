@@ -2,9 +2,13 @@ import type { DailyReward } from '../types/dailyLoginTypes'
 
 type DailyRewardCardProps = {
   claimLabel: string
+  claimingLabel: string
   dayLabel: string
-  image: string
+  disabled?: boolean
+  fallbackImage: string
+  isClaiming?: boolean
   name: string
+  quantityLabel: string
   onClaim: (day: number) => void
   reward: DailyReward
   stateLabel: string
@@ -16,9 +20,13 @@ function padDay(day: number) {
 
 export default function DailyRewardCard({
   claimLabel,
+  claimingLabel,
   dayLabel,
-  image,
+  disabled = false,
+  fallbackImage,
+  isClaiming = false,
   name,
+  quantityLabel,
   onClaim,
   reward,
   stateLabel,
@@ -32,13 +40,13 @@ export default function DailyRewardCard({
         <span>{dayLabel} {padDay(reward.day)}</span>
         <strong aria-hidden="true">{isClaimed ? '\u2713' : reward.state === 'locked' ? '\ud83d\udd12' : '\u2726'}</strong>
       </div>
-      <img className="daily-login-reward-image" src={image} alt="" />
+      <img className="daily-login-reward-image" src={reward.iconUrl ?? fallbackImage} alt="" />
       <h3>{name}</h3>
-      <p>x{reward.quantity.toLocaleString('pt-BR')}</p>
+      <p>{quantityLabel.replace('{qty}', reward.quantity.toLocaleString('pt-BR'))}</p>
       <span className="daily-login-reward-state">{stateLabel}</span>
       {isAvailable && (
-        <button type="button" onClick={() => onClaim(reward.day)}>
-          {claimLabel}
+        <button type="button" disabled={disabled || isClaiming} onClick={() => onClaim(reward.day)}>
+          {isClaiming ? claimingLabel : claimLabel}
         </button>
       )}
     </article>

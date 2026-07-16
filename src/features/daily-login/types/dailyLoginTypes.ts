@@ -1,11 +1,11 @@
 export type DailyRewardState = 'claimed' | 'available' | 'locked'
 
-export type DailyRewardKind = 'coins' | 'chest' | 'blueCrystal' | 'goldCrystal' | 'purpleCrystal' | 'item'
-
 export type DailyReward = {
+  claimedAt: string | null
   day: number
-  kind: DailyRewardKind
-  nameKey: string
+  iconUrl: string | null
+  itemId: number
+  name: string
   quantity: number
   state: DailyRewardState
 }

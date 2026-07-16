@@ -4,6 +4,7 @@ const secondsPerDay = 24 * 60 * 60;
 
 export const sessionCookieName = env.SESSION_COOKIE_NAME;
 export const accountMigrationCookieName = env.ACCOUNT_MIGRATION_COOKIE_NAME;
+export const discordOauthStateCookieName = "gfr_discord_oauth_state";
 
 // sameSite="none" exige secure=true (navegadores rejeitam None sem HTTPS).
 // Usado quando frontend e backend estao em dominios diferentes (ex: Netlify +
@@ -47,5 +48,22 @@ export function getClearAccountMigrationCookieOptions() {
     httpOnly: true,
     ...getCookieSameSiteOptions(),
     path: "/"
+  };
+}
+
+export function getDiscordOauthStateCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord",
+    maxAge: 10 * 60
+  };
+}
+
+export function getClearDiscordOauthStateCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord"
   };
 }

@@ -79,7 +79,7 @@ export default function AdminOrders() {
                   <th>{t.admin.orderNumberLabel}</th>
                   <th>{t.admin.nameLabel}</th>
                   <th>{t.admin.packageLabel}</th>
-                  <th>Unicoin</th>
+                  <th>Royal Coin</th>
                   <th>{t.admin.amountLabel}</th>
                   <th>{t.admin.orderStatusLabel}</th>
                   <th>{t.admin.createdAtLabel}</th>

@@ -68,6 +68,35 @@ function isClaimResponse(value: unknown): value is Record<string, unknown> {
 }
 
 export class UserRewardCycleService {
+  async getPublicTiers() {
+    const tiers = await prisma.rewardTier.findMany({
+      where: {
+        isActive: true
+      },
+      include: {
+        items: {
+          orderBy: {
+            displayOrder: "asc"
+          },
+          select: {
+            itemName: true,
+            itemDescription: true,
+            gameItemId: true,
+            quantity: true,
+            displayOrder: true
+          }
+        }
+      },
+      orderBy: {
+        displayOrder: "asc"
+      }
+    });
+
+    return {
+      tiers: tiers.map(toPublicTier)
+    };
+  }
+
   async getOrCreateActiveCycle(userId: string) {
     return prisma.$transaction((tx) => this.getOrCreateActiveCycleTx(tx, userId));
   }

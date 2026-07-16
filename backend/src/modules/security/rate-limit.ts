@@ -267,6 +267,18 @@ export async function rankingRateLimit(request: FastifyRequest, _reply: FastifyR
   }
 }
 
+export async function codexRateLimit(request: FastifyRequest, _reply: FastifyReply) {
+  const allowed = consumeRateLimit({
+    key: `codex:ip:${request.ip}`,
+    max: env.CODEX_RATE_LIMIT_MAX,
+    window: env.CODEX_RATE_LIMIT_WINDOW
+  });
+
+  if (!allowed) {
+    throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");
+  }
+}
+
 export async function accountMigrationRateLimit(
   request: FastifyRequest,
   _reply: FastifyReply

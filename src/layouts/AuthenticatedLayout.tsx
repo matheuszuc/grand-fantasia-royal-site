@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { DashboardLayout, type DashboardNavItem } from '../components/dashboard'
 import { BRAND } from '../config/brand'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
+import { registerDailyLoginVisitOnce } from '../features/daily-login/dailyLoginApi'
 import { getApiErrorMessage } from '../services/api'
 
 type AuthenticatedLayoutProps = {
@@ -29,6 +30,7 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       { label: t.panel.nav.rewards, to: '/painel/recompensas', icon: 'gift' },
       { label: t.panel.nav.dailyLogin, to: '/painel/login-diario', iconText: '\u25f7' },
       { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
+      { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' },
       { label: t.panel.nav.support, href: BRAND.discord, icon: 'discord' },
     ],
     [t],
@@ -77,6 +79,14 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
   )
 
   const copy = useMemo(() => routeCopy[location.pathname] ?? routeCopy['/painel'], [location.pathname, routeCopy])
+
+  useEffect(() => {
+    if (!user) return
+
+    registerDailyLoginVisitOnce(user.id).catch((error) => {
+      console.warn('daily login visit registration failed', error)
+    })
+  }, [user])
 
   async function handleLogout() {
     setIsLoggingOut(true)

@@ -75,7 +75,7 @@ export type Translations = {
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; rewards: string; dailyLogin: string
-      battlePass: string; support: string
+      battlePass: string; integrations: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -92,6 +92,13 @@ export type Translations = {
       battlePassDescription: string; retry: string; loadingLabel: string
       preferences: string
     }
+  }
+  integrations: {
+    title: string; subtitle: string; description: string; discord: string
+    status: string; connected: string; notConnected: string
+    connect: string; reconnect: string; disconnect: string; disconnecting: string
+    unlockDailyLogin: string; connectedSuccess: string; disconnectedSuccess: string
+    connectError: string; disconnectConfirm: string; loading: string
   }
   store: {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
@@ -133,8 +140,14 @@ export type Translations = {
     kicker: string; title: string; layoutSubtitle: string; subtitle: string
     notice: string; progressLabel: string; daysLabel: string
     currentRewardKicker: string; dayLabel: string; claimFeatured: string
-    claim: string; gridLabel: string; claimSuccess: string; infoTitle: string
+    claim: string; claiming: string; quantity: string; gridLabel: string
+    claimSuccess: string; claimError: string; loading: string; loadError: string
+    retry: string; infoTitle: string; discordRequired: string; connectDiscord: string
     states: { claimed: string; available: string; locked: string }
+    errors: {
+      gameAccountNotLinked: string; discordNotLinked: string; seasonNotFound: string
+      alreadyClaimed: string; rewardLocked: string; seasonClosed: string
+    }
     rewards: Record<string, string>
     infoItems: string[]
   }
@@ -406,6 +419,8 @@ const ptBR: Translations = {
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
+      integrations: 'Integracoes',
+      wiki: 'Wiki Royal',
       support: 'Suporte',
     },
     homeLink: 'Voltar ao inicio',
@@ -448,6 +463,25 @@ const ptBR: Translations = {
       loadingLabel: 'Carregando painel',
       preferences: 'Preferencias do painel',
     },
+  },
+  integrations: {
+    title: 'Integracoes',
+    subtitle: 'Gerencie as contas conectadas ao seu perfil Royal.',
+    description: 'Use conexoes oficiais para liberar recursos vinculados a comunidade.',
+    discord: 'Discord',
+    status: 'Status',
+    connected: 'Conta conectada',
+    notConnected: 'Nao conectado',
+    connect: 'Conectar Discord',
+    reconnect: 'Reconectar',
+    disconnect: 'Desconectar',
+    disconnecting: 'Desconectando...',
+    unlockDailyLogin: 'Conecte sua conta Discord para liberar o Login Diario.',
+    connectedSuccess: 'Conta Discord conectada com sucesso.',
+    disconnectedSuccess: 'Conta Discord desconectada.',
+    connectError: 'Erro ao conectar Discord.',
+    disconnectConfirm: 'Deseja desconectar sua conta Discord?',
+    loading: 'Carregando integracoes...',
   },
   store: {
     kicker: 'Loja de Royal Coin',
@@ -555,10 +589,26 @@ const ptBR: Translations = {
     dayLabel: 'Dia',
     claimFeatured: 'Resgatar recompensa',
     claim: 'Resgatar',
+    claiming: 'Resgatando',
+    quantity: 'Quantidade: {qty}',
     gridLabel: 'Grade de recompensas do Login Diario',
-    claimSuccess: 'Recompensa do Dia {day} resgatada nesta demonstracao visual.',
+    claimSuccess: 'Recompensa do Dia {day} resgatada com sucesso.',
+    claimError: 'Erro ao resgatar a recompensa. Tente novamente.',
+    loading: 'Carregando Login Diario...',
+    loadError: 'Erro ao carregar o Login Diario.',
+    retry: 'Tentar novamente',
+    discordRequired: 'Para resgatar as recompensas diarias voce precisa conectar sua conta Discord.',
+    connectDiscord: 'Conectar Discord',
     infoTitle: 'Regras da temporada',
     states: { claimed: 'Coletado', available: 'Disponivel', locked: 'Bloqueado' },
+    errors: {
+      gameAccountNotLinked: 'Conta do jogo nao vinculada.',
+      discordNotLinked: 'Discord nao conectado.',
+      seasonNotFound: 'Temporada nao encontrada.',
+      alreadyClaimed: 'Recompensa ja resgatada.',
+      rewardLocked: 'Recompensa bloqueada.',
+      seasonClosed: 'Temporada encerrada.',
+    },
     rewards: {
       arcaneCrystal: 'Cristal Arcano',
       blueCrystal: 'Cristal Azul',

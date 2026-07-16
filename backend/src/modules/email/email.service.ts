@@ -19,11 +19,11 @@ function assertEmailProviderAllowed() {
 // in local/staging a link built from FRONTEND_URL can point to the wrong
 // port/domain and fail. The manual code is the only verification path.
 function buildVerificationEmail(input: VerificationEmailInput) {
-  const subject = "Seu código de verificação — Site Universe";
+  const subject = "Seu código de verificação — Grand Fantasia Royal";
   const text = [
     "Olá!",
     "",
-    "Seu código de verificação do Site Universe é:",
+    "Seu código de verificação do Grand Fantasia Royal é:",
     "",
     input.verificationCode,
     "",
@@ -31,16 +31,16 @@ function buildVerificationEmail(input: VerificationEmailInput) {
     "",
     `Este código expira em ${input.expiresInMinutes} minutos.`,
     "",
-    "Se você não criou uma conta no Site Universe, ignore este e-mail."
+    "Se você não criou uma conta no Grand Fantasia Royal, ignore este e-mail."
   ].join("\n");
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
       <h1 style="margin: 0 0 16px;">Seu código de verificação</h1>
-      <p>Olá! Seu código de verificação do Site Universe é:</p>
+      <p>Olá! Seu código de verificação do Grand Fantasia Royal é:</p>
       <p style="font-size: 32px; font-weight: 800; letter-spacing: 8px; margin: 24px 0;">${input.verificationCode}</p>
       <p>Digite este código na tela de verificação do site para confirmar seu e-mail.</p>
       <p>Este código expira em ${input.expiresInMinutes} minutos.</p>
-      <p>Se você não criou uma conta no Site Universe, ignore este e-mail.</p>
+      <p>Se você não criou uma conta no Grand Fantasia Royal, ignore este e-mail.</p>
     </div>
   `;
 
@@ -54,7 +54,7 @@ function buildVerificationEmail(input: VerificationEmailInput) {
 // Additional-verification e-mail sent when reCAPTCHA returns an intermediate
 // score. Same code-only pattern as the account verification e-mail.
 function buildRecaptchaFallbackEmail(input: VerificationEmailInput) {
-  const subject = "Verificação adicional — Site Universe";
+  const subject = "Verificação adicional — Grand Fantasia Royal";
   const text = [
     "Olá!",
     "",
@@ -217,7 +217,7 @@ export class EmailService {
       const result = await this.getResendClient().emails.send({
         from: env.EMAIL_FROM,
         to: email,
-        subject: "Redefina sua senha no Site Universe",
+        subject: "Redefina sua senha no Grand Fantasia Royal",
         html: `
           <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
             <h1 style="margin: 0 0 16px;">Redefina sua senha</h1>

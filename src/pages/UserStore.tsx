@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
+import { ContextBackLink } from '../components/navigation'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { formatApAmount, formatCurrencyFromCents } from '../data/storePackages'
@@ -67,7 +69,7 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
     const digits = onlyDigits(cpf)
 
     if (digits.length !== 11) {
-      setCpfError('Digite um CPF válido com 11 dígitos (somente números).')
+      setCpfError(t.store.cpfInvalid)
       return
     }
 
@@ -94,7 +96,7 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
 
         <p className="panel-card-kicker">{storePackage.name}</p>
         <h2 id="cpf-modal-title">{t.store.cpfTitle}</h2>
-        <p>Digite seu CPF (somente números) para gerar o pagamento via Pix.</p>
+        <p>{t.store.cpfDescription}</p>
 
         <form onSubmit={handleSubmit}>
           <div className="store-pix-copy">
@@ -106,7 +108,7 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
               inputMode="numeric"
               maxLength={14}
               onChange={(event) => setCpf(event.target.value)}
-              placeholder="Somente números"
+              placeholder={t.store.cpfPlaceholder}
               style={{ color: '#0f172a' }}
               type="text"
               value={cpf}
@@ -311,7 +313,9 @@ function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
 }
 
 export default function UserStore() {
-  const { user } = useAuth()
+  const { isAuthenticated, isLoading: isAuthLoading, user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   const { t } = useTranslation()
   const [packages, setPackages] = useState<StorePackage[]>([])
   const [createdOrderDetails, setCreatedOrderDetails] = useState<CreatedOrderDetails | null>(null)
@@ -325,7 +329,8 @@ export default function UserStore() {
   const [isResendingVerification, setIsResendingVerification] = useState(false)
   const [resendMessage, setResendMessage] = useState<string>()
 
-  const emailNotVerified = user !== null && user.emailVerified === false
+  const isPanelRoute = location.pathname.startsWith('/painel') || location.pathname.startsWith('/dashboard')
+  const emailNotVerified = isAuthenticated && user !== null && user.emailVerified === false
 
   async function loadPackages() {
     setErrorMessage(undefined)
@@ -364,6 +369,11 @@ export default function UserStore() {
 
   // Abre o modal de CPF antes de criar o pedido (o Asaas exige cpfCnpj no Pix).
   function handleSelectPackage(storePackage: StorePackage) {
+    if (isAuthLoading) return
+    if (!isAuthenticated) {
+      navigate('/login')
+      return
+    }
     if (emailNotVerified) return
 
     setErrorMessage(undefined)
@@ -398,14 +408,16 @@ export default function UserStore() {
     }
   }
 
-  return (
-    <AuthenticatedLayout>
-      <main className="panel-main">
+  const content = (
+    <main className={isPanelRoute ? 'panel-main' : 'panel-main public-panel-page'}>
+      {!isPanelRoute && (
         <section className="panel-hero">
+          <ContextBackLink />
           <p className="panel-hero-kicker">{t.store.kicker}</p>
           <h1>{t.store.title}</h1>
           <p>{t.store.subtitle}</p>
         </section>
+      )}
 
         {emailNotVerified && (
           <div className="mb-5">
@@ -443,7 +455,7 @@ export default function UserStore() {
           <section className="store-grid" aria-label={t.store.kicker}>
             {packages.map((storePackage) => (
               <StorePackageCard
-                disabled={emailNotVerified}
+                disabled={emailNotVerified || isAuthLoading}
                 isCreating={creatingPackageCode === storePackage.code}
                 key={storePackage.code}
                 onSelect={handleSelectPackage}
@@ -482,7 +494,12 @@ export default function UserStore() {
             onClose={() => setCreatedOrderDetails(null)}
           />
         )}
-      </main>
-    </AuthenticatedLayout>
+    </main>
   )
+
+  if (isPanelRoute) {
+    return <AuthenticatedLayout>{content}</AuthenticatedLayout>
+  }
+
+  return content
 }

@@ -10,7 +10,7 @@ import {
 } from '../../../data/rewardTiers'
 
 const statusClasses: Record<RewardTierStatus, string> = {
-  locked: 'border-white/15 bg-white/[0.08] text-white/60',
+  locked: 'reward-status-badge--locked',
   eligible: 'border-cyan-200/45 bg-cyan-200/12 text-cyan-50',
   claimed: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
   delivery_pending: 'border-amber-200/45 bg-amber-200/12 text-amber-50',
@@ -26,12 +26,6 @@ const rankCrystalImages = [
 function getRankCrystal(rankNumber: string) {
   const index = Math.max(Number(rankNumber) - 1, 0)
   return rankCrystalImages[index % rankCrystalImages.length]
-}
-
-function getRewardImage(status: RewardTierStatus) {
-  if (status === 'claimed' || status === 'delivered' || status === 'delivery_pending') return royalAssets.rewards.chest
-  if (status === 'eligible') return royalAssets.rewards.coins
-  return royalAssets.rewards.item
 }
 
 type RewardTierCardProps = {
@@ -97,12 +91,12 @@ export default function RewardTierCard({
       </div>
 
       <div className="reward-item-slot mt-5">
-        <img className="reward-item-slot__image" src={getRewardImage(tier.status)} alt="" />
-        <span>{getRewardSummary()}</span>
+        <span className="reward-item-slot__icon" aria-hidden="true">🎁</span>
+        <span>Caixa de recompensas · {getRewardSummary()}</span>
       </div>
 
-      <Button className="mt-5 w-full" onClick={() => onOpen(tier)} variant="secondary">
-        <i className="bx bx-detail text-xl" aria-hidden="true" />
+      <Button className="reward-view-button mt-5 w-full" onClick={() => onOpen(tier)} variant="secondary">
+        <span aria-hidden="true">♛</span>
         {t.rewards.viewRewards}
       </Button>
 
@@ -112,7 +106,7 @@ export default function RewardTierCard({
         onClick={() => onClaim(tier)}
         variant={canClaim ? 'primary' : 'secondary'}
       >
-        <i className="bx bx-package text-xl" aria-hidden="true" />
+        <span aria-hidden="true">{tier.status === 'locked' ? '🔒' : '📦'}</span>
         {getClaimLabel()}
       </Button>
     </Card>

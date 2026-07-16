@@ -298,7 +298,7 @@ export class AsaasPixService {
           // externalReference is our internal orderNumber: used to reconcile webhooks
           // back to the local order without trusting the client.
           externalReference: input.orderNumber,
-          description: `Site Universe ${input.orderNumber}`
+          description: `Grand Fantasia Royal ${input.orderNumber}`
         })
       },
       "create_charge"
