@@ -63,6 +63,26 @@ export type CodexEnchant = {
   name: string;
 };
 
+export type CodexEquipSetItem = {
+  exists: boolean;
+  iconName: string | null;
+  isCurrent: boolean;
+  itemId: number;
+  itemQuality: number | null;
+  name: string | null;
+};
+
+export type CodexEquipSet = {
+  id: number;
+  items: CodexEquipSetItem[];
+  name: string;
+};
+
+export type CodexObtainSource = {
+  sourceName: string | null;
+  sourceType: string;
+};
+
 export type CodexItemDetails = CodexItemSummary & {
   attackRange: number | null;
   attackSpeed: number | null;
@@ -73,6 +93,13 @@ export type CodexItemDetails = CodexItemSummary & {
   // null when the item has no enchant or the referenced id is missing.
   enchant: CodexEnchant | null;
   expertEnchant: CodexEnchant | null;
+  // Equipment set(s) this item belongs to (usually 0 or 1).
+  equipSets: CodexEquipSet[];
+  // Whether this item is sold by any NPC store, and in how many distinct stores.
+  soldByNpc: boolean;
+  npcStoreCount: number;
+  // Distinct "where to obtain" sources (dungeons, events, lottery, etc.).
+  sources: CodexObtainSource[];
   equipType: number | null;
   itemQualityMeta: ItemQualityMeta | null;
   maxDurability: number | null;
@@ -238,6 +265,80 @@ async function fetchEnchants(ids: number[]): Promise<Map<number, CodexEnchant>> 
   return byId;
 }
 
+type EquipSetRow = {
+  icon_name: string | null;
+  item_id: number;
+  item_quality: number | null;
+  name: string | null;
+  set_id: number;
+  set_name: string;
+};
+
+// Fetch every equipment set the given item belongs to, each with its full member
+// list (member details resolved from "items"; isCurrent marks the item itself).
+async function fetchEquipSets(itemId: number): Promise<CodexEquipSet[]> {
+  const rows = await prisma.$queryRaw<EquipSetRow[]>`
+    SELECT es."id" AS "set_id", es."name" AS "set_name",
+      member."item_id", it."name", it."icon_name", it."item_quality"
+    FROM "equip_sets" es
+    JOIN "equip_set_items" self ON self."set_id" = es."id" AND self."item_id" = ${itemId}
+    JOIN "equip_set_items" member ON member."set_id" = es."id"
+    LEFT JOIN "items" it ON it."id" = member."item_id"
+    ORDER BY es."id" ASC, member."id" ASC
+  `;
+
+  const bySet = new Map<number, CodexEquipSet>();
+
+  for (const row of rows) {
+    let set = bySet.get(row.set_id);
+
+    if (!set) {
+      set = { id: row.set_id, name: row.set_name, items: [] };
+      bySet.set(row.set_id, set);
+    }
+
+    set.items.push({
+      itemId: row.item_id,
+      name: row.name,
+      iconName: row.icon_name,
+      itemQuality: row.item_quality,
+      isCurrent: row.item_id === itemId,
+      exists: row.name !== null
+    });
+  }
+
+  return [...bySet.values()];
+}
+
+type ItemSourceRow = {
+  source_name: string | null;
+  source_type: string;
+};
+
+// Distinct obtain-sources for the item (deduped by type+name across the many
+// reward rows that may reference the same source).
+async function fetchItemSources(itemId: number): Promise<CodexObtainSource[]> {
+  const rows = await prisma.$queryRaw<ItemSourceRow[]>`
+    SELECT DISTINCT "source_type", "source_name"
+    FROM "item_sources"
+    WHERE "item_id" = ${itemId}
+    ORDER BY "source_type" ASC, "source_name" ASC
+  `;
+
+  return rows.map((row) => ({ sourceType: row.source_type, sourceName: row.source_name }));
+}
+
+// Count of distinct NPC stores that sell the given item.
+async function fetchNpcStoreCount(itemId: number): Promise<number> {
+  const rows = await prisma.$queryRaw<{ count: bigint }[]>`
+    SELECT COUNT(DISTINCT "store_id")::bigint AS "count"
+    FROM "npc_store_items"
+    WHERE "item_id" = ${itemId}
+  `;
+
+  return Number(rows[0]?.count ?? 0n);
+}
+
 type CraftRow = {
   gold_cost: number | null;
   ingredient_icon_name: string | null;
@@ -307,7 +408,10 @@ function toDetails(
   row: ItemDetailsRow,
   craftRecipes: CodexCraftRecipe[],
   enchant: CodexEnchant | null,
-  expertEnchant: CodexEnchant | null
+  expertEnchant: CodexEnchant | null,
+  equipSets: CodexEquipSet[],
+  npcStoreCount: number,
+  sources: CodexObtainSource[]
 ): CodexItemDetails {
   return {
     ...toSummary(row),
@@ -320,6 +424,10 @@ function toDetails(
     craftRecipes,
     enchant,
     expertEnchant,
+    equipSets,
+    soldByNpc: npcStoreCount > 0,
+    npcStoreCount,
+    sources,
     elfSkillId: row.elf_skill_id,
     elfSkillName: row.elf_skill_name,
     // Convert bigint -> number for JSON serialization (values are < 2^53).
@@ -407,9 +515,12 @@ export const codexService = {
     const enchantId = readRawId(row.raw_fields, 69);
     const expertEnchantId = readRawId(row.raw_fields, 71);
 
-    const [craftRecipes, enchantMap] = await Promise.all([
+    const [craftRecipes, enchantMap, equipSets, npcStoreCount, sources] = await Promise.all([
       fetchCraftRecipes(id),
-      fetchEnchants([enchantId, expertEnchantId].filter((value): value is number => value !== null))
+      fetchEnchants([enchantId, expertEnchantId].filter((value): value is number => value !== null)),
+      fetchEquipSets(id),
+      fetchNpcStoreCount(id),
+      fetchItemSources(id)
     ]);
 
     const enchant = enchantId !== null ? enchantMap.get(enchantId) ?? null : null;
@@ -423,6 +534,6 @@ export const codexService = {
       console.warn(`ExpertEnchant ${expertEnchantId} referenciado pelo item ${id} nao encontrado.`);
     }
 
-    return toDetails(row, craftRecipes, enchant, expertEnchant);
+    return toDetails(row, craftRecipes, enchant, expertEnchant, equipSets, npcStoreCount, sources);
   }
 };

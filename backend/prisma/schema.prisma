@@ -241,6 +241,63 @@ model Enchant {
   @@map("enchants")
 }
 
+model EquipSet {
+  id        Int            @id
+  name      String
+  rawFields Json?          @map("raw_fields")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  items     EquipSetItem[]
+
+  @@map("equip_sets")
+}
+
+model EquipSetItem {
+  id     Int      @id @default(autoincrement())
+  setId  Int      @map("set_id")
+  itemId Int      @map("item_id") // loose ref to items.id (no FK)
+  set    EquipSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+
+  @@index([setId])
+  @@index([itemId])
+  @@map("equip_set_items")
+}
+
+model NpcStore {
+  id        Int             @id
+  rawFields Json?           @map("raw_fields")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  items     NpcStoreItem[]
+
+  @@map("npc_stores")
+}
+
+model NpcStoreItem {
+  id      Int      @id @default(autoincrement())
+  storeId Int      @map("store_id")
+  itemId  Int      @map("item_id") // loose ref to items.id (no FK)
+  name    String?
+  store   NpcStore @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([itemId])
+  @@map("npc_store_items")
+}
+
+model ItemSource {
+  id         Int      @id @default(autoincrement())
+  itemId     Int      @map("item_id") // loose ref to items.id (no FK)
+  sourceType String   @map("source_type")
+  sourceName String?  @map("source_name")
+  quantity   Int?
+  rawFields  Json?    @map("raw_fields")
+
+  @@index([itemId])
+  @@index([sourceType])
+  @@map("item_sources")
+}
+
 model CraftRecipe {
   id           Int               @id
   outputItemId Int               @map("output_item_id") // loose ref to items.id (no FK)

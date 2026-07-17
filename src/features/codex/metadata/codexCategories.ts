@@ -60,6 +60,22 @@ export function getRarityColor(quality: number | null | undefined): string {
   return ITEM_QUALITY_META[quality]?.color ?? DEFAULT_ITEM_COLOR
 }
 
+// PT labels for item_sources.source_type ("Onde Obter" section).
+export const SOURCE_TYPE_LABELS: Record<string, string> = {
+  family_tree: 'Árvore do Mundo',
+  beasts_tower: 'Torre das Feras',
+  activity: 'Atividade',
+  festival: 'Evento Sazonal',
+  rank_award: 'Recompensa de Rank',
+  star_reward: 'Progressão de Estrelas',
+  mentorship: 'Sistema de Mentor',
+  lottery: 'Loteria do Elfo',
+}
+
+export function getSourceTypeLabel(sourceType: string): string {
+  return SOURCE_TYPE_LABELS[sourceType] ?? sourceType
+}
+
 // The Tip/flavor text is stored with a leading game format code like "$7$".
 // Strip it (and surrounding quotes) for display; keep the raw value in the DB.
 export function stripFlavorPrefix(text: string | null | undefined): string {
