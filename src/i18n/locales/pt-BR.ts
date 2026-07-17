@@ -151,12 +151,24 @@ export type Translations = {
     rewards: Record<string, string>
     infoItems: string[]
   }
+  wikiRoyal: {
+    backToWiki: string
+  }
   battlePass: {
     kicker: string; title: string; layoutSubtitle: string; subtitle: string
     currentLevel: string; levelXp: string; dailyXp: string; levelLabel: string
     premiumTitle: string; premiumText: string; activatePremium: string
-    premiumDemoMessage: string; premiumActive: string; tabsLabel: string
+    premiumDemoMessage: string; premiumActive: string; premiumPending: string
+    premiumUnavailable: string; catalogIncomplete: string; tabsLabel: string
     freeTab: string; premiumTab: string; claim: string; claimSuccess: string
+    claimError: string; loading: string; retry: string
+    connectDiscordTitle: string; connectDiscordText: string; connectDiscord: string
+    discordRequired: string; discordDisconnected: string; reconnectDiscord: string
+    xpDiscordRequired: string; claimDiscordRequired: string
+    start: string; starting: string; startedSuccess: string; startError: string
+    alreadyStarted: string; notStarted: string; startDescription: string
+    startRequiresDiscord: string; notStartedAction: string
+    premiumRequired: string; gameAccountRequired: string; locked: string
     infoTitle: string; infoItems: string[]
     states: {
       claimed: string; available: string; locked: string; 'premium-required': string
@@ -640,11 +652,37 @@ const ptBR: Translations = {
     activatePremium: 'Ativar Passe Premium',
     premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
     premiumActive: 'Passe Premium ativo nesta temporada',
+    premiumPending: 'Compra em preparacao',
+    premiumUnavailable: 'Compra Premium ainda nao esta configurada.',
+    catalogIncomplete: 'Catalogo do Passe de Batalha incompleto.',
     tabsLabel: 'Trilhas do Passe de Batalha',
     freeTab: 'Gratuito',
     premiumTab: 'Premium',
     claim: 'Resgatar',
-    claimSuccess: 'Recompensa do nivel {level} resgatada nesta demonstracao visual.',
+    claimSuccess: 'Recompensa do nivel {level} enviada para entrega.',
+    claimError: 'Erro ao resgatar recompensa.',
+    loading: 'Carregando Passe...',
+    retry: 'Tentar novamente',
+    connectDiscordTitle: 'Conecte seu Discord',
+    connectDiscordText: 'Conecte sua conta Discord para iniciar o Passe de Batalha, ganhar XP e resgatar recompensas.',
+    connectDiscord: 'Conectar Discord',
+    discordRequired: 'Discord obrigatorio.',
+    discordDisconnected: 'Discord desconectado.',
+    reconnectDiscord: 'Reconectar Discord',
+    xpDiscordRequired: 'Voce precisa conectar o Discord para ganhar XP.',
+    claimDiscordRequired: 'Voce precisa conectar o Discord para resgatar.',
+    start: 'Iniciar Passe de Batalha',
+    starting: 'Iniciando...',
+    startedSuccess: 'Passe iniciado.',
+    startError: 'Erro ao iniciar o Passe.',
+    alreadyStarted: 'Passe ja iniciado.',
+    notStarted: 'Passe ainda nao iniciado.',
+    startDescription: 'Inicie a temporada para liberar progresso, XP e resgates.',
+    startRequiresDiscord: 'Voce pode ver as recompensas antes de iniciar. Conecte seu Discord para iniciar, ganhar XP e resgatar.',
+    notStartedAction: 'Passe nao iniciado',
+    premiumRequired: 'Premium necessario.',
+    gameAccountRequired: 'Conta do jogo necessaria.',
+    locked: 'Bloqueado',
     infoTitle: 'Como ganhar XP',
     infoItems: [
       'Complete quests elegiveis dentro do jogo.',
@@ -669,6 +707,9 @@ const ptBR: Translations = {
       supplyChest: 'Bau de Suprimentos',
       upgradeStone: 'Pedra de Aprimoramento',
     },
+  },
+  wikiRoyal: {
+    backToWiki: 'Voltar à Wiki Royal',
   },
   admin: {
     menuLabel: 'Menu administrativo do site',

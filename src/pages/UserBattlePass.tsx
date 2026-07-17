@@ -1,96 +1,201 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { royalAssets } from '../assets/royalAssets'
 import BattlePassRewardCard from '../features/battle-pass/components/BattlePassRewardCard'
 import {
-  createBattlePassRewards,
-  mockBattlePassPremiumPrice,
-  mockBattlePassProgress,
-} from '../features/battle-pass/data/battlePassRewards'
+  claimBattlePassReward,
+  createBattlePassPremiumOrder,
+  getBattlePassStatus,
+  startBattlePass,
+} from '../features/battle-pass/battlePassApi'
+import { createBattlePassPreviewRewards } from '../features/battle-pass/data/battlePassSeasonPreview'
+import { connectDiscord } from '../features/integrations/discordIntegrationApi'
 import type {
   BattlePassReward,
-  BattlePassRewardKind,
   BattlePassRewardState,
+  BattlePassStatus,
   BattlePassTrack,
 } from '../features/battle-pass/types/battlePassTypes'
 import { useTranslation } from '../i18n'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
+import { ApiError } from '../services/api'
 
-const rewardImages: Record<BattlePassRewardKind, string> = {
-  blueCrystal: royalAssets.crystals.blue,
-  chest: royalAssets.rewards.chest,
-  coins: royalAssets.rewards.coins,
-  goldCrystal: royalAssets.crystals.gold,
-  item: royalAssets.rewards.item,
-  purpleCrystal: royalAssets.crystals.purple,
-}
-
-function getSeasonName() {
+function getSeasonName(status: BattlePassStatus | null) {
+  const date = status?.season.startsAt ? new Date(status.season.startsAt) : new Date()
   return new Intl.DateTimeFormat('pt-BR', {
     month: 'long',
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
-  }).format(new Date())
+  }).format(date)
 }
 
-function getRewardKey(reward: BattlePassReward) {
-  return `${reward.track}-${reward.level}`
+function hasCompleteRewards(rewards: BattlePassReward[]) {
+  return rewards.length >= 25
 }
 
-function getRewardState(
-  reward: BattlePassReward,
-  currentLevel: number,
-  premiumActive: boolean,
-  claimedRewards: ReadonlySet<string>,
-): BattlePassRewardState {
-  const key = getRewardKey(reward)
-  if (claimedRewards.has(key)) return 'claimed'
+function applyPreviewState(reward: BattlePassReward, status: BattlePassStatus | null): BattlePassReward {
+  if (!status) return reward
 
-  if (reward.track === 'premium' && !premiumActive) {
-    return reward.level <= currentLevel ? 'premium-required' : 'locked'
+  const discordLinked = status.requirements.discordLinked
+  const gameAccountLinked = status.requirements.gameAccountLinked
+  const started = status.started
+  const reachedLevel = reward.level <= status.progress.currentLevel
+  const premiumRequired = reward.track === 'premium' && !status.premiumActive
+
+  if (!gameAccountLinked) {
+    return { ...reward, state: 'locked', claimBlockedReason: 'game-account-required' }
   }
 
-  if (reward.level <= currentLevel) return 'available'
-  return 'locked'
+  if (!discordLinked) {
+    return {
+      ...reward,
+      state: premiumRequired ? 'premium-required' : reachedLevel ? 'available' : 'locked',
+      claimBlockedReason: 'discord-required',
+    }
+  }
+
+  if (!started) {
+    return { ...reward, state: premiumRequired ? 'premium-required' : 'locked', claimBlockedReason: 'not-started' }
+  }
+
+  if (premiumRequired) {
+    return { ...reward, state: reachedLevel ? 'premium-required' : 'locked', claimBlockedReason: 'premium-required' }
+  }
+
+  if (!reachedLevel) {
+    return { ...reward, state: 'locked', claimBlockedReason: 'level-locked' }
+  }
+
+  return { ...reward, state: 'available', claimBlockedReason: 'none' }
 }
 
 export default function UserBattlePass() {
   const { t } = useTranslation()
-  const rewards = useMemo(createBattlePassRewards, [])
-  const seasonName = useMemo(getSeasonName, [])
   const [activeTrack, setActiveTrack] = useState<BattlePassTrack>('free')
-  const [premiumActive, setPremiumActive] = useState(false)
-  const [claimedRewards, setClaimedRewards] = useState<Set<string>>(
-    () => new Set(['free-1', 'free-2', 'free-3', 'free-4', 'free-5', 'free-6', 'free-7']),
-  )
+  const [status, setStatus] = useState<BattlePassStatus | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isStarting, setIsStarting] = useState(false)
+  const [isBuyingPremium, setIsBuyingPremium] = useState(false)
+  const [claimingKey, setClaimingKey] = useState('')
   const [message, setMessage] = useState('')
-  const currentRewards = rewards[activeTrack]
-  const levelProgress = Math.round((mockBattlePassProgress.currentLevelXp / mockBattlePassProgress.xpPerLevel) * 100)
-  const dailyProgress = Math.round((mockBattlePassProgress.dailyXp / mockBattlePassProgress.dailyXpLimit) * 100)
+  const [loadError, setLoadError] = useState(false)
+  const previewRewards = useMemo(createBattlePassPreviewRewards, [])
+  const seasonName = useMemo(() => getSeasonName(status), [status])
+  const displayRewardsFree = useMemo(
+    () =>
+      hasCompleteRewards(status?.rewardsFree ?? [])
+        ? status?.rewardsFree ?? []
+        : previewRewards.free.map((reward) => applyPreviewState(reward, status)),
+    [previewRewards.free, status],
+  )
+  const displayRewardsPremium = useMemo(
+    () =>
+      hasCompleteRewards(status?.rewardsPremium ?? [])
+        ? status?.rewardsPremium ?? []
+        : previewRewards.premium.map((reward) => applyPreviewState(reward, status)),
+    [previewRewards.premium, status],
+  )
+  const currentRewards = activeTrack === 'free' ? displayRewardsFree : displayRewardsPremium
+  const progress = status?.progress
+  const levelProgress = Math.round(((progress?.currentLevelXp ?? 0) / (progress?.xpPerLevel ?? 100)) * 100)
+  const dailyProgress = Math.round(((progress?.dailyXp ?? 0) / (progress?.dailyXpLimit ?? 100)) * 100)
 
-  function getRewardName(reward: BattlePassReward) {
-    return t.battlePass.rewards[reward.nameKey] ?? reward.nameKey
-  }
+  const loadBattlePass = useCallback(async () => {
+    setLoadError(false)
+
+    try {
+      setStatus(await getBattlePassStatus())
+    } catch (error) {
+      setLoadError(true)
+      if (error instanceof ApiError && error.code === 'BATTLE_PASS_CATALOG_INCOMPLETE') {
+        setMessage(t.battlePass.catalogIncomplete)
+      }
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadBattlePass()
+  }, [loadBattlePass])
 
   function getStateLabel(state: BattlePassRewardState) {
     return t.battlePass.states[state]
   }
 
-  function handleActivatePremium() {
-    // TODO: substituir ativacao mockada pelo fluxo real de pagamento e entitlement da temporada.
-    setPremiumActive(true)
-    setMessage(t.battlePass.premiumDemoMessage)
+  async function handleStart() {
+    if (status && !status.requirements.discordLinked) {
+      connectDiscord('battle-pass')
+      return
+    }
+
+    setIsStarting(true)
+    setMessage('')
+
+    try {
+      setStatus(await startBattlePass())
+      setMessage(t.battlePass.startedSuccess)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'DISCORD_NOT_LINKED') {
+        setMessage(t.battlePass.discordRequired)
+      } else {
+        setMessage(t.battlePass.startError)
+      }
+    } finally {
+      setIsStarting(false)
+    }
   }
 
-  function handleClaim(reward: BattlePassReward) {
-    const key = getRewardKey(reward)
-    if (claimedRewards.has(key)) return
+  async function handleActivatePremium() {
+    setIsBuyingPremium(true)
+    setMessage('')
 
-    setClaimedRewards((current) => {
-      const next = new Set(current)
-      next.add(key)
-      return next
-    })
-    setMessage(t.battlePass.claimSuccess.replace('{level}', String(reward.level)))
+    try {
+      const response = await createBattlePassPremiumOrder()
+      if (response.status) {
+        setStatus(response.status)
+      }
+      setMessage(t.battlePass.premiumUnavailable)
+    } catch {
+      setMessage(t.battlePass.premiumUnavailable)
+    } finally {
+      setIsBuyingPremium(false)
+    }
+  }
+
+  async function handleClaim(reward: BattlePassReward) {
+    if (reward.claimBlockedReason === 'discord-required') {
+      connectDiscord('battle-pass')
+      return
+    }
+
+    const key = `${reward.track}-${reward.level}`
+    setClaimingKey(key)
+    setMessage('')
+
+    try {
+      const result = await claimBattlePassReward(reward.level, reward.track)
+      setStatus(result.status)
+      setMessage(t.battlePass.claimSuccess.replace('{level}', String(reward.level)))
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === 'DISCORD_NOT_LINKED') setMessage(t.battlePass.claimDiscordRequired)
+        else if (error.code === 'BATTLE_PASS_NOT_STARTED') setMessage(t.battlePass.notStarted)
+        else if (error.code === 'BATTLE_PASS_PREMIUM_REQUIRED') setMessage(t.battlePass.premiumRequired)
+        else setMessage(error.message)
+      } else {
+        setMessage(t.battlePass.claimError)
+      }
+    } finally {
+      setClaimingKey('')
+    }
+  }
+
+  function getActionBlockedLabel(reward: BattlePassReward) {
+    if (reward.claimBlockedReason === 'discord-required') return t.battlePass.discordRequired
+    if (reward.claimBlockedReason === 'not-started') return t.battlePass.notStartedAction
+    if (reward.claimBlockedReason === 'premium-required') return t.battlePass.premiumRequired
+    if (reward.claimBlockedReason === 'game-account-required') return t.battlePass.gameAccountRequired
+    return t.battlePass.locked
   }
 
   return (
@@ -107,12 +212,12 @@ export default function UserBattlePass() {
           <div className="battle-pass-progress-panel">
             <div>
               <span>{t.battlePass.currentLevel}</span>
-              <strong>{mockBattlePassProgress.currentLevel}</strong>
+              <strong>{progress?.currentLevel ?? 1}</strong>
             </div>
             <div>
               <span>{t.battlePass.levelXp}</span>
               <strong>
-                {mockBattlePassProgress.currentLevelXp} / {mockBattlePassProgress.xpPerLevel} XP
+                {progress?.currentLevelXp ?? 0} / {progress?.xpPerLevel ?? 100} XP
               </strong>
               <div className="battle-pass-progress-track" aria-hidden="true">
                 <span style={{ width: `${levelProgress}%` }} />
@@ -121,7 +226,7 @@ export default function UserBattlePass() {
             <div>
               <span>{t.battlePass.dailyXp}</span>
               <strong>
-                {mockBattlePassProgress.dailyXp} / {mockBattlePassProgress.dailyXpLimit} XP
+                {progress?.dailyXp ?? 0} / {progress?.dailyXpLimit ?? 100} XP
               </strong>
               <div className="battle-pass-progress-track battle-pass-progress-track--crystal" aria-hidden="true">
                 <span style={{ width: `${dailyProgress}%` }} />
@@ -134,22 +239,61 @@ export default function UserBattlePass() {
           {message}
         </div>
 
-        {!premiumActive ? (
+        {isLoading && <div className="battle-pass-message">{t.battlePass.loading}</div>}
+        {loadError && (
+          <div className="battle-pass-message">
+            <button type="button" onClick={() => void loadBattlePass()}>
+              {t.battlePass.retry}
+            </button>
+          </div>
+        )}
+
+        {status && !status.requirements.discordLinked && (
+          <section className="battle-pass-blocker">
+            <h2>{t.battlePass.connectDiscordTitle}</h2>
+            <p>{t.battlePass.connectDiscordText}</p>
+            <button type="button" onClick={() => connectDiscord('battle-pass')}>
+              {t.battlePass.connectDiscord}
+            </button>
+          </section>
+        )}
+
+        {status && !status.started && (
+          <section className="battle-pass-blocker">
+            <h2>{t.battlePass.notStarted}</h2>
+            <p>{status.requirements.discordLinked ? t.battlePass.startDescription : t.battlePass.startRequiresDiscord}</p>
+            <button type="button" disabled={isStarting} onClick={() => void handleStart()}>
+              {!status.requirements.discordLinked ? t.battlePass.connectDiscord : isStarting ? t.battlePass.starting : t.battlePass.start}
+            </button>
+          </section>
+        )}
+
+        {!status?.premiumActive ? (
           <section className="battle-pass-premium-banner" aria-labelledby="premium-banner-title">
             <img src={royalAssets.rewards.chest} alt="" />
             <div>
               <p className="battle-pass-kicker">Premium</p>
               <h2 id="premium-banner-title">{t.battlePass.premiumTitle}</h2>
               <p>{t.battlePass.premiumText}</p>
-              <strong>{mockBattlePassPremiumPrice}</strong>
+              <strong>{t.battlePass.premiumPending}</strong>
             </div>
-            <button type="button" onClick={handleActivatePremium}>
-              {t.battlePass.activatePremium}
+            <button
+              type="button"
+              disabled={Boolean(status && (!status.started || isBuyingPremium))}
+              onClick={() => {
+                if (!status?.requirements.discordLinked) {
+                  connectDiscord('battle-pass')
+                  return
+                }
+                void handleActivatePremium()
+              }}
+            >
+              {isBuyingPremium ? t.battlePass.loading : t.battlePass.activatePremium}
             </button>
           </section>
-        ) : (
+        ) : status?.premiumActive ? (
           <section className="battle-pass-premium-active">{t.battlePass.premiumActive}</section>
-        )}
+        ) : null}
 
         <section className="battle-pass-tabs" aria-label={t.battlePass.tabsLabel}>
           <div role="tablist" aria-label={t.battlePass.tabsLabel}>
@@ -168,33 +312,28 @@ export default function UserBattlePass() {
           </div>
 
           <div role="tabpanel" className="battle-pass-reward-grid" aria-label={activeTrack === 'free' ? t.battlePass.freeTab : t.battlePass.premiumTab}>
-            {currentRewards.map((reward) => {
-              const state = getRewardState(
-                reward,
-                mockBattlePassProgress.currentLevel,
-                premiumActive,
-                claimedRewards,
-              )
-
-              return (
+            {currentRewards.map((reward) => (
                 <BattlePassRewardCard
                   claimLabel={t.battlePass.claim}
-                  image={rewardImages[reward.kind]}
-                  key={getRewardKey(reward)}
+                  connectDiscordLabel={t.battlePass.connectDiscord}
+                  disabledActionLabel={getActionBlockedLabel(reward)}
+                  gameAccountRequiredLabel={t.battlePass.gameAccountRequired}
+                  image={reward.iconUrl ?? royalAssets.rewards.item}
+                  isClaiming={claimingKey === `${reward.track}-${reward.level}`}
+                  key={`${reward.track}-${reward.level}`}
                   levelLabel={t.battlePass.levelLabel}
-                  name={getRewardName(reward)}
-                  onClaim={handleClaim}
+                  name={reward.name}
+                  onClaim={(nextReward) => void handleClaim(nextReward)}
+                  onConnectDiscord={() => connectDiscord('battle-pass')}
                   reward={reward}
-                  state={state}
-                  stateLabel={getStateLabel(state)}
+                  state={reward.state}
+                  stateLabel={getStateLabel(reward.state)}
                 />
-              )
-            })}
+            ))}
           </div>
         </section>
 
         <section className="battle-pass-info" aria-labelledby="battle-pass-info-title">
-          {/* TODO: o XP real vira das quests registradas no banco do jogo. */}
           <h2 id="battle-pass-info-title">{t.battlePass.infoTitle}</h2>
           <ul>
             {t.battlePass.infoItems.map((item) => (
