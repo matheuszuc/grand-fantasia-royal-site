@@ -24,11 +24,13 @@ export function disconnectDiscord() {
   })
 }
 
-export function getDiscordConnectUrl(returnTo: 'integrations' | 'daily-login' = 'integrations') {
+type DiscordReturnTarget = 'integrations' | 'daily-login' | 'battle-pass'
+
+export function getDiscordConnectUrl(returnTo: DiscordReturnTarget = 'integrations') {
   const query = new URLSearchParams({ returnTo })
   return `${getApiBaseUrl()}/api/integrations/discord/connect?${query.toString()}`
 }
 
-export function connectDiscord(returnTo: 'integrations' | 'daily-login' = 'integrations') {
+export function connectDiscord(returnTo: DiscordReturnTarget = 'integrations') {
   window.location.assign(getDiscordConnectUrl(returnTo))
 }

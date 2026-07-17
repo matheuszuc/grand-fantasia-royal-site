@@ -1458,6 +1458,7 @@
 .daily-login-featured,
 .battle-pass-premium-banner,
 .battle-pass-premium-active,
+.battle-pass-blocker,
 .daily-login-info,
 .battle-pass-info,
 .battle-pass-tabs {
@@ -1477,6 +1478,7 @@
 .daily-login-featured h2,
 .daily-login-info h2,
 .battle-pass-premium-banner h2,
+.battle-pass-blocker h2,
 .battle-pass-info h2 {
   margin: 8px 0 0;
   color: var(--parchment);
@@ -1505,6 +1507,7 @@
 .daily-login-featured button,
 .daily-login-reward-card button,
 .battle-pass-premium-banner button,
+.battle-pass-blocker button,
 .battle-pass-reward-card button {
   margin-top: 14px;
   border: 0;
@@ -1524,6 +1527,7 @@
 .daily-login-featured button:hover,
 .daily-login-reward-card button:hover,
 .battle-pass-premium-banner button:hover,
+.battle-pass-blocker button:hover,
 .battle-pass-reward-card button:hover {
   box-shadow: 0 0 20px rgba(201, 162, 39, 0.32);
   transform: translateY(-1px);
@@ -1688,6 +1692,22 @@
   gap: 18px;
   align-items: center;
   padding: 20px;
+}
+
+.battle-pass-blocker {
+  display: grid;
+  gap: 10px;
+  padding: 22px;
+}
+
+.battle-pass-blocker p {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+}
+
+.battle-pass-blocker button {
+  width: fit-content;
 }
 
 .battle-pass-premium-banner img {

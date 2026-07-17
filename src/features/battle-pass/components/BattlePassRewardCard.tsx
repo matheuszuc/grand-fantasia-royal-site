@@ -2,10 +2,15 @@ import type { BattlePassReward, BattlePassRewardState } from '../types/battlePas
 
 type BattlePassRewardCardProps = {
   claimLabel: string
+  connectDiscordLabel: string
+  disabledActionLabel: string
+  gameAccountRequiredLabel: string
   image: string
+  isClaiming?: boolean
   levelLabel: string
   name: string
   onClaim: (reward: BattlePassReward) => void
+  onConnectDiscord: () => void
   reward: BattlePassReward
   state: BattlePassRewardState
   stateLabel: string
@@ -13,15 +18,22 @@ type BattlePassRewardCardProps = {
 
 export default function BattlePassRewardCard({
   claimLabel,
+  connectDiscordLabel,
+  disabledActionLabel,
+  gameAccountRequiredLabel,
   image,
+  isClaiming = false,
   levelLabel,
   name,
   onClaim,
+  onConnectDiscord,
   reward,
   state,
   stateLabel,
 }: BattlePassRewardCardProps) {
-  const canClaim = state === 'available'
+  const canClaim = state === 'available' && reward.claimBlockedReason === 'none'
+  const canConnectDiscord = state === 'available' && reward.claimBlockedReason === 'discord-required'
+  const blockedLabel = reward.claimBlockedReason === 'game-account-required' ? gameAccountRequiredLabel : disabledActionLabel
 
   return (
     <article className={`battle-pass-reward-card battle-pass-reward-card--${state}`}>
@@ -34,8 +46,18 @@ export default function BattlePassRewardCard({
       <p>x{reward.quantity.toLocaleString('pt-BR')}</p>
       <span className="battle-pass-reward-state">{stateLabel}</span>
       {canClaim && (
-        <button type="button" onClick={() => onClaim(reward)}>
+        <button type="button" disabled={isClaiming} onClick={() => onClaim(reward)}>
           {claimLabel}
+        </button>
+      )}
+      {canConnectDiscord && (
+        <button type="button" disabled={isClaiming} onClick={onConnectDiscord}>
+          {connectDiscordLabel}
+        </button>
+      )}
+      {!canClaim && !canConnectDiscord && state !== 'claimed' && (
+        <button type="button" disabled>
+          {blockedLabel}
         </button>
       )}
     </article>
