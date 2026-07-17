@@ -38,6 +38,18 @@ type CreateDailyLoginItemDeliveryInput = {
   requestInfo?: AuditRequestInfo;
 };
 
+type CreateBattlePassItemDeliveryInput = {
+  userId: string;
+  seasonId: string;
+  battlePassClaimId: string;
+  rewardDeliveryId: string;
+  level: number;
+  track: string;
+  itemId: number;
+  itemQuantity: number;
+  requestInfo?: AuditRequestInfo;
+};
+
 function getSafeErrorMessage(error: unknown) {
   if (error instanceof AppError) {
     return error.message;
@@ -239,6 +251,72 @@ export class GameDeliveryService {
         status: delivery.status,
         dailyLoginClaimId: input.dailyLoginClaimId,
         dailyLoginDay: input.day,
+        itemId: input.itemId,
+        itemQuantity: input.itemQuantity,
+        gfAccountName: maskAccountName(gfAccountName)
+      }
+    });
+
+    return delivery;
+  }
+
+  async createBattlePassItemDeliveryTx(
+    tx: Prisma.TransactionClient,
+    input: CreateBattlePassItemDeliveryInput
+  ) {
+    if (input.itemId <= 0 || input.itemQuantity <= 0) {
+      throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
+    }
+
+    await this.assertRewardItemAllowed(tx, input.itemId, "claim");
+
+    const idempotencyKey =
+      `game-battle-pass:season:${input.seasonId}:level:${input.level}:track:${input.track}:user:${input.userId}`;
+    const existing = await tx.gameDelivery.findUnique({
+      where: {
+        idempotencyKey
+      }
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const gfAccountName = await this.findLinkedGfAccountNameTx(tx, input.userId);
+    const delivery = await tx.gameDelivery.create({
+      data: {
+        userId: input.userId,
+        type: "BATTLE_PASS",
+        status: gfAccountName ? "pending" : "failed",
+        idempotencyKey,
+        rewardDeliveryId: input.rewardDeliveryId,
+        gfAccountName,
+        itemId: input.itemId,
+        itemQuantity: input.itemQuantity,
+        point: 0,
+        lastError: gfAccountName ? null : "Conta GF vinculada nao encontrada."
+      }
+    });
+
+    await recordPaymentAudit(tx, {
+      actorType: "system",
+      eventType: "GAME_DELIVERY_CREATED",
+      entityType: "game_delivery",
+      entityId: delivery.id,
+      userId: input.userId,
+      rewardDeliveryId: input.rewardDeliveryId,
+      idempotencyKey,
+      requestInfo: input.requestInfo,
+      success: Boolean(gfAccountName),
+      reason: gfAccountName ? null : "missing_linked_gf_account",
+      metadata: {
+        type: "BATTLE_PASS",
+        source: "battle_pass",
+        status: delivery.status,
+        battlePassClaimId: input.battlePassClaimId,
+        seasonId: input.seasonId,
+        level: input.level,
+        track: input.track,
         itemId: input.itemId,
         itemQuantity: input.itemQuantity,
         gfAccountName: maskAccountName(gfAccountName)
@@ -484,7 +562,7 @@ export class GameDeliveryService {
       return;
     }
 
-    if (delivery.type === "REWARD_BOX") {
+    if (delivery.type === "REWARD_BOX" || delivery.type === "BATTLE_PASS") {
       if (!delivery.itemId || !delivery.itemQuantity) {
         throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
       }
@@ -537,8 +615,18 @@ export class GameDeliveryService {
         itemId
       }
     });
+    const battlePassAllowedCount = await client.battlePassReward.count({
+      where: {
+        rewardType: "ITEM",
+        itemId
+      }
+    });
 
-    if (rewardTierAllowedCount === 0 && dailyLoginAllowedCount === 0) {
+    if (
+      rewardTierAllowedCount === 0 &&
+      dailyLoginAllowedCount === 0 &&
+      battlePassAllowedCount === 0
+    ) {
       console.error(`reward item id rejeitado pela allowlist (${context})`, {
         itemId
       });

@@ -10,6 +10,7 @@ import { accountMigrationRoutes } from "./modules/account-migration/account-migr
 import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { adminBattlePassRoutes } from "./modules/battle-pass/admin-battle-pass.routes.js";
+import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
@@ -84,6 +85,9 @@ export async function buildApp() {
   });
   await app.register(dailyLoginRoutes, {
     prefix: "/api/daily-login"
+  });
+  await app.register(battlePassRoutes, {
+    prefix: "/api/battle-pass"
   });
   await app.register(discordIntegrationRoutes, {
     prefix: "/api/integrations/discord"

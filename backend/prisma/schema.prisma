@@ -42,6 +42,10 @@ model User {
   rewardTierClaims          UserRewardTierClaim[]
   dailyLoginCycles          DailyLoginCycle[]
   dailyLoginClaims          DailyLoginClaim[]
+  battlePassProgress        BattlePassProgress[]
+  battlePassXpEvents        BattlePassXpEvent[]
+  battlePassEntitlements    BattlePassEntitlement[]
+  battlePassClaims          BattlePassClaim[]
   gameAccounts              GameAccount[]
   gameDeliveries            GameDelivery[]
   accountMigrationAuditLogs AccountMigrationAuditLog[]
@@ -287,6 +291,7 @@ model Order {
   walletTransactions WalletTransaction[]
   rewardDeliveries   RewardDelivery[]
   gameDeliveries     GameDelivery[]
+  battlePassEntitlements BattlePassEntitlement[]
   paymentAuditLogs   PaymentAuditLog[]
   rewardCycleEvents  UserRewardCycleProgressEvent[]
 
@@ -395,6 +400,7 @@ model RewardDelivery {
   paymentAuditLogs  PaymentAuditLog[]
   tierClaims        UserRewardTierClaim[]
   dailyLoginClaims  DailyLoginClaim[]
+  battlePassClaims  BattlePassClaim[]
   gameDeliveries    GameDelivery[]
 
   @@index([userId, createdAt(sort: Desc)])
@@ -509,6 +515,7 @@ model GameDelivery {
   rewardDelivery   RewardDelivery?      @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
   rewardTierClaim  UserRewardTierClaim? @relation(fields: [rewardTierClaimId], references: [id], onDelete: Restrict)
   dailyLoginClaims DailyLoginClaim[]
+  battlePassClaims BattlePassClaim[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -618,6 +625,10 @@ model BattlePassSeason {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   rewards BattlePassReward[]
+  progress BattlePassProgress[]
+  xpEvents BattlePassXpEvent[]
+  entitlements BattlePassEntitlement[]
+  claims BattlePassClaim[]
 
   @@unique([year, month])
   @@index([status, startsAt, endsAt])
@@ -636,10 +647,95 @@ model BattlePassReward {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  claims BattlePassClaim[]
 
   @@unique([seasonId, level, track])
   @@index([seasonId, track, level])
   @@map("battle_pass_rewards")
+}
+
+model BattlePassProgress {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  seasonId    String   @map("season_id") @db.Uuid
+  currentXp   Int      @default(0) @map("current_xp")
+  currentLevel Int     @default(1) @map("current_level")
+  dailyXp     Int      @default(0) @map("daily_xp")
+  dailyXpDate DateTime? @map("daily_xp_date") @db.Date
+  startedAt   DateTime @default(now()) @map("started_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, seasonId])
+  @@index([seasonId, currentLevel])
+  @@map("battle_pass_progress")
+}
+
+model BattlePassXpEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  seasonId        String   @map("season_id") @db.Uuid
+  source          String
+  sourceReference String   @map("source_reference")
+  xpAmount        Int      @map("xp_amount")
+  earnedDate      DateTime @map("earned_date") @db.Date
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+
+  @@unique([seasonId, userId, source, sourceReference])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([seasonId, earnedDate])
+  @@map("battle_pass_xp_events")
+}
+
+model BattlePassEntitlement {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  seasonId    String   @map("season_id") @db.Uuid
+  status      String   @default("INACTIVE")
+  orderId     String?  @map("order_id") @db.Uuid
+  activatedAt DateTime? @map("activated_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  order  Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, seasonId])
+  @@index([seasonId, status])
+  @@index([orderId])
+  @@map("battle_pass_entitlements")
+}
+
+model BattlePassClaim {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  seasonId         String   @map("season_id") @db.Uuid
+  rewardId         String   @map("reward_id") @db.Uuid
+  level            Int
+  track            String
+  rewardDeliveryId String?  @map("reward_delivery_id") @db.Uuid
+  gameDeliveryId   String?  @unique @map("game_delivery_id") @db.Uuid
+  claimedAt        DateTime @map("claimed_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  season         BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  reward         BattlePassReward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
+  rewardDelivery RewardDelivery?  @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
+  gameDelivery   GameDelivery?    @relation(fields: [gameDeliveryId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, seasonId, level, track])
+  @@index([seasonId, level, track])
+  @@index([rewardId])
+  @@index([rewardDeliveryId])
+  @@map("battle_pass_claims")
 }
 
 model RewardTierItem {

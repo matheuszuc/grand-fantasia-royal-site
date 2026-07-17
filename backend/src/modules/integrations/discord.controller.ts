@@ -33,8 +33,12 @@ async function getVerifiedUser(request: FastifyRequest) {
   return user;
 }
 
-function frontendResultUrl(result: string, returnTo: "integrations" | "daily-login") {
-  const path = returnTo === "daily-login" ? "/painel/login-diario" : "/painel/integracoes";
+function frontendResultUrl(result: string, returnTo: "integrations" | "daily-login" | "battle-pass") {
+  const path = returnTo === "daily-login"
+    ? "/painel/login-diario"
+    : returnTo === "battle-pass"
+      ? "/painel/passe-de-batalha"
+      : "/painel/integracoes";
   const url = new URL(path, env.FRONTEND_URL);
   url.searchParams.set("discord", result);
   return url.toString();
@@ -61,7 +65,7 @@ export async function getDiscordConnectController(request: FastifyRequest, reply
 export async function getDiscordCallbackController(request: FastifyRequest, reply: FastifyReply) {
   const user = await getVerifiedUser(request);
   const query = discordCallbackQuerySchema.parse(request.query);
-  let returnTo: "integrations" | "daily-login" = "integrations";
+  let returnTo: "integrations" | "daily-login" | "battle-pass" = "integrations";
 
   reply.clearCookie(discordOauthStateCookieName, getClearDiscordOauthStateCookieOptions());
 

@@ -83,6 +83,13 @@ const envSchema = z.object({
   // conta com poder de GM tem a flag tecnica marcada no banco do jogo.
   STAFF_EXCLUDED_ACCOUNTS: z.string().default(""),
   GAME_DELIVERY_ENABLED: booleanStringSchema.default(false),
+  BATTLE_PASS_QUEST_SYNC_ENABLED: booleanStringSchema.default(false),
+  BATTLE_PASS_ELIGIBLE_QUEST_IDS: z.string().default(""),
+  BATTLE_PASS_XP_PER_QUEST: z.coerce.number().int().positive().default(34),
+  BATTLE_PASS_DAILY_XP_LIMIT: z.coerce.number().int().positive().default(100),
+  BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
+  BATTLE_PASS_MAX_LEVEL: z.coerce.number().int().positive().default(25),
+  BATTLE_PASS_SITE_VISIT_XP: z.coerce.number().int().positive().default(1),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   // Habilita o simulador de pagamento (POST /dev/payments/simulate-approved).
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for

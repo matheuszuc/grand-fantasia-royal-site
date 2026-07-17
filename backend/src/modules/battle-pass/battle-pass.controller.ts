@@ -1,10 +1,17 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { prisma } from "../../database/prisma.js";
+import { sessionCookieName } from "../../config/cookies.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
+import { authService } from "../auth/auth.service.js";
+import { getHeaderValue, idempotencyKeySchema } from "../idempotency/idempotency.utils.js";
 import { BATTLE_PASS_REWARD_TYPE_ITEM } from "./battle-pass.logic.js";
-import { replaceBattlePassRewardsBodySchema } from "./battle-pass.schemas.js";
-import { ensureCurrentBattlePassSeasonTx } from "./battle-pass.service.js";
+import {
+  battlePassClaimBodySchema,
+  battlePassEmptyBodySchema,
+  replaceBattlePassRewardsBodySchema
+} from "./battle-pass.schemas.js";
+import { battlePassService, ensureCurrentBattlePassSeasonTx } from "./battle-pass.service.js";
 
 function getRequestAuditData(request: FastifyRequest) {
   return {
@@ -12,6 +19,26 @@ function getRequestAuditData(request: FastifyRequest) {
     ip: request.ip,
     userAgent: request.headers["user-agent"]
   };
+}
+
+function getRequestInfo(request: FastifyRequest) {
+  return {
+    ip: request.ip,
+    userAgent: request.headers["user-agent"],
+    requestId: request.id,
+    method: request.method,
+    path: request.routeOptions.url ?? request.url
+  };
+}
+
+async function getVerifiedUser(request: FastifyRequest) {
+  const user = await authService.getCurrentUser(
+    request.cookies[sessionCookieName],
+    getRequestInfo(request)
+  );
+  await authService.requireVerifiedUser(user, getRequestInfo(request));
+
+  return user;
 }
 
 function serializeSeason(
@@ -151,4 +178,58 @@ export async function putCurrentBattlePassRewardsController(
 
     throw error;
   }
+}
+
+export async function getBattlePassStatusController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const user = await getVerifiedUser(request);
+  reply.send(await battlePassService.getStatus(user.id));
+}
+
+export async function postBattlePassStartController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  battlePassEmptyBodySchema.parse(request.body ?? {});
+  const user = await getVerifiedUser(request);
+  reply.status(201).send(await battlePassService.start(user.id));
+}
+
+export async function postBattlePassClaimController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const user = await getVerifiedUser(request);
+  const body = battlePassClaimBodySchema.parse(request.body ?? {});
+  const idempotencyKey = idempotencyKeySchema.parse(
+    getHeaderValue(request.headers["idempotency-key"])
+  );
+
+  reply.status(201).send(await battlePassService.claimReward({
+    userId: user.id,
+    level: body.level,
+    track: body.track,
+    idempotencyKey,
+    requestInfo: getRequestInfo(request)
+  }));
+}
+
+export async function postBattlePassPremiumOrderController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  battlePassEmptyBodySchema.parse(request.body ?? {});
+  const user = await getVerifiedUser(request);
+  reply.status(202).send(await battlePassService.createPremiumOrder(user.id));
+}
+
+export async function postBattlePassSiteVisitController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  battlePassEmptyBodySchema.parse(request.body ?? {});
+  const user = await getVerifiedUser(request);
+  reply.send(await battlePassService.registerSiteVisit(user.id));
 }
