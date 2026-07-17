@@ -10,6 +10,7 @@ import {
   stripFlavorPrefix,
 } from '../features/codex/metadata/codexCategories'
 import type { CodexItemDetails } from '../features/codex/types/codexTypes'
+import { useTranslation } from '../i18n'
 import styles from './WikiRoyalItem.module.css'
 
 type StatRow = {
@@ -28,6 +29,7 @@ function InfoRow({ label, value }: { label: string; value: string | number | nul
 }
 
 export default function WikiRoyalItem() {
+  const { t } = useTranslation()
   const params = useParams<{ id: string }>()
   const id = Number.parseInt(params.id ?? '', 10)
 
@@ -75,7 +77,7 @@ export default function WikiRoyalItem() {
           <div className={styles.backRow}>
             <ContextBackLink className={styles.backLink} />
             <Link className={styles.wikiLink} to="/wiki">
-              {'← Wiki Royal'}
+              {`← ${t.wikiRoyal.backToWiki}`}
             </Link>
           </div>
           <div className={styles.state}>Carregando item...</div>
@@ -91,7 +93,7 @@ export default function WikiRoyalItem() {
           <div className={styles.backRow}>
             <ContextBackLink className={styles.backLink} />
             <Link className={styles.wikiLink} to="/wiki">
-              {'← Wiki Royal'}
+              {`← ${t.wikiRoyal.backToWiki}`}
             </Link>
           </div>
           <div className={styles.state}>{errorMessage ?? 'Item não encontrado.'}</div>
@@ -131,7 +133,7 @@ export default function WikiRoyalItem() {
         <div className={styles.backRow}>
           <ContextBackLink className={styles.backLink} />
           <Link className={styles.wikiLink} to="/wiki">
-            {'← Wiki Royal'}
+            {`← ${t.wikiRoyal.backToWiki}`}
           </Link>
         </div>
         <p>Wiki Royal</p>

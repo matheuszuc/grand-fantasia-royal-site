@@ -1,7 +1,28 @@
-export const BATTLE_PASS_TOTAL_LEVELS = 25;
+import { env } from "../../config/env.js";
+
+export const BATTLE_PASS_TOTAL_LEVELS = env.BATTLE_PASS_MAX_LEVEL;
+export const BATTLE_PASS_XP_PER_LEVEL = env.BATTLE_PASS_XP_PER_LEVEL;
+export const BATTLE_PASS_DAILY_XP_LIMIT = env.BATTLE_PASS_DAILY_XP_LIMIT;
+export const BATTLE_PASS_SITE_VISIT_XP = env.BATTLE_PASS_SITE_VISIT_XP;
+export const BATTLE_PASS_XP_PER_QUEST = env.BATTLE_PASS_XP_PER_QUEST;
 export const BATTLE_PASS_TRACKS = ["FREE", "PREMIUM"] as const;
 export const BATTLE_PASS_REWARD_TYPE_ITEM = "ITEM";
 export const BATTLE_PASS_TIME_ZONE = "America/Sao_Paulo";
+export type BattlePassTrack = (typeof BATTLE_PASS_TRACKS)[number];
+export type BattlePassRewardState =
+  | "CLAIMED"
+  | "AVAILABLE"
+  | "LOCKED"
+  | "PREMIUM_REQUIRED";
+
+export type BattlePassClaimBlockedReason =
+  | "NONE"
+  | "DISCORD_REQUIRED"
+  | "NOT_STARTED"
+  | "PREMIUM_REQUIRED"
+  | "LEVEL_LOCKED"
+  | "ALREADY_CLAIMED"
+  | "GAME_ACCOUNT_REQUIRED";
 
 export function getSaoPauloYearMonth(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -29,4 +50,101 @@ export function getSaoPauloMonthRange(year: number, month: number) {
     startsAt: new Date(`${year}-${monthToken}-01T00:00:00-03:00`),
     endsAt: new Date(`${nextYear}-${nextMonthToken}-01T00:00:00-03:00`)
   };
+}
+
+export function getSaoPauloDateKey(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BATTLE_PASS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export function toDatabaseDate(dateKey: string) {
+  return new Date(`${dateKey}T00:00:00.000Z`);
+}
+
+export function fromDatabaseDate(date: Date | null | undefined) {
+  return date ? date.toISOString().slice(0, 10) : null;
+}
+
+export function isBattlePassLevel(level: number) {
+  return Number.isInteger(level) && level >= 1 && level <= BATTLE_PASS_TOTAL_LEVELS;
+}
+
+export function calculateBattlePassLevel(currentXp: number) {
+  if (currentXp >= BATTLE_PASS_TOTAL_LEVELS * BATTLE_PASS_XP_PER_LEVEL) {
+    return BATTLE_PASS_TOTAL_LEVELS;
+  }
+
+  return Math.min(
+    BATTLE_PASS_TOTAL_LEVELS,
+    Math.floor(Math.max(0, currentXp) / BATTLE_PASS_XP_PER_LEVEL) + 1
+  );
+}
+
+export function calculateBattlePassProgress(currentXp: number) {
+  const cappedXp = Math.min(
+    Math.max(0, currentXp),
+    BATTLE_PASS_TOTAL_LEVELS * BATTLE_PASS_XP_PER_LEVEL
+  );
+  const currentLevel = calculateBattlePassLevel(cappedXp);
+  const completedXpForLevel = currentLevel >= BATTLE_PASS_TOTAL_LEVELS
+    ? (BATTLE_PASS_TOTAL_LEVELS - 1) * BATTLE_PASS_XP_PER_LEVEL
+    : (currentLevel - 1) * BATTLE_PASS_XP_PER_LEVEL;
+  const currentLevelXp = Math.min(
+    BATTLE_PASS_XP_PER_LEVEL,
+    Math.max(0, cappedXp - completedXpForLevel)
+  );
+
+  return {
+    currentXp: cappedXp,
+    currentLevel,
+    currentLevelXp,
+    xpToNextLevel: currentLevel >= BATTLE_PASS_TOTAL_LEVELS
+      ? 0
+      : BATTLE_PASS_XP_PER_LEVEL - currentLevelXp,
+    xpPerLevel: BATTLE_PASS_XP_PER_LEVEL,
+    maxLevel: BATTLE_PASS_TOTAL_LEVELS
+  };
+}
+
+export function hasBattlePassDiscordRequirement(discordUserId: string | null | undefined) {
+  return typeof discordUserId === "string" && discordUserId.length > 0;
+}
+
+export function getBattlePassRewardState(input: {
+  claimed: boolean;
+  level: number;
+  track: BattlePassTrack;
+  currentLevel: number;
+  premiumActive: boolean;
+}): BattlePassRewardState {
+  if (input.claimed) return "CLAIMED";
+  if (input.level > input.currentLevel) return "LOCKED";
+  if (input.track === "PREMIUM" && !input.premiumActive) return "PREMIUM_REQUIRED";
+  return "AVAILABLE";
+}
+
+export function getBattlePassClaimBlockedReason(input: {
+  claimed: boolean;
+  discordLinked: boolean;
+  gameAccountLinked: boolean;
+  started: boolean;
+  level: number;
+  track: BattlePassTrack;
+  currentLevel: number;
+  premiumActive: boolean;
+}): BattlePassClaimBlockedReason {
+  if (input.claimed) return "ALREADY_CLAIMED";
+  if (!input.discordLinked) return "DISCORD_REQUIRED";
+  if (!input.started) return "NOT_STARTED";
+  if (input.level > input.currentLevel) return "LEVEL_LOCKED";
+  if (input.track === "PREMIUM" && !input.premiumActive) return "PREMIUM_REQUIRED";
+  if (!input.gameAccountLinked) return "GAME_ACCOUNT_REQUIRED";
+  return "NONE";
 }

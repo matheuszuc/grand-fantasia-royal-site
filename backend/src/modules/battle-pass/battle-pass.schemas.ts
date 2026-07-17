@@ -39,3 +39,14 @@ export const replaceBattlePassRewardsBodySchema = z
   });
 
 export type ReplaceBattlePassRewardsBody = z.infer<typeof replaceBattlePassRewardsBodySchema>;
+
+export const battlePassEmptyBodySchema = z.object({}).strict();
+
+export const battlePassClaimBodySchema = z
+  .object({
+    level: z.number().int().min(1).max(BATTLE_PASS_TOTAL_LEVELS),
+    track: z.enum(BATTLE_PASS_TRACKS)
+  })
+  .strict();
+
+export type BattlePassClaimBody = z.infer<typeof battlePassClaimBodySchema>;
