@@ -18,7 +18,10 @@
     "items:import": "tsx src/scripts/import-items.ts",
     "spells:import": "tsx src/scripts/import-spells.ts",
     "craft:import": "tsx src/scripts/import-craft.ts",
-    "enchants:import": "tsx src/scripts/import-enchants.ts"
+    "enchants:import": "tsx src/scripts/import-enchants.ts",
+    "equip-sets:import": "tsx src/scripts/import-equip-sets.ts",
+    "npc-stores:import": "tsx src/scripts/import-npc-stores.ts",
+    "item-sources:import": "tsx src/scripts/import-item-sources.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",

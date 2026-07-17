@@ -7,6 +7,7 @@ import {
   getItemTypeLabel,
   getRarity,
   getRarityColor,
+  getSourceTypeLabel,
   stripFlavorPrefix,
 } from '../features/codex/metadata/codexCategories'
 import type { CodexItemDetails } from '../features/codex/types/codexTypes'
@@ -170,6 +171,12 @@ export default function WikiRoyalItem() {
             <InfoRow label="Preço" value={item.sysPrice} />
             <InfoRow label="Durabilidade Máxima" value={item.maxDurability} />
             <InfoRow label="Pilha Máxima" value={item.maxStack} />
+            {item.soldByNpc && (
+              <InfoRow
+                label="Vendido por NPC"
+                value={item.npcStoreCount > 1 ? `Sim (${item.npcStoreCount} lojas)` : 'Sim'}
+              />
+            )}
           </div>
         </section>
 
@@ -217,6 +224,52 @@ export default function WikiRoyalItem() {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {item.equipSets.map((set) => (
+            <div className={styles.enchantBlock} key={set.id}>
+              <span className={styles.classesLabel}>Conjunto</span>
+              <strong className={styles.enchantName}>{set.name}</strong>
+              <ul className={styles.setItemList}>
+                {set.items.map((member) => {
+                  const label = member.name ?? `Item #${member.itemId}`
+                  const color = getRarityColor(member.itemQuality)
+                  if (member.isCurrent) {
+                    return (
+                      <li className={styles.setItemCurrent} key={member.itemId}>
+                        <span style={{ color }}>{label}</span>
+                        <span className={styles.setItemHere}>este item</span>
+                      </li>
+                    )
+                  }
+                  return (
+                    <li className={styles.setItem} key={member.itemId}>
+                      {member.exists ? (
+                        <Link className={styles.ingredientLink} style={{ color }} to={`/wiki/${member.itemId}`}>
+                          {label}
+                        </Link>
+                      ) : (
+                        <span className={styles.ingredientMissing}>{label}</span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+
+          {item.sources.length > 0 && (
+            <div className={styles.enchantBlock}>
+              <span className={styles.classesLabel}>Onde Obter</span>
+              <ul className={styles.sourceList}>
+                {item.sources.map((source, index) => (
+                  <li className={styles.sourceItem} key={`${source.sourceType}-${source.sourceName ?? ''}-${index}`}>
+                    <span className={styles.sourceType}>{getSourceTypeLabel(source.sourceType)}</span>
+                    {source.sourceName && <span className={styles.sourceName}>{source.sourceName}</span>}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

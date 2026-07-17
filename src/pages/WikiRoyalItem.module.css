@@ -267,6 +267,79 @@
   line-height: 1.45;
 }
 
+.setItemList {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setItem,
+.setItemCurrent {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(237, 227, 203, 0.07);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+}
+
+.setItem:last-child,
+.setItemCurrent:last-child {
+  border-bottom: 0;
+}
+
+.setItemCurrent {
+  font-weight: 700;
+}
+
+.setItemHere {
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sourceList {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sourceItem {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(237, 227, 203, 0.07);
+}
+
+.sourceItem:last-child {
+  border-bottom: 0;
+}
+
+.sourceType {
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sourceName {
+  color: var(--parchment);
+  font-family: Spectral, Georgia, serif;
+  font-size: 0.95rem;
+}
+
 .flavor {
   margin: 18px 0 0;
   padding-top: 16px;

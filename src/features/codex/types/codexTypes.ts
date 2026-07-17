@@ -51,6 +51,26 @@ export type CodexEnchant = {
   effects: string[]
 }
 
+export type CodexEquipSetItem = {
+  itemId: number
+  name: string | null
+  iconName: string | null
+  itemQuality: number | null
+  isCurrent: boolean
+  exists: boolean
+}
+
+export type CodexEquipSet = {
+  id: number
+  name: string
+  items: CodexEquipSetItem[]
+}
+
+export type CodexObtainSource = {
+  sourceType: string
+  sourceName: string | null
+}
+
 export type CodexCraftRecipe = {
   id: number
   goldCost: number | null
@@ -68,6 +88,10 @@ export type CodexItemDetails = CodexItemSummary & {
   elfSkillName: string | null
   enchant: CodexEnchant | null
   expertEnchant: CodexEnchant | null
+  equipSets: CodexEquipSet[]
+  soldByNpc: boolean
+  npcStoreCount: number
+  sources: CodexObtainSource[]
   sysPrice: number | null
   maxDurability: number | null
   maxStack: number | null
