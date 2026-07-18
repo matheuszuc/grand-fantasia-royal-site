@@ -15,6 +15,7 @@
     "prisma:studio": "prisma studio",
     "daily-login:seed": "tsx src/scripts/seed-daily-login-season.ts",
     "game-deliveries:process": "tsx src/scripts/process-game-deliveries.ts",
+    "update-game-data": "tsx src/scripts/update-game-data.ts",
     "items:import": "tsx src/scripts/import-items.ts",
     "spells:import": "tsx src/scripts/import-spells.ts",
     "craft:import": "tsx src/scripts/import-craft.ts",
