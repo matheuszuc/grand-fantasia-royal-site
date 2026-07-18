@@ -30,3 +30,51 @@ test("rejeita combinacoes duplicadas de nivel e trilha", () => {
     confirmationCode: "confirm"
   }));
 });
+
+test("rejeita nivel fora do intervalo do Passe", () => {
+  const rewards = buildRewards();
+  const firstReward = rewards[0];
+  assert.ok(firstReward);
+  rewards[0] = { ...firstReward, level: 26 };
+
+  assert.throws(() => replaceBattlePassRewardsBodySchema.parse({
+    rewards,
+    confirmationCode: "confirm"
+  }));
+});
+
+test("rejeita trilha invalida", () => {
+  const rewards = buildRewards();
+  const firstReward = rewards[0];
+  assert.ok(firstReward);
+  rewards[0] = { ...firstReward, track: "VIP" };
+
+  assert.throws(() => replaceBattlePassRewardsBodySchema.parse({
+    rewards,
+    confirmationCode: "confirm"
+  }));
+});
+
+test("rejeita item invalido", () => {
+  const rewards = buildRewards();
+  const firstReward = rewards[0];
+  assert.ok(firstReward);
+  rewards[0] = { ...firstReward, itemId: 0 };
+
+  assert.throws(() => replaceBattlePassRewardsBodySchema.parse({
+    rewards,
+    confirmationCode: "confirm"
+  }));
+});
+
+test("rejeita quantidade invalida", () => {
+  const rewards = buildRewards();
+  const firstReward = rewards[0];
+  assert.ok(firstReward);
+  rewards[0] = { ...firstReward, quantity: 0 };
+
+  assert.throws(() => replaceBattlePassRewardsBodySchema.parse({
+    rewards,
+    confirmationCode: "confirm"
+  }));
+});

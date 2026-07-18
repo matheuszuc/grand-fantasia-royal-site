@@ -1,23 +1,27 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { prisma } from "../../database/prisma.js";
 import { sessionCookieName } from "../../config/cookies.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import { authService } from "../auth/auth.service.js";
 import { getHeaderValue, idempotencyKeySchema } from "../idempotency/idempotency.utils.js";
-import { BATTLE_PASS_REWARD_TYPE_ITEM } from "./battle-pass.logic.js";
 import {
   battlePassClaimBodySchema,
   battlePassEmptyBodySchema,
   replaceBattlePassRewardsBodySchema
 } from "./battle-pass.schemas.js";
-import { battlePassService, ensureCurrentBattlePassSeasonTx } from "./battle-pass.service.js";
+import { battlePassService } from "./battle-pass.service.js";
 
 function getRequestAuditData(request: FastifyRequest) {
   return {
     adminId: request.adminActor?.userId ?? null,
+    apiKeyId: request.adminActor?.apiKeyId ?? null,
+    scope: request.adminActor?.scope ?? null,
     ip: request.ip,
-    userAgent: request.headers["user-agent"]
+    userAgent: request.headers["user-agent"],
+    origin: request.url.startsWith("/admin/battle-pass/rewards")
+      ? "Life Admin Tool"
+      : "Battle Pass Admin API",
+    path: request.routeOptions.url ?? request.url
   };
 }
 
@@ -77,25 +81,11 @@ function serializeSeason(
   };
 }
 
-async function getCurrentSeasonWithRewards() {
-  return prisma.$transaction(async (tx) => {
-    const season = await ensureCurrentBattlePassSeasonTx(tx);
-    return tx.battlePassSeason.findUniqueOrThrow({
-      where: { id: season.id },
-      include: {
-        rewards: {
-          orderBy: [{ level: "asc" }, { track: "asc" }]
-        }
-      }
-    });
-  });
-}
-
 export async function getCurrentBattlePassController(
   _request: FastifyRequest,
   reply: FastifyReply
 ) {
-  reply.send(serializeSeason(await getCurrentSeasonWithRewards()));
+  reply.send(serializeSeason(await battlePassService.getCurrentSeasonWithRewards()));
 }
 
 export async function putCurrentBattlePassRewardsController(
@@ -109,71 +99,25 @@ export async function putCurrentBattlePassRewardsController(
     // Mantem o mesmo segundo fator de confirmacao das escritas administrativas atuais.
     assertResetConfirmationCode(body.confirmationCode);
 
-    const season = await prisma.$transaction(async (tx) => {
-      const currentSeason = await ensureCurrentBattlePassSeasonTx(tx);
+    const { season, changes } = await battlePassService.replaceCurrentSeasonRewards(body.rewards);
 
-      await Promise.all(
-        body.rewards.map((reward) =>
-          tx.battlePassReward.upsert({
-            where: {
-              seasonId_level_track: {
-                seasonId: currentSeason.id,
-                level: reward.level,
-                track: reward.track
-              }
-            },
-            update: {
-              rewardType: reward.rewardType,
-              itemId: reward.itemId,
-              quantity: reward.quantity
-            },
-            create: {
-              seasonId: currentSeason.id,
-              level: reward.level,
-              track: reward.track,
-              rewardType: reward.rewardType,
-              itemId: reward.itemId,
-              quantity: reward.quantity
-            }
-          })
-        )
-      );
-
-      return tx.battlePassSeason.findUniqueOrThrow({
-        where: { id: currentSeason.id },
-        include: {
-          rewards: {
-            orderBy: [{ level: "asc" }, { track: "asc" }]
-          }
-        }
-      });
-    });
-
-    await prisma.adminAuditLog.create({
-      data: {
-        ...audit,
-        action: "ADMIN_BATTLE_PASS_REWARDS_REPLACED",
-        targetType: "battle_pass_season",
-        targetId: season.id,
-        metadata: {
-          rewardCount: body.rewards.length,
-          rewardType: BATTLE_PASS_REWARD_TYPE_ITEM
-        }
-      }
+    await battlePassService.recordCurrentRewardsReplaceAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARDS_REPLACED",
+      targetId: season.id,
+      rewardCount: body.rewards.length,
+      changes,
+      result: "success"
     });
 
     reply.send({ ok: true, ...serializeSeason(season) });
   } catch (error) {
-    await prisma.adminAuditLog.create({
-      data: {
-        ...audit,
-        action: "ADMIN_BATTLE_PASS_REWARDS_REPLACE_FAILED",
-        targetType: "battle_pass_season",
-        metadata: {
-          rewardCount: body.rewards.length,
-          reason: error instanceof Error ? error.message : "Erro ao atualizar catalogo do Passe de Batalha."
-        }
-      }
+    await battlePassService.recordCurrentRewardsReplaceAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARDS_REPLACE_FAILED",
+      rewardCount: body.rewards.length,
+      result: "failure",
+      reason: error instanceof Error ? error.message : "Erro ao atualizar catalogo do Passe de Batalha."
     }).catch(() => {});
 
     throw error;

@@ -4,6 +4,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
+import type { ReplaceBattlePassRewardsBody } from "./battle-pass.schemas.js";
 import {
   BATTLE_PASS_DAILY_XP_LIMIT,
   BATTLE_PASS_REWARD_TYPE_ITEM,
@@ -46,6 +47,45 @@ type ClaimBattlePassRewardInput = {
   track: BattlePassTrack;
   idempotencyKey: string;
   requestInfo: AuditRequestInfo;
+};
+
+type BattlePassSeasonWithRewards = {
+  id: string;
+  year: number;
+  month: number;
+  startsAt: Date;
+  endsAt: Date;
+  status: string;
+  rewards: Array<{
+    level: number;
+    track: string;
+    rewardType: string;
+    itemId: number;
+    quantity: number;
+  }>;
+};
+
+type BattlePassRewardChange = {
+  level: number;
+  track: string;
+  previous: {
+    itemId: number;
+    quantity: number;
+  } | null;
+  next: {
+    itemId: number;
+    quantity: number;
+  };
+};
+
+type BattlePassAdminAuditData = {
+  adminId: string | null;
+  apiKeyId: string | null;
+  scope: string | null;
+  ip: string;
+  userAgent: string | string[] | undefined;
+  origin: string;
+  path: string;
 };
 
 function itemIconUrl(iconName: string | null | undefined) {
@@ -106,6 +146,109 @@ export class BattlePassQuestProvider {
 }
 
 export class BattlePassService {
+  async getCurrentSeasonWithRewards() {
+    return prisma.$transaction(async (tx) => {
+      const season = await ensureCurrentBattlePassSeasonTx(tx);
+      return this.findSeasonWithRewardsTx(tx, season.id);
+    });
+  }
+
+  async replaceCurrentSeasonRewards(rewards: ReplaceBattlePassRewardsBody["rewards"]) {
+    return prisma.$transaction(async (tx) => {
+      const currentSeason = await ensureCurrentBattlePassSeasonTx(tx);
+      const previousRewards = await tx.battlePassReward.findMany({
+        where: { seasonId: currentSeason.id },
+        select: { level: true, track: true, itemId: true, quantity: true }
+      });
+      const previousByKey = new Map(
+        previousRewards.map((reward) => [`${reward.level}:${reward.track}`, reward])
+      );
+
+      await Promise.all(
+        rewards.map((reward) =>
+          tx.battlePassReward.upsert({
+            where: {
+              seasonId_level_track: {
+                seasonId: currentSeason.id,
+                level: reward.level,
+                track: reward.track
+              }
+            },
+            update: {
+              rewardType: reward.rewardType,
+              itemId: reward.itemId,
+              quantity: reward.quantity
+            },
+            create: {
+              seasonId: currentSeason.id,
+              level: reward.level,
+              track: reward.track,
+              rewardType: reward.rewardType,
+              itemId: reward.itemId,
+              quantity: reward.quantity
+            }
+          })
+        )
+      );
+
+      const season = await this.findSeasonWithRewardsTx(tx, currentSeason.id);
+      const changes = rewards.map((reward) => {
+        const previous = previousByKey.get(`${reward.level}:${reward.track}`);
+
+        return {
+          level: reward.level,
+          track: reward.track,
+          previous: previous
+            ? {
+                itemId: previous.itemId,
+                quantity: previous.quantity
+              }
+            : null,
+          next: {
+            itemId: reward.itemId,
+            quantity: reward.quantity
+          }
+        };
+      });
+
+      return { season, changes };
+    });
+  }
+
+  async recordCurrentRewardsReplaceAudit(input: {
+    audit: BattlePassAdminAuditData;
+    action: string;
+    targetId?: string;
+    rewardCount: number;
+    changes?: BattlePassRewardChange[];
+    result: "success" | "failure";
+    reason?: string;
+  }) {
+    await prisma.adminAuditLog.create({
+      data: {
+        adminId: input.audit.adminId,
+        ip: input.audit.ip,
+        userAgent: Array.isArray(input.audit.userAgent)
+          ? input.audit.userAgent.join(", ")
+          : input.audit.userAgent,
+        action: input.action,
+        targetType: "battle_pass_season",
+        targetId: input.targetId,
+        metadata: {
+          origin: input.audit.origin,
+          path: input.audit.path,
+          apiKeyId: input.audit.apiKeyId,
+          scope: input.audit.scope,
+          rewardCount: input.rewardCount,
+          rewardType: BATTLE_PASS_REWARD_TYPE_ITEM,
+          result: input.result,
+          changes: input.changes ?? [],
+          reason: input.reason
+        }
+      }
+    });
+  }
+
   async getStatus(userId: string) {
     return prisma.$transaction(async (tx) => {
       const season = await ensureCurrentBattlePassSeasonTx(tx);
@@ -554,6 +697,17 @@ export class BattlePassService {
         "Catalogo do Passe de Batalha incompleto."
       );
     }
+  }
+
+  private findSeasonWithRewardsTx(tx: BattlePassTx, seasonId: string): Promise<BattlePassSeasonWithRewards> {
+    return tx.battlePassSeason.findUniqueOrThrow({
+      where: { id: seasonId },
+      include: {
+        rewards: {
+          orderBy: [{ level: "asc" }, { track: "asc" }]
+        }
+      }
+    });
   }
 
   private async buildStatusTx(
