@@ -4,6 +4,12 @@ import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import { adminReadRateLimit } from "../security/rate-limit.js";
 import {
+  getFinanceIntegrityController,
+  getFinanceRoyalCoinPackagesController,
+  getFinanceSourcesController,
+  getFinanceSummaryController,
+  getFinanceTimeseriesController,
+  getFinanceTransactionsController,
   getAdminRevenueDashboardController,
   getCurrentUserDashboardController
 } from "./dashboard.controller.js";
@@ -29,4 +35,15 @@ export async function adminDashboardRoutes(app: FastifyInstance) {
     },
     getAdminRevenueDashboardController
   );
+}
+
+export async function lifeAdminFinanceRoutes(app: FastifyInstance) {
+  const preHandler = [requireAdminToolAuth("revenue_dashboard"), adminReadRateLimit];
+
+  app.get("/summary", { preHandler }, getFinanceSummaryController);
+  app.get("/timeseries", { preHandler }, getFinanceTimeseriesController);
+  app.get("/sources", { preHandler }, getFinanceSourcesController);
+  app.get("/royal-coin-packages", { preHandler }, getFinanceRoyalCoinPackagesController);
+  app.get("/transactions", { preHandler }, getFinanceTransactionsController);
+  app.get("/integrity", { preHandler }, getFinanceIntegrityController);
 }

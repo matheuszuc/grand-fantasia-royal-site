@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { AppError } from "../../utils/safe-error.js";
 import { dashboardService } from "./dashboard.service.js";
+import { financeService, parseFinanceQuery } from "./finance.service.js";
 
 function getRequestInfo(request: FastifyRequest) {
   return {
@@ -56,4 +57,46 @@ export async function getAdminRevenueDashboardController(
   const revenue = await dashboardService.getMonthlyRevenue(month, year);
 
   reply.send(revenue);
+}
+
+export async function getFinanceSummaryController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getSummary(parseFinanceQuery(request.query)));
+}
+
+export async function getFinanceTimeseriesController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getTimeseries(parseFinanceQuery(request.query)));
+}
+
+export async function getFinanceSourcesController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getSources(parseFinanceQuery(request.query)));
+}
+
+export async function getFinanceRoyalCoinPackagesController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getRoyalCoinPackages(parseFinanceQuery(request.query)));
+}
+
+export async function getFinanceTransactionsController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getTransactions(parseFinanceQuery(request.query)));
+}
+
+export async function getFinanceIntegrityController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await financeService.getIntegrity(parseFinanceQuery(request.query)));
 }
