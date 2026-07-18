@@ -14,7 +14,11 @@ import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
-import { adminDashboardRoutes, dashboardRoutes } from "./modules/dashboard/dashboard.routes.js";
+import {
+  adminDashboardRoutes,
+  dashboardRoutes,
+  lifeAdminFinanceRoutes
+} from "./modules/dashboard/dashboard.routes.js";
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { asaasWebhookRoutes } from "./modules/payments/asaas-webhook.routes.js";
@@ -109,6 +113,9 @@ export async function buildApp() {
   });
   await app.register(adminDashboardRoutes, {
     prefix: "/admin/dashboard"
+  });
+  await app.register(lifeAdminFinanceRoutes, {
+    prefix: "/internal/life-admin/finance"
   });
   await app.register(ordersRoutes, {
     prefix: "/orders"

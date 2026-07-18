@@ -6,6 +6,7 @@ import { asaasPixService } from "../payments/providers/asaas-pix.service.js";
 import { securityEventsService } from "../security/security-events.service.js";
 import { sessionsService } from "../sessions/sessions.service.js";
 import { dashboardRepository, type SafeActivityType } from "./dashboard.repository.js";
+import { financeService } from "./finance.service.js";
 
 type RequestInfo = {
   ip?: string;
@@ -167,24 +168,7 @@ export class DashboardService {
       throw new AppError(400, "BAD_REQUEST", "Parametro year invalido.");
     }
 
-    // UTC-3: para obter 00:00 BRT somamos 3h ao construir o instante em UTC.
-    const start = new Date(Date.UTC(year, month - 1, 1, 3, 0, 0));
-    const end = new Date(Date.UTC(year, month, 1, 3, 0, 0));
-
-    const { totals, byPackage } = await dashboardRepository.getMonthlyRevenue(start, end);
-
-    return {
-      month,
-      year,
-      totalRevenue: totals._sum.amountCents ?? 0,
-      orderCount: totals._count._all,
-      byPackage: byPackage.map((row) => ({
-        packageCode: row.packageCode,
-        packageName: row.packageName,
-        quantity: row._count._all,
-        revenue: row._sum.amountCents ?? 0
-      }))
-    };
+    return financeService.getLegacyMonthlyRevenue(month, year);
   }
 }
 
