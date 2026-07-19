@@ -1,10 +1,25 @@
 export type RewardTierStatus = 'locked' | 'eligible' | 'claimed' | 'delivery_pending' | 'delivered'
 
 export type RewardItem = {
+  itemId?: number
   name: string
   quantity: number
   description?: string
   imageUrl?: string
+  wikiUrl?: string | null
+  existsInWiki?: boolean
+}
+
+export type RewardOption = {
+  id: string | null
+  optionKey: string
+  label: string
+  boxItemId: number
+  boxName: string
+  boxIconUrl?: string | null
+  wikiUrl?: string | null
+  existsInWiki?: boolean
+  contents: RewardItem[]
 }
 
 export type RewardTier = {
@@ -15,6 +30,11 @@ export type RewardTier = {
   status: RewardTierStatus
   description: string
   items: RewardItem[]
+  options: RewardOption[]
+  claimedAt?: string | null
+  selectedOptionKey?: string | null
+  selectedRewardOptionId?: string | null
+  selectedBoxItemId?: number | null
 }
 
 export const officialRewardTierThresholds: Record<string, number> = {

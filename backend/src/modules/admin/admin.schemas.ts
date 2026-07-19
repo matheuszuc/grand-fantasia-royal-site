@@ -140,6 +140,56 @@ export const replaceTierItemsBodySchema = z
   })
   .strict();
 
+const rewardOptionContentInputSchema = z
+  .object({
+    itemId: z.number().int().positive(),
+    quantity: z.number().int().positive().default(1),
+    displayOrder: z.number().int().min(0)
+  })
+  .strict();
+
+const rewardTierOptionInputSchema = z
+  .object({
+    optionKey: z.string().trim().min(1).max(24),
+    label: z.string().trim().min(1).max(80),
+    boxItemId: z.number().int().positive(),
+    isActive: z.boolean().default(true),
+    displayOrder: z.number().int().min(0),
+    contents: z.array(rewardOptionContentInputSchema).max(80).default([])
+  })
+  .strict();
+
+const rewardTierOptionsConfigInputSchema = z
+  .object({
+    tierId: z.string().uuid(),
+    options: z.array(rewardTierOptionInputSchema).min(1).max(4)
+  })
+  .strict()
+  .superRefine((tier, ctx) => {
+    const optionKeys = new Set<string>();
+
+    for (const [index, option] of tier.options.entries()) {
+      const normalizedKey = option.optionKey.toUpperCase();
+
+      if (optionKeys.has(normalizedKey)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options", index, "optionKey"],
+          message: "optionKey duplicado no rank."
+        });
+      }
+
+      optionKeys.add(normalizedKey);
+    }
+  });
+
+export const replaceRewardScaleConfigBodySchema = z
+  .object({
+    confirmationCode: z.string().min(1),
+    tiers: z.array(rewardTierOptionsConfigInputSchema).min(1).max(20)
+  })
+  .strict();
+
 // --- API keys admin ---
 
 // Escopos validos de uma API key. "*" = acesso a todas as rotas da ferramenta.
@@ -174,4 +224,5 @@ export type GrantRewardTierBody = z.infer<typeof grantRewardTierBodySchema>;
 export type SetRewardProgressBody = z.infer<typeof setRewardProgressBodySchema>;
 export type UpdateTierBoxBody = z.infer<typeof updateTierBoxBodySchema>;
 export type ReplaceTierItemsBody = z.infer<typeof replaceTierItemsBodySchema>;
+export type ReplaceRewardScaleConfigBody = z.infer<typeof replaceRewardScaleConfigBodySchema>;
 export type CreateApiKeyBody = z.infer<typeof createApiKeyBodySchema>;

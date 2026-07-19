@@ -4,6 +4,7 @@ import {
   getRewardTierRankNumber,
   getRewardTierRequiredAp,
   type RewardItem,
+  type RewardOption,
   type RewardTier,
   type RewardTierStatus,
 } from '../../../data/rewardTiers'
@@ -22,7 +23,34 @@ type BackendRewardTier = {
   requiredUpTotal: number
   displayOrder: number
   status: RewardTierStatus
+  claimedAt?: string | null
+  selectedOptionKey?: string | null
+  selectedRewardOptionId?: string | null
+  selectedBoxItemId?: number | null
   items: BackendRewardItem[]
+  options?: BackendRewardOption[]
+}
+
+type BackendRewardOptionContent = {
+  itemId: number
+  name: string
+  iconUrl: string | null
+  quantity: number
+  displayOrder: number
+  wikiUrl: string | null
+  existsInWiki: boolean
+}
+
+type BackendRewardOption = {
+  id: string | null
+  optionKey: string
+  label: string
+  boxItemId: number
+  boxName: string
+  boxIconUrl: string | null
+  wikiUrl: string | null
+  existsInWiki: boolean
+  contents: BackendRewardOptionContent[]
 }
 
 type BackendRewardScaleResponse = {
@@ -83,6 +111,17 @@ function isDeliveredBoxItem(item: BackendRewardItem, boxName: string) {
 }
 
 function normalizeRewardItems(tier: BackendRewardTier, boxName: string): RewardItem[] {
+  if (tier.options && tier.options.length > 0) {
+    return tier.options[0]?.contents.map((item) => ({
+      itemId: item.itemId,
+      name: item.name,
+      quantity: item.quantity,
+      imageUrl: item.iconUrl ?? undefined,
+      wikiUrl: item.wikiUrl,
+      existsInWiki: item.existsInWiki,
+    })) ?? []
+  }
+
   // Itens vem do banco (reward_tier_items) via API. Filtra a linha da propria caixa
   // entregue (ex.: "Caixa Rank N"), deixando apenas o conteudo publico do rank.
   const visualItems = tier.items
@@ -104,6 +143,43 @@ function normalizeRewardItems(tier: BackendRewardTier, boxName: string): RewardI
       ]
 }
 
+function normalizeRewardOptions(tier: BackendRewardTier, boxName: string): RewardOption[] {
+  if (tier.options && tier.options.length > 0) {
+    return tier.options.map((option) => ({
+      id: option.id,
+      optionKey: option.optionKey,
+      label: option.label,
+      boxItemId: option.boxItemId,
+      boxName: option.boxName,
+      boxIconUrl: option.boxIconUrl,
+      wikiUrl: option.wikiUrl,
+      existsInWiki: option.existsInWiki,
+      contents: option.contents.map((item) => ({
+        itemId: item.itemId,
+        name: item.name,
+        quantity: item.quantity,
+        imageUrl: item.iconUrl ?? undefined,
+        wikiUrl: item.wikiUrl,
+        existsInWiki: item.existsInWiki,
+      })),
+    }))
+  }
+
+  return [
+    {
+      id: null,
+      optionKey: 'DEFAULT',
+      label: 'Recompensa padrao',
+      boxItemId: 0,
+      boxName,
+      boxIconUrl: null,
+      wikiUrl: null,
+      existsInWiki: false,
+      contents: normalizeRewardItems(tier, boxName),
+    },
+  ]
+}
+
 function normalizeTier(tier: BackendRewardTier): RewardTier {
   const boxName = getBoxName(tier)
   const rankTitle = getRewardTierPublicTitle(tier)
@@ -117,6 +193,11 @@ function normalizeTier(tier: BackendRewardTier): RewardTier {
     status: tier.status,
     description: `Recompensas do ${rankTitle}.`,
     items: normalizeRewardItems(tier, boxName),
+    options: normalizeRewardOptions(tier, boxName),
+    claimedAt: tier.claimedAt ?? null,
+    selectedOptionKey: tier.selectedOptionKey ?? null,
+    selectedRewardOptionId: tier.selectedRewardOptionId ?? null,
+    selectedBoxItemId: tier.selectedBoxItemId ?? null,
   }
 }
 
@@ -175,9 +256,9 @@ export async function getPublicRewardTiers() {
   return response.tiers.map(normalizePublicTier)
 }
 
-export function claimRewardTier(tierCode: string) {
+export function claimRewardTier(tierCode: string, rewardOptionId?: string | null) {
   return apiRequest<unknown>(`/api/rewards/tiers/${encodeURIComponent(tierCode)}/claim`, {
-    body: {},
+    body: rewardOptionId ? { rewardOptionId } : {},
     csrf: true,
     headers: {
       'Idempotency-Key': createIdempotencyKey('reward_tier_claim'),

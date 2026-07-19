@@ -535,8 +535,9 @@ model RewardTier {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  items  RewardTierItem[]
-  claims UserRewardTierClaim[]
+  items   RewardTierItem[]
+  options RewardTierOption[]
+  claims  UserRewardTierClaim[]
 
   @@index([isActive, displayOrder])
   @@map("reward_tiers")
@@ -813,6 +814,44 @@ model RewardTierItem {
   @@map("reward_tier_items")
 }
 
+model RewardTierOption {
+  id            String   @id @default(uuid()) @db.Uuid
+  rewardTierId  String   @map("reward_tier_id") @db.Uuid
+  optionKey     String   @map("option_key")
+  label         String
+  boxItemId     Int      @map("box_item_id")
+  isActive      Boolean  @default(true) @map("is_active")
+  displayOrder  Int      @default(0) @map("display_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  rewardTier RewardTier            @relation(fields: [rewardTierId], references: [id], onDelete: Restrict)
+  contents   RewardOptionContent[]
+  claims     UserRewardTierClaim[]
+
+  @@unique([rewardTierId, optionKey])
+  @@index([rewardTierId, isActive, displayOrder])
+  @@index([boxItemId])
+  @@map("reward_tier_options")
+}
+
+model RewardOptionContent {
+  id             String   @id @default(uuid()) @db.Uuid
+  rewardOptionId String   @map("reward_option_id") @db.Uuid
+  itemId         Int      @map("item_id")
+  quantity       Int      @default(1)
+  displayOrder   Int      @default(0) @map("display_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  rewardOption RewardTierOption @relation(fields: [rewardOptionId], references: [id], onDelete: Cascade)
+
+  @@unique([rewardOptionId, itemId, displayOrder])
+  @@index([rewardOptionId, displayOrder])
+  @@index([itemId])
+  @@map("reward_option_contents")
+}
+
 model UserRewardCycle {
   id            String    @id @default(uuid()) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
@@ -866,6 +905,10 @@ model UserRewardTierClaim {
   userId            String    @map("user_id") @db.Uuid
   userRewardCycleId String    @map("user_reward_cycle_id") @db.Uuid
   rewardTierId      String    @map("reward_tier_id") @db.Uuid
+  rewardOptionId    String?   @map("reward_option_id") @db.Uuid
+  rewardOptionKey   String?   @map("reward_option_key")
+  rewardOptionLabel String?   @map("reward_option_label")
+  rewardBoxItemId   Int?      @map("reward_box_item_id")
   status            String
   claimedAt         DateTime? @map("claimed_at")
   deliveryStatus    String    @default("pending_game_integration") @map("delivery_status")
@@ -877,6 +920,7 @@ model UserRewardTierClaim {
   user            User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   userRewardCycle UserRewardCycle @relation(fields: [userRewardCycleId], references: [id], onDelete: Restrict)
   rewardTier      RewardTier      @relation(fields: [rewardTierId], references: [id], onDelete: Restrict)
+  rewardOption    RewardTierOption? @relation(fields: [rewardOptionId], references: [id], onDelete: SetNull)
   rewardDelivery  RewardDelivery? @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
   gameDeliveries  GameDelivery[]
 
@@ -884,6 +928,7 @@ model UserRewardTierClaim {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userRewardCycleId])
   @@index([rewardTierId])
+  @@index([rewardOptionId])
   @@index([status, createdAt])
   @@index([deliveryStatus, createdAt])
   @@map("user_reward_tier_claims")

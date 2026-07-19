@@ -134,6 +134,11 @@ export type Translations = {
     publicSubtitle: string; loginNotice: string; pointsAccumulated: string
     missingNextRank: string; rankLabel: string; requiredPoints: string
     viewBoxItems: string; claim: string; claimingShort: string
+    defaultOption: string; chooseReward: string; possibleRewards: string
+    viewAll: string; confirmReward: string; definitiveChoice: string
+    cannotChangeChoice: string; boxContents: string; itemNotFound: string
+    selectedOption: string; rewardOption: string; boxItemId: string
+    emptyBoxContents: string; cancel: string; confirmChoice: string
     items: Record<string, string>
   }
   dailyLogin: {
@@ -587,6 +592,21 @@ const ptBR: Translations = {
     viewBoxItems: 'Ver itens da caixa ->',
     claim: 'Resgatar',
     claimingShort: 'Resgatando...',
+    defaultOption: 'Recompensa padrao',
+    chooseReward: 'Escolha sua recompensa',
+    possibleRewards: 'Possiveis recompensas',
+    viewAll: 'Ver todos',
+    confirmReward: 'Confirmar recompensa',
+    definitiveChoice: 'Escolha definitiva',
+    cannotChangeChoice: 'Nao sera possivel alterar depois.',
+    boxContents: 'Conteudo da caixa',
+    itemNotFound: 'Item nao encontrado',
+    selectedOption: 'Opcao selecionada',
+    rewardOption: 'Opcao {option}',
+    boxItemId: 'Caixa #{id}',
+    emptyBoxContents: 'Conteudo visual ainda nao configurado.',
+    cancel: 'Cancelar',
+    confirmChoice: 'Confirmar escolha',
     items: {},
   },
 
