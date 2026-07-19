@@ -5,6 +5,7 @@ import { AppError } from "../../utils/safe-error.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import {
   grantRewardTierBodySchema,
+  replaceRewardScaleConfigBodySchema,
   resetRewardScaleUserBodySchema,
   setRewardProgressBodySchema
 } from "../admin/admin.schemas.js";
@@ -17,6 +18,70 @@ function getRequestInfo(request: FastifyRequest): AuditRequestInfo {
     userAgent: request.headers["user-agent"],
     requestId: request.id
   };
+}
+
+export async function getAdminRewardScaleConfigController(
+  _request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const config = await userRewardCycleService.getAdminRewardScaleConfig();
+
+  reply.send(config);
+}
+
+export async function putAdminRewardScaleConfigController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = replaceRewardScaleConfigBodySchema.parse(request.body ?? {});
+  const actorId = request.adminActor?.userId ?? null;
+  const requestInfo = getRequestInfo(request);
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_SCALE_CONFIG_REPLACED",
+      entityType: "reward_tier",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError ? error.message : "Codigo de confirmacao invalido."
+    });
+    throw error;
+  }
+
+  try {
+    const config = await userRewardCycleService.replaceAdminRewardScaleConfig({
+      adminUserId: actorId,
+      requestInfo,
+      tiers: body.tiers
+    });
+
+    reply.send({
+      ok: true,
+      ...config
+    });
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_SCALE_CONFIG_REPLACED",
+      entityType: "reward_tier",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError
+        ? error.message
+        : "Erro ao atualizar configuracao da escala.",
+      metadata: {
+        tierIds: body.tiers.map((tier) => tier.tierId)
+      }
+    });
+    throw error;
+  }
 }
 
 // POST /admin/rewards/reset-user

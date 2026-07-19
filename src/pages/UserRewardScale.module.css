@@ -314,6 +314,363 @@
   color: var(--gold-bright);
 }
 
+.rankTabs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 2px 2px 10px;
+}
+
+.rankTab {
+  display: grid;
+  min-width: 138px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px 9px;
+  align-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: rgba(10, 14, 31, 0.58);
+  color: var(--parchment);
+  cursor: pointer;
+  padding: 10px;
+  text-align: left;
+}
+
+.rankTab span {
+  grid-row: span 2;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--gold-dim);
+  border-radius: 50%;
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rankTab strong,
+.rankTab em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankTab strong {
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rankTab em {
+  color: var(--parchment-dim);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-style: normal;
+}
+
+.rankTabActive {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(201, 162, 39, 0.22);
+}
+
+.rankTab_claimed span,
+.rankTab_delivered span {
+  border-color: rgba(64, 168, 96, 0.62);
+  color: #6fd89a;
+}
+
+.rankTab_eligible {
+  border-color: rgba(201, 162, 39, 0.56);
+}
+
+.rankTab_locked {
+  opacity: 0.76;
+}
+
+.rankPanel {
+  display: grid;
+  gap: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(10, 14, 31, 0.9), rgba(10, 14, 31, 0.68));
+  padding: 20px;
+}
+
+.rankPanelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rankPanelHeader p,
+.optionHead p {
+  margin: 0;
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.rankPanelHeader h2 {
+  margin: 4px 0 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.rankPanelHeader span,
+.optionHead span {
+  color: var(--parchment-dim);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.lockedNotice {
+  border: 1px solid rgba(201, 162, 39, 0.24);
+  border-radius: 8px;
+  background: rgba(201, 162, 39, 0.09);
+  color: var(--parchment-dim);
+  padding: 12px 14px;
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.optionSingle {
+  display: grid;
+  max-width: 680px;
+}
+
+.optionCard {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  border-radius: 8px;
+  background: rgba(3, 8, 18, 0.42);
+  padding: 16px;
+}
+
+.optionCardSelected {
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(201, 162, 39, 0.2);
+}
+
+.optionHead {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.boxIcon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid rgba(201, 162, 39, 0.34);
+  border-radius: 8px;
+  background: rgba(201, 162, 39, 0.08);
+}
+
+.boxIcon img,
+.confirmChoice img {
+  max-width: 42px;
+  max-height: 42px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.optionHead a,
+.optionHead strong {
+  display: block;
+  margin-top: 3px;
+  color: var(--parchment);
+  font-family: Spectral, Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.optionHead a:hover,
+.rewardItem:hover {
+  color: var(--gold-bright);
+}
+
+.optionContent {
+  display: grid;
+  gap: 10px;
+}
+
+.optionContent h4 {
+  margin: 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.optionContent p,
+.moreItems {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-family: Spectral, Georgia, serif;
+  font-size: 13px;
+}
+
+.rewardItems,
+.confirmContents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rewardItem {
+  min-width: 0;
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid rgba(244, 247, 251, 0.08);
+  border-radius: 6px;
+  background: rgba(244, 247, 251, 0.04);
+  color: var(--parchment);
+  padding: 6px 8px;
+  text-decoration: none;
+}
+
+.rewardItem img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.rewardItem span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: Spectral, Georgia, serif;
+  font-size: 13px;
+}
+
+.rewardItem strong {
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.rewardItem em {
+  grid-column: 2 / -1;
+  color: #e6b06f;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.rewardItemMissing {
+  color: var(--parchment-dim);
+}
+
+.selectedBadge {
+  width: fit-content;
+  border: 1px solid rgba(64, 168, 96, 0.42);
+  border-radius: 999px;
+  background: rgba(64, 168, 96, 0.14);
+  color: #6fd89a;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 9px;
+}
+
+.confirmBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 10, 19, 0.78);
+  padding: 16px;
+  backdrop-filter: blur(12px);
+}
+
+.confirmModal {
+  width: min(100%, 560px);
+  max-height: 92vh;
+  overflow: auto;
+  display: grid;
+  gap: 16px;
+  border: 1px solid rgba(201, 162, 39, 0.46);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 20px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
+}
+
+.confirmModal h2 {
+  margin: 0;
+  color: var(--parchment);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 22px;
+}
+
+.confirmChoice {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.confirmChoice p,
+.confirmChoice strong {
+  margin: 0;
+}
+
+.confirmChoice p {
+  color: var(--crystal);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.confirmChoice strong {
+  color: var(--parchment);
+  font-family: Spectral, Georgia, serif;
+  font-size: 18px;
+}
+
+.confirmWarning {
+  margin: 0;
+  border: 1px solid rgba(201, 162, 39, 0.24);
+  border-radius: 8px;
+  background: rgba(201, 162, 39, 0.09);
+  color: var(--parchment-dim);
+  padding: 12px;
+}
+
+.confirmWarning strong {
+  color: var(--gold-bright);
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .state {
   border: 1px solid var(--hairline);
   border-radius: 12px;
@@ -327,6 +684,16 @@
 }
 
 @media (max-width: 860px) {
+  .optionGrid,
+  .rewardItems,
+  .confirmContents {
+    grid-template-columns: 1fr;
+  }
+
+  .rankPanelHeader {
+    flex-direction: column;
+  }
+
   .rankCard {
     grid-template-columns: 46px minmax(0, 1fr);
   }
