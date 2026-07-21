@@ -140,8 +140,8 @@ export class GameDeliveryService {
 
     // Espelho da allowlist (falha ja no resgate, antes de criar a entrega), alem da
     // checagem final antes da escrita no banco do jogo. A allowlist e dinamica: aceita
-    // apenas box_game_item_id de algum reward_tier ativo, refletindo mudancas de
-    // configuracao (ex.: troca de escala) imediatamente, sem deploy.
+    // box_item_id de uma opcao ativa da Escala, com fallback para o campo legado
+    // box_game_item_id do rank.
     await this.assertRewardBoxItemAllowed(tx, input.itemId, "claim");
 
     const idempotencyKey =
@@ -583,9 +583,9 @@ export class GameDeliveryService {
     throw new AppError(409, "CONFLICT", "Tipo de entrega invalido.");
   }
 
-  // Allowlist dinamica de itemId de reward box: aceita apenas ids configurados como
-  // box_game_item_id de algum reward_tier ativo. Substitui o Set hardcoded, refletindo
-  // trocas de escala imediatamente. Rejeita (409) e loga qualquer id fora da lista.
+  // Allowlist dinamica de itemId de reward box: aceita ids configurados como opcao
+  // ativa da Escala de Recompensas e preserva o fallback legado por box_game_item_id.
+  // Rejeita (409) e loga qualquer id fora da lista.
   private async assertRewardBoxItemAllowed(
     client: DeliveryClient,
     itemId: number,
@@ -606,7 +606,19 @@ export class GameDeliveryService {
     const rewardTierAllowedCount = await client.rewardTier.count({
       where: {
         isActive: true,
-        boxGameItemId: itemId
+        OR: [
+          {
+            boxGameItemId: itemId
+          },
+          {
+            options: {
+              some: {
+                isActive: true,
+                boxItemId: itemId
+              }
+            }
+          }
+        ]
       }
     });
     const dailyLoginAllowedCount = await client.dailyLoginReward.count({

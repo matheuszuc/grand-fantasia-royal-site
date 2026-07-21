@@ -77,7 +77,7 @@ export async function putAdminRewardScaleConfigController(
         ? error.message
         : "Erro ao atualizar configuracao da escala.",
       metadata: {
-        tierIds: body.tiers.map((tier) => tier.tierId)
+        rankKeys: body.tiers.map((tier) => tier.rankKey)
       }
     });
     throw error;
