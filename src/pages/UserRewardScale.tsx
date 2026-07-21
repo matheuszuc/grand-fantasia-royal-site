@@ -55,6 +55,16 @@ function getTierState(status: RewardTierStatus) {
   return 'locked'
 }
 
+function getScaleLabel(copy: RewardCopy, rankNumber: string) {
+  return interpolate(copy.scaleLabel, { rank: rankNumber })
+}
+
+function getOptionLabel(option: RewardOption, copy: RewardCopy) {
+  if (option.optionKey === 'DEFAULT') return copy.defaultOption
+  if (/^[a-z]$/i.test(option.optionKey)) return interpolate(copy.rewardOption, { option: option.optionKey.toUpperCase() })
+  return option.label
+}
+
 function getSealContent(tier: RewardTier) {
   if (tier.status === 'claimed' || tier.status === 'delivered') return '\u2713'
   if (tier.status === 'delivery_pending') return '\u23f3'
@@ -129,14 +139,7 @@ function RewardOptionCard({
   return (
     <article className={`${styles.optionCard} ${isSelected ? styles.optionCardSelected : ''}`}>
       <div className={styles.optionHead}>
-        <div className={styles.boxIcon}>
-          <img src={option.boxIconUrl ?? royalAssets.rewards.item} alt="" />
-        </div>
-        <div>
-          <p>{option.optionKey === 'DEFAULT' ? copy.defaultOption : option.label}</p>
-          {option.wikiUrl ? <Link to={option.wikiUrl}>{option.boxName}</Link> : <strong>{option.boxName}</strong>}
-          <span>{interpolate(copy.boxItemId, { id: String(option.boxItemId) })}</span>
-        </div>
+        <p>{getOptionLabel(option, copy)}</p>
       </div>
 
       <div className={styles.optionContent}>
@@ -350,7 +353,7 @@ export default function UserRewardScale() {
                 <div>
                   <p>{t.rewards.chooseReward}</p>
                   <h2 id="reward-rank-title">
-                    {interpolate(t.rewards.rankLabel, { rank: String(getRewardTierRankNumber(selectedTier)) })}
+                    {getScaleLabel(t.rewards, String(getRewardTierRankNumber(selectedTier)))}
                   </h2>
                   <span>{interpolate(t.rewards.requiredPoints, { amount: formatAmount(selectedTier.requiredUpTotal) })}</span>
                 </div>
@@ -405,10 +408,9 @@ export default function UserRewardScale() {
           <section className={styles.confirmModal} aria-modal="true" role="dialog" aria-labelledby="reward-confirm-title">
             <h2 id="reward-confirm-title">{t.rewards.confirmReward}</h2>
             <div className={styles.confirmChoice}>
-              <img src={confirmingClaim.option.boxIconUrl ?? royalAssets.rewards.item} alt="" />
               <div>
-                <p>{confirmingClaim.option.label}</p>
-                <strong>{confirmingClaim.option.boxName}</strong>
+                <p>{getOptionLabel(confirmingClaim.option, t.rewards)}</p>
+                <strong>{getScaleLabel(t.rewards, String(getRewardTierRankNumber(confirmingClaim.tier)))}</strong>
               </div>
             </div>
             <div className={styles.confirmContents}>

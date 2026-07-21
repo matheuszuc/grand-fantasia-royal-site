@@ -132,7 +132,7 @@ export type Translations = {
     quantityLabel: string; closeButton: string; registeringClaim: string
     closeModalLabel: string; scaleGridLabel: string
     publicSubtitle: string; loginNotice: string; pointsAccumulated: string
-    missingNextRank: string; rankLabel: string; requiredPoints: string
+    missingNextRank: string; rankLabel: string; scaleLabel: string; requiredPoints: string
     viewBoxItems: string; claim: string; claimingShort: string
     defaultOption: string; chooseReward: string; possibleRewards: string
     viewAll: string; confirmReward: string; definitiveChoice: string
@@ -588,13 +588,14 @@ const ptBR: Translations = {
     pointsAccumulated: '{current} / {max} pontos acumulados',
     missingNextRank: 'Faltam {amount} pontos para o proximo rank',
     rankLabel: 'Rank {rank}',
+    scaleLabel: 'Escala {rank}',
     requiredPoints: '{amount} pontos necessarios',
     viewBoxItems: 'Ver itens da caixa ->',
     claim: 'Resgatar',
     claimingShort: 'Resgatando...',
     defaultOption: 'Recompensa padrao',
     chooseReward: 'Escolha sua recompensa',
-    possibleRewards: 'Possiveis recompensas',
+    possibleRewards: 'Recompensas',
     viewAll: 'Ver todos',
     confirmReward: 'Confirmar recompensa',
     definitiveChoice: 'Escolha definitiva',
@@ -604,7 +605,7 @@ const ptBR: Translations = {
     selectedOption: 'Opcao selecionada',
     rewardOption: 'Opcao {option}',
     boxItemId: 'Caixa #{id}',
-    emptyBoxContents: 'Conteudo visual ainda nao configurado.',
+    emptyBoxContents: 'Recompensas ainda nao configuradas.',
     cancel: 'Cancelar',
     confirmChoice: 'Confirmar escolha',
     items: {},
