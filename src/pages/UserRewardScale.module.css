@@ -412,21 +412,23 @@
   margin: 0;
   color: var(--crystal);
   font-family: Cinzel, Georgia, serif;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   text-transform: uppercase;
 }
 
 .rankPanelHeader h2 {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: var(--parchment);
   font-family: Cinzel, Georgia, serif;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: clamp(1.9rem, 3vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.04;
 }
 
-.rankPanelHeader span,
-.optionHead span {
+.rankPanelHeader span {
   color: var(--parchment-dim);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -467,42 +469,13 @@
 }
 
 .optionHead {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 12px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 12px;
 }
 
-.boxIcon {
-  display: grid;
-  width: 58px;
-  height: 58px;
-  place-items: center;
-  border: 1px solid rgba(201, 162, 39, 0.34);
-  border-radius: 8px;
-  background: rgba(201, 162, 39, 0.08);
-}
-
-.boxIcon img,
-.confirmChoice img {
-  max-width: 42px;
-  max-height: 42px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-.optionHead a,
-.optionHead strong {
-  display: block;
-  margin-top: 3px;
-  color: var(--parchment);
-  font-family: Spectral, Georgia, serif;
-  font-size: 17px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.optionHead a:hover,
 .rewardItem:hover {
   color: var(--gold-bright);
 }
@@ -516,8 +489,10 @@
   margin: 0;
   color: var(--parchment);
   font-family: Cinzel, Georgia, serif;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .optionContent p,
@@ -559,11 +534,10 @@
 
 .rewardItem span {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: Spectral, Georgia, serif;
   font-size: 13px;
+  line-height: 1.15;
 }
 
 .rewardItem strong {
@@ -627,10 +601,7 @@
 }
 
 .confirmChoice {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
+  display: block;
 }
 
 .confirmChoice p,
