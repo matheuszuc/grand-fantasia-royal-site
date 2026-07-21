@@ -23,6 +23,7 @@ type ClaimInput = {
   userId: string;
   tierCode: string;
   body: {
+    optionKey?: string;
     rewardOptionId?: string;
   };
   idempotencyKey: string;
@@ -35,6 +36,17 @@ type ClaimInput = {
 const rewardTierClaimScope = "reward_tier_claim";
 const defaultOptionKey = "DEFAULT";
 const defaultOptionLabel = "Recompensa padrao";
+const fixedRewardRanks = [
+  { rankKey: "rank_1", rankNumber: 1, label: "Rank 1", requiredPoints: 3000, defaultBoxItemId: 60045 },
+  { rankKey: "rank_2", rankNumber: 2, label: "Rank 2", requiredPoints: 7000, defaultBoxItemId: 60046 },
+  { rankKey: "rank_3", rankNumber: 3, label: "Rank 3", requiredPoints: 12000, defaultBoxItemId: 60047 },
+  { rankKey: "rank_4", rankNumber: 4, label: "Rank 4", requiredPoints: 18000, defaultBoxItemId: 60048 },
+  { rankKey: "rank_5", rankNumber: 5, label: "Rank 5", requiredPoints: 24000, defaultBoxItemId: 60049 },
+  { rankKey: "rank_6", rankNumber: 6, label: "Rank 6", requiredPoints: 30000, defaultBoxItemId: 60050 }
+] as const;
+const fixedRewardRankKeys = fixedRewardRanks.map((rank) => rank.rankKey);
+
+type FixedRewardRankKey = (typeof fixedRewardRanks)[number]["rankKey"];
 
 type CatalogItem = {
   id: number;
@@ -132,6 +144,46 @@ export function calculateRewardCycleCarryOver(accumulatedUp: number, finalThresh
   return Math.max(accumulatedUp - finalThreshold, 0);
 }
 
+function getFixedRewardRank(code: string) {
+  return fixedRewardRanks.find((rank) => rank.rankKey === code);
+}
+
+function getRewardRankNumber(tier: RewardTierRecord) {
+  return getFixedRewardRank(tier.code)?.rankNumber ?? tier.displayOrder;
+}
+
+function getAdminRewardOptions(tier: RewardTierRecord): RewardOptionRecord[] {
+  const allOptions = getAllRewardOptions(tier);
+  const configuredOptions = allOptions.filter((option) => {
+    const optionKey = option.optionKey.toUpperCase();
+
+    return optionKey === "A" || optionKey === "B";
+  });
+
+  if (configuredOptions.length > 0) {
+    return configuredOptions;
+  }
+
+  const fallbackOption = allOptions[0];
+
+  return fallbackOption
+    ? [
+        {
+          ...fallbackOption,
+          optionKey: "A",
+          label: fallbackOption.label === defaultOptionLabel ? "Opcao A" : fallbackOption.label,
+          displayOrder: fallbackOption.displayOrder > 0 ? fallbackOption.displayOrder : 1
+        }
+      ]
+    : [];
+}
+
+function getAdminRewardTierMode(options: RewardOptionRecord[]) {
+  const keys = new Set(options.map((option) => option.optionKey.toUpperCase()));
+
+  return keys.has("A") && keys.has("B") ? "CHOICE" : "SINGLE";
+}
+
 function toPublicTier(tier: RewardTierRecord, itemsById: Map<number, CatalogItem>) {
   const options = getActiveRewardOptions(tier).map((option) => {
     const box = itemsById.get(option.boxItemId);
@@ -177,43 +229,22 @@ function toPublicTier(tier: RewardTierRecord, itemsById: Map<number, CatalogItem
   };
 }
 
-function toAdminTierConfig(tier: RewardTierRecord, itemsById: Map<number, CatalogItem>) {
+function toAdminTierConfig(tier: RewardTierRecord) {
+  const options = getAdminRewardOptions(tier);
+
   return {
-    id: tier.id,
-    code: tier.code,
-    name: tier.name,
-    requiredUpTotal: tier.requiredUpTotal,
-    legacyBoxGameItemId: tier.boxGameItemId,
-    displayOrder: tier.displayOrder,
-    options: getAllRewardOptions(tier).map((option) => {
-      const box = itemsById.get(option.boxItemId);
-
-      return {
-        id: option.id,
-        optionKey: option.optionKey,
-        label: option.label,
-        boxItemId: option.boxItemId,
-        boxName: box?.name ?? `Item #${option.boxItemId}`,
-        boxIconUrl: itemIconUrl(box?.iconName),
-        boxWikiUrl: toWikiUrl(option.boxItemId, Boolean(box)),
-        boxExistsInWiki: Boolean(box),
-        isActive: option.isActive,
-        displayOrder: option.displayOrder,
-        contents: option.contents.map((content) => {
-          const item = itemsById.get(content.itemId);
-
-          return {
-            itemId: content.itemId,
-            name: item?.name ?? `Item #${content.itemId}`,
-            iconUrl: itemIconUrl(item?.iconName),
-            quantity: content.quantity,
-            displayOrder: content.displayOrder,
-            wikiUrl: toWikiUrl(content.itemId, Boolean(item)),
-            existsInWiki: Boolean(item)
-          };
-        })
-      };
-    })
+    rankKey: tier.code,
+    rankNumber: getRewardRankNumber(tier),
+    label: tier.name,
+    requiredPoints: tier.requiredUpTotal,
+    mode: getAdminRewardTierMode(options),
+    options: options.map((option, index) => ({
+      optionKey: option.optionKey.toUpperCase(),
+      label: option.label,
+      boxItemId: option.boxItemId,
+      active: option.isActive,
+      order: option.displayOrder > 0 ? option.displayOrder : index + 1
+    }))
   };
 }
 
@@ -222,6 +253,93 @@ function isClaimResponse(value: unknown): value is Record<string, unknown> {
 }
 
 export class UserRewardCycleService {
+  private async ensureFixedRewardScaleTiersTx(tx: RewardTx) {
+    const tiers = await tx.rewardTier.findMany({
+      where: {
+        code: {
+          in: fixedRewardRankKeys
+        }
+      },
+      include: {
+        options: true
+      }
+    });
+    const tiersByCode = new Map(tiers.map((tier) => [tier.code, tier]));
+
+    for (const rank of fixedRewardRanks) {
+      const tier = tiersByCode.get(rank.rankKey);
+
+      if (!tier) {
+        const createdTier = await tx.rewardTier.create({
+          data: {
+            code: rank.rankKey,
+            name: rank.label,
+            requiredUpTotal: rank.requiredPoints,
+            boxGameItemId: rank.defaultBoxItemId,
+            displayOrder: rank.rankNumber,
+            isActive: true
+          }
+        });
+
+        await tx.rewardTierOption.create({
+          data: {
+            rewardTierId: createdTier.id,
+            optionKey: "A",
+            label: "Opcao A",
+            boxItemId: rank.defaultBoxItemId,
+            isActive: true,
+            displayOrder: 1
+          }
+        });
+        continue;
+      }
+
+      const optionA = tier.options.find((option) => option.optionKey.toUpperCase() === "A");
+      const defaultOption = tier.options.find(
+        (option) => option.optionKey.toUpperCase() === defaultOptionKey
+      );
+
+      if (!optionA && defaultOption) {
+        await tx.rewardTierOption.update({
+          where: {
+            id: defaultOption.id
+          },
+          data: {
+            optionKey: "A",
+            label: defaultOption.label === defaultOptionLabel ? "Opcao A" : defaultOption.label,
+            displayOrder: defaultOption.displayOrder > 0 ? defaultOption.displayOrder : 1
+          }
+        });
+        continue;
+      }
+
+      if (!optionA && tier.options.length === 0 && tier.boxGameItemId) {
+        await tx.rewardTierOption.create({
+          data: {
+            rewardTierId: tier.id,
+            optionKey: "A",
+            label: "Opcao A",
+            boxItemId: tier.boxGameItemId,
+            isActive: true,
+            displayOrder: 1
+          }
+        });
+        continue;
+      }
+
+      if (optionA && defaultOption) {
+        await tx.rewardTierOption.update({
+          where: {
+            id: defaultOption.id
+          },
+          data: {
+            isActive: false
+          }
+        });
+      }
+    }
+  }
+
   private async getCatalogItemsForTiers(tx: RewardTx, tiers: RewardTierRecord[]) {
     const itemIds = new Set<number>();
 
@@ -408,7 +526,13 @@ export class UserRewardCycleService {
 
   async getAdminRewardScaleConfig() {
     return prisma.$transaction(async (tx) => {
+      await this.ensureFixedRewardScaleTiersTx(tx);
       const tiers = await tx.rewardTier.findMany({
+        where: {
+          code: {
+            in: fixedRewardRankKeys
+          }
+        },
         include: {
           options: {
             orderBy: {
@@ -444,10 +568,9 @@ export class UserRewardCycleService {
           displayOrder: "asc"
         }
       });
-      const itemsById = await this.getCatalogItemsForTiers(tx, tiers);
 
       return {
-        tiers: tiers.map((tier) => toAdminTierConfig(tier, itemsById))
+        tiers: tiers.map((tier) => toAdminTierConfig(tier))
       };
     });
   }
@@ -456,32 +579,29 @@ export class UserRewardCycleService {
     adminUserId: string | null;
     requestInfo: AuditRequestInfo;
     tiers: Array<{
-      tierId: string;
+      rankKey: FixedRewardRankKey;
+      mode: "SINGLE" | "CHOICE";
       options: Array<{
         optionKey: string;
         label: string;
         boxItemId: number;
-        isActive: boolean;
-        displayOrder: number;
-        contents: Array<{
-          itemId: number;
-          quantity: number;
-          displayOrder: number;
-        }>;
+        active: boolean;
+        order?: number;
       }>;
     }>;
   }) {
     return prisma.$transaction(async (tx) => {
-      const tierIds = input.tiers.map((tier) => tier.tierId);
+      await this.ensureFixedRewardScaleTiersTx(tx);
+      const rankKeys = input.tiers.map((tier) => tier.rankKey);
 
-      if (new Set(tierIds).size !== tierIds.length) {
+      if (new Set(rankKeys).size !== rankKeys.length) {
         throw new AppError(400, "BAD_REQUEST", "Rank duplicado na configuracao.");
       }
 
       const beforeTiers = await tx.rewardTier.findMany({
         where: {
-          id: {
-            in: tierIds
+          code: {
+            in: rankKeys
           }
         },
         include: {
@@ -520,19 +640,25 @@ export class UserRewardCycleService {
         }
       });
 
-      if (beforeTiers.length !== tierIds.length) {
+      if (beforeTiers.length !== rankKeys.length) {
         throw new AppError(404, "NOT_FOUND", "Um ou mais ranks nao foram encontrados.");
       }
 
-      const beforeItemsById = await this.getCatalogItemsForTiers(tx, beforeTiers);
-      const before = beforeTiers.map((tier) => toAdminTierConfig(tier, beforeItemsById));
+      const before = beforeTiers.map((tier) => toAdminTierConfig(tier));
+      const tiersByRankKey = new Map(beforeTiers.map((tier) => [tier.code, tier]));
 
       for (const tierInput of input.tiers) {
+        const tier = tiersByRankKey.get(tierInput.rankKey);
         const optionKeys = tierInput.options.map((option) => option.optionKey.trim().toUpperCase());
+        const firstOption = tierInput.options[0];
+
+        if (!tier) {
+          throw new AppError(404, "NOT_FOUND", "Rank nao encontrado.");
+        }
 
         await tx.rewardTierOption.updateMany({
           where: {
-            rewardTierId: tierInput.tierId,
+            rewardTierId: tier.id,
             optionKey: {
               notIn: optionKeys
             }
@@ -542,54 +668,48 @@ export class UserRewardCycleService {
           }
         });
 
-        for (const optionInput of tierInput.options) {
+        if (firstOption) {
+          await tx.rewardTier.update({
+            where: {
+              id: tier.id
+            },
+            data: {
+              boxGameItemId: firstOption.boxItemId
+            }
+          });
+        }
+
+        for (const [index, optionInput] of tierInput.options.entries()) {
           const optionKey = optionInput.optionKey.trim().toUpperCase();
-          const option = await tx.rewardTierOption.upsert({
+          await tx.rewardTierOption.upsert({
             where: {
               rewardTierId_optionKey: {
-                rewardTierId: tierInput.tierId,
+                rewardTierId: tier.id,
                 optionKey
               }
             },
             update: {
               label: optionInput.label,
               boxItemId: optionInput.boxItemId,
-              isActive: optionInput.isActive,
-              displayOrder: optionInput.displayOrder
+              isActive: optionInput.active,
+              displayOrder: optionInput.order ?? index + 1
             },
             create: {
-              rewardTierId: tierInput.tierId,
+              rewardTierId: tier.id,
               optionKey,
               label: optionInput.label,
               boxItemId: optionInput.boxItemId,
-              isActive: optionInput.isActive,
-              displayOrder: optionInput.displayOrder
+              isActive: optionInput.active,
+              displayOrder: optionInput.order ?? index + 1
             }
           });
-
-          await tx.rewardOptionContent.deleteMany({
-            where: {
-              rewardOptionId: option.id
-            }
-          });
-
-          if (optionInput.contents.length > 0) {
-            await tx.rewardOptionContent.createMany({
-              data: optionInput.contents.map((content) => ({
-                rewardOptionId: option.id,
-                itemId: content.itemId,
-                quantity: content.quantity,
-                displayOrder: content.displayOrder
-              }))
-            });
-          }
         }
       }
 
       const afterTiers = await tx.rewardTier.findMany({
         where: {
-          id: {
-            in: tierIds
+          code: {
+            in: rankKeys
           }
         },
         include: {
@@ -627,8 +747,7 @@ export class UserRewardCycleService {
           displayOrder: "asc"
         }
       });
-      const afterItemsById = await this.getCatalogItemsForTiers(tx, afterTiers);
-      const after = afterTiers.map((tier) => toAdminTierConfig(tier, afterItemsById));
+      const after = afterTiers.map((tier) => toAdminTierConfig(tier));
 
       await recordPaymentAudit(tx, {
         actorType: "admin_future",
@@ -639,7 +758,7 @@ export class UserRewardCycleService {
         requestInfo: input.requestInfo,
         success: true,
         metadata: {
-          tierIds,
+          rankKeys,
           before,
           after
         }
@@ -1226,8 +1345,11 @@ export class UserRewardCycleService {
 
         const activeOptions = getActiveRewardOptions(tier);
         const optionResolution = resolveRewardScaleOptionForClaim(
-          activeOptions,
-          input.body.rewardOptionId
+          getAllRewardOptions(tier),
+          {
+            optionKey: input.body.optionKey,
+            rewardOptionId: input.body.rewardOptionId
+          }
         );
 
         if (!optionResolution.ok && optionResolution.reason === "NO_ACTIVE_OPTIONS") {
@@ -1249,7 +1371,11 @@ export class UserRewardCycleService {
           throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
         }
 
-        if (!optionResolution.ok && optionResolution.reason === "OPTION_NOT_FOUND") {
+        if (
+          !optionResolution.ok &&
+          (optionResolution.reason === "OPTION_NOT_FOUND" ||
+            optionResolution.reason === "OPTION_INACTIVE")
+        ) {
           await recordPaymentAudit(tx, {
             actorType: "user",
             actorId: input.userId,
@@ -1263,6 +1389,7 @@ export class UserRewardCycleService {
             reason: "reward_option_not_found_for_tier",
             metadata: {
               tierCode: tier.code,
+              optionKey: input.body.optionKey,
               rewardOptionId: input.body.rewardOptionId
             }
           });

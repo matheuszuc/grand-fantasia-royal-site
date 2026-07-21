@@ -140,38 +140,43 @@ export const replaceTierItemsBodySchema = z
   })
   .strict();
 
-const rewardOptionContentInputSchema = z
-  .object({
-    itemId: z.number().int().positive(),
-    quantity: z.number().int().positive().default(1),
-    displayOrder: z.number().int().min(0)
-  })
-  .strict();
+const rewardRankKeySchema = z.enum([
+  "rank_1",
+  "rank_2",
+  "rank_3",
+  "rank_4",
+  "rank_5",
+  "rank_6"
+]);
+const rewardTierModeSchema = z.enum(["SINGLE", "CHOICE"]);
+const rewardOptionKeySchema = z.preprocess(
+  (value) => typeof value === "string" ? value.trim().toUpperCase() : value,
+  z.enum(["A", "B"])
+);
 
 const rewardTierOptionInputSchema = z
   .object({
-    optionKey: z.string().trim().min(1).max(24),
+    optionKey: rewardOptionKeySchema,
     label: z.string().trim().min(1).max(80),
     boxItemId: z.number().int().positive(),
-    isActive: z.boolean().default(true),
-    displayOrder: z.number().int().min(0),
-    contents: z.array(rewardOptionContentInputSchema).max(80).default([])
+    active: z.boolean(),
+    order: z.number().int().positive().optional()
   })
   .strict();
 
 const rewardTierOptionsConfigInputSchema = z
   .object({
-    tierId: z.string().uuid(),
-    options: z.array(rewardTierOptionInputSchema).min(1).max(4)
+    rankKey: rewardRankKeySchema,
+    mode: rewardTierModeSchema,
+    options: z.array(rewardTierOptionInputSchema).min(1).max(2)
   })
   .strict()
   .superRefine((tier, ctx) => {
     const optionKeys = new Set<string>();
+    let activeCount = 0;
 
     for (const [index, option] of tier.options.entries()) {
-      const normalizedKey = option.optionKey.toUpperCase();
-
-      if (optionKeys.has(normalizedKey)) {
+      if (optionKeys.has(option.optionKey)) {
         ctx.addIssue({
           code: "custom",
           path: ["options", index, "optionKey"],
@@ -179,16 +184,75 @@ const rewardTierOptionsConfigInputSchema = z
         });
       }
 
-      optionKeys.add(normalizedKey);
+      optionKeys.add(option.optionKey);
+      if (option.active) {
+        activeCount += 1;
+      }
+    }
+
+    if (tier.mode === "SINGLE") {
+      if (tier.options.length !== 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Rank SINGLE deve possuir exatamente uma opcao."
+        });
+      }
+      if (activeCount !== 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Rank SINGLE deve possuir exatamente uma opcao ativa."
+        });
+      }
+      if (tier.options[0]?.optionKey !== "A") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options", 0, "optionKey"],
+          message: "Rank SINGLE deve usar optionKey A."
+        });
+      }
+    }
+
+    if (tier.mode === "CHOICE") {
+      if (tier.options.length !== 2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Rank CHOICE deve possuir exatamente duas opcoes."
+        });
+      }
+      if (!optionKeys.has("A") || !optionKeys.has("B")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Rank CHOICE deve possuir as opcoes A e B."
+        });
+      }
     }
   });
 
 export const replaceRewardScaleConfigBodySchema = z
   .object({
     confirmationCode: z.string().min(1),
-    tiers: z.array(rewardTierOptionsConfigInputSchema).min(1).max(20)
+    tiers: z.array(rewardTierOptionsConfigInputSchema).min(1).max(6)
   })
-  .strict();
+  .strict()
+  .superRefine((body, ctx) => {
+    const rankKeys = new Set<string>();
+
+    for (const [index, tier] of body.tiers.entries()) {
+      if (rankKeys.has(tier.rankKey)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["tiers", index, "rankKey"],
+          message: "rankKey duplicado na configuracao."
+        });
+      }
+
+      rankKeys.add(tier.rankKey);
+    }
+  });
 
 // --- API keys admin ---
 

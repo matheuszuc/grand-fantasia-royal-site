@@ -25,8 +25,8 @@ test("rank com duas opcoes exige escolha explicita", () => {
 });
 
 test("opcao A e opcao B podem ser resolvidas separadamente", () => {
-  const resultA = resolveRewardScaleOptionForClaim([optionA, optionB], optionA.id);
-  const resultB = resolveRewardScaleOptionForClaim([optionA, optionB], optionB.id);
+  const resultA = resolveRewardScaleOptionForClaim([optionA, optionB], { optionKey: "A" });
+  const resultB = resolveRewardScaleOptionForClaim([optionA, optionB], { optionKey: "B" });
 
   assert.equal(resultA.ok, true);
   assert.equal(resultB.ok, true);
@@ -37,7 +37,7 @@ test("opcao A e opcao B podem ser resolvidas separadamente", () => {
 });
 
 test("opcao de outro rank e rejeitada", () => {
-  const result = resolveRewardScaleOptionForClaim([optionA], optionB.id);
+  const result = resolveRewardScaleOptionForClaim([optionA], { rewardOptionId: optionB.id });
 
   assert.deepEqual(result, { ok: false, reason: "OPTION_NOT_FOUND" });
 });
@@ -45,43 +45,54 @@ test("opcao de outro rank e rejeitada", () => {
 test("opcoes inativas nao podem ser resgatadas", () => {
   const result = resolveRewardScaleOptionForClaim([
     { ...optionA, isActive: false }
-  ], optionA.id);
+  ], { optionKey: "A" });
 
-  assert.deepEqual(result, { ok: false, reason: "NO_ACTIVE_OPTIONS" });
+  assert.deepEqual(result, { ok: false, reason: "OPTION_INACTIVE" });
 });
 
-test("schema admin exige confirmationCode e aceita conteudo bulk transacional", () => {
+test("schema admin exige confirmationCode e aceita config simples por rankKey", () => {
   const parsed = replaceRewardScaleConfigBodySchema.parse({
     confirmationCode: "CONFIRMAR",
     tiers: [
       {
-        tierId: "33333333-3333-4333-8333-333333333333",
+        rankKey: "rank_1",
+        mode: "SINGLE",
         options: [
           {
             optionKey: "A",
             label: "Opcao A",
             boxItemId: 60045,
-            isActive: true,
-            displayOrder: 1,
-            contents: [
-              { itemId: 12345, quantity: 1, displayOrder: 1 },
-              { itemId: 23456, quantity: 3, displayOrder: 2 }
-            ]
-          },
+            active: true,
+            order: 1
+          }
+        ]
+      },
+      {
+        rankKey: "rank_2",
+        mode: "CHOICE",
+        options: [
           {
             optionKey: "B",
             label: "Opcao B",
+            boxItemId: 60117,
+            active: true,
+            order: 2
+          },
+          {
+            optionKey: "A",
+            label: "Opcao A",
             boxItemId: 60046,
-            isActive: true,
-            displayOrder: 2,
-            contents: []
+            active: true,
+            order: 1
           }
         ]
       }
     ]
   });
 
-  assert.equal(parsed.tiers[0]?.options.length, 2);
+  assert.equal(parsed.tiers[0]?.rankKey, "rank_1");
+  assert.equal(parsed.tiers[0]?.options.length, 1);
+  assert.equal(parsed.tiers[1]?.mode, "CHOICE");
 });
 
 test("schema admin rejeita optionKey duplicado no mesmo rank", () => {
@@ -89,11 +100,83 @@ test("schema admin rejeita optionKey duplicado no mesmo rank", () => {
     confirmationCode: "CONFIRMAR",
     tiers: [
       {
-        tierId: "33333333-3333-4333-8333-333333333333",
+        rankKey: "rank_2",
+        mode: "CHOICE",
         options: [
-          { optionKey: "A", label: "Opcao A", boxItemId: 60045, isActive: true, displayOrder: 1, contents: [] },
-          { optionKey: "a", label: "Opcao A2", boxItemId: 60046, isActive: true, displayOrder: 2, contents: [] }
+          { optionKey: "A", label: "Opcao A", boxItemId: 60045, active: true, order: 1 },
+          { optionKey: "a", label: "Opcao A2", boxItemId: 60046, active: true, order: 2 }
         ]
+      }
+    ]
+  }));
+});
+
+test("schema admin rejeita tierId e conteudo interno no payload", () => {
+  assert.throws(() => replaceRewardScaleConfigBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    tiers: [
+      {
+        rankKey: "rank_1",
+        tierId: "33333333-3333-4333-8333-333333333333",
+        mode: "SINGLE",
+        options: [
+          {
+            optionKey: "A",
+            label: "Opcao A",
+            boxItemId: 60045,
+            active: true,
+            contents: [{ itemId: 12345, quantity: 1, displayOrder: 1 }]
+          }
+        ]
+      }
+    ]
+  }));
+});
+
+test("schema admin rejeita SINGLE com duas opcoes", () => {
+  assert.throws(() => replaceRewardScaleConfigBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    tiers: [
+      {
+        rankKey: "rank_1",
+        mode: "SINGLE",
+        options: [
+          { optionKey: "A", label: "Opcao A", boxItemId: 60045, active: true },
+          { optionKey: "B", label: "Opcao B", boxItemId: 60117, active: true }
+        ]
+      }
+    ]
+  }));
+});
+
+test("schema admin rejeita CHOICE sem B", () => {
+  assert.throws(() => replaceRewardScaleConfigBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    tiers: [
+      {
+        rankKey: "rank_2",
+        mode: "CHOICE",
+        options: [
+          { optionKey: "A", label: "Opcao A", boxItemId: 60046, active: true }
+        ]
+      }
+    ]
+  }));
+});
+
+test("schema admin rejeita rankKey duplicado e boxItemId invalido", () => {
+  assert.throws(() => replaceRewardScaleConfigBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    tiers: [
+      {
+        rankKey: "rank_1",
+        mode: "SINGLE",
+        options: [{ optionKey: "A", label: "Opcao A", boxItemId: 60045, active: true }]
+      },
+      {
+        rankKey: "rank_1",
+        mode: "SINGLE",
+        options: [{ optionKey: "A", label: "Opcao A", boxItemId: 0, active: true }]
       }
     ]
   }));

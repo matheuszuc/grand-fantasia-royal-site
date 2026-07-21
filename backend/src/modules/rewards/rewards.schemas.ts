@@ -6,6 +6,10 @@ export const rewardTierParamsSchema = z.object({
 
 export const claimRewardTierBodySchema = z
   .object({
+    optionKey: z.preprocess(
+      (value) => typeof value === "string" ? value.trim().toUpperCase() : value,
+      z.enum(["A", "B"]).optional()
+    ),
     rewardOptionId: z.string().uuid().optional()
   })
   .strict();
