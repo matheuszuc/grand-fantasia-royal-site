@@ -652,7 +652,7 @@ export class GameDeliveryService {
         where: {
           userId,
           status: {
-            in: ["linked", "migrated"]
+            in: ["linked"]
           }
         },
         orderBy: {

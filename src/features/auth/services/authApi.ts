@@ -10,6 +10,7 @@ import type {
   RegisterFormValues,
   ResetPasswordFormValues,
 } from '../types/authTypes'
+import type { ChangePasswordFormValues } from '../schemas/changePasswordSchema'
 
 type AuthUserResponse = {
   user: AuthUser
@@ -77,10 +78,11 @@ export const authApi = {
     challengeToken: string,
     code: string,
     purpose: RecaptchaFallbackPurpose,
+    password?: string,
   ) {
     const response = await apiRequest<AuthUserResponse>('/auth/recaptcha-fallback', {
       method: 'POST',
-      body: { challengeToken, code, purpose },
+      body: { challengeToken, code, purpose, password },
     })
 
     return response.user
@@ -149,6 +151,15 @@ export const authApi = {
     })
 
     return toResult(response, 'Senha redefinida com sucesso.')
+  },
+
+  async changePassword(payload: ChangePasswordFormValues) {
+    const response = await apiRequest<SuccessResponse>('/auth/change-password', {
+      method: 'POST',
+      csrf: true,
+      body: payload,
+    })
+    return toResult(response, 'Senha alterada no site e no jogo.')
   },
 }
 

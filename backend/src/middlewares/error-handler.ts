@@ -59,6 +59,19 @@ export function registerErrorHandler(app: FastifyInstance) {
 
     if (error instanceof ZodError) {
       request.log.warn({ err: error, requestId: request.id }, "Validation error");
+      const hasConfirmationIssue = error.issues.some((issue) => issue.path.includes("confirmPassword"));
+      const hasPasswordIssue = error.issues.some((issue) =>
+        issue.path.some((part) => part === "password" || part === "newPassword")
+      );
+
+      if (hasConfirmationIssue) {
+        reply.status(400).send(safeError("PASSWORD_CONFIRMATION_MISMATCH", "As senhas nao coincidem."));
+        return;
+      }
+      if (hasPasswordIssue) {
+        reply.status(400).send(safeError("PASSWORD_FORMAT_INVALID", "A senha nao atende aos requisitos."));
+        return;
+      }
       reply.status(400).send(safeError("BAD_REQUEST", "Dados invalidos."));
       return;
     }

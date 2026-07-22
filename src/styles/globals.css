@@ -415,21 +415,6 @@ button {
   color: rgba(255, 255, 255, 0.88);
 }
 
-.legacy-security-note,
-.legacy-account-found {
-  border: 1px solid rgba(153, 246, 228, 0.22);
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.58);
-  padding: 12px 14px;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.legacy-account-found strong {
-  color: #fff;
-}
-
 .password-checklist {
   display: grid;
   gap: 8px;

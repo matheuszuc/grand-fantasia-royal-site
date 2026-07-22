@@ -15,10 +15,8 @@ type RequestInfo = {
 };
 
 // Data needed to finalize the original action after the code is validated. The
-// register payload carries the Argon2id passwordHash, never a plaintext password.
-// Account migration is intentionally excluded from the e-mail fallback: its
-// complete() updates the legacy game password atomically and needs the plaintext,
-// which we refuse to persist. So only login and register have challenge payloads.
+// The register payload carries an Argon2id verifier, never a plaintext password.
+// Registration is finalized only after the client submits the password again.
 export type RecaptchaFallbackPayload =
   | { purpose: "login"; userId: string }
   | {
@@ -26,10 +24,6 @@ export type RecaptchaFallbackPayload =
       gameLogin: string;
       emailNormalized: string;
       passwordHash: string;
-      // GF game account already created during register() (needs the plaintext
-      // password, which is never persisted). null when GAME_ACCOUNT_CREATION is
-      // disabled. Completion only creates the SITE user and links this account.
-      gfAccount: { gameLogin: string; gameAccountId: string } | null;
     };
 
 export type RecaptchaFallbackPurpose = RecaptchaFallbackPayload["purpose"];
@@ -43,7 +37,7 @@ type CreateChallengeInput = {
 
 export type CreatedChallenge = {
   // Opaque token handed to the client. The DB stores only its SHA-256 hash, so a
-  // leaked row cannot be redeemed. Mirrors the account-migration session token.
+  // leaked row cannot be redeemed.
   challengeToken: string;
   purpose: RecaptchaFallbackPurpose;
   expiresAt: Date;

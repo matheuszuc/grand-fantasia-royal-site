@@ -19,7 +19,7 @@ Captcha: Google reCAPTCHA v2
 - Autenticação completa (login, registro, verificação de e-mail,
   recuperação de senha, redefinição de senha)
 - Sessão segura com cookie httpOnly, CSRF, argon2id
-- reCAPTCHA no login, registro e migração de conta
+- reCAPTCHA no login e registro
 - Painel do usuário (dashboard, saldo, histórico)
 - Loja de Unicoin com pacotes configuráveis
 - Pagamento Pix via Asaas com webhook server-to-server
@@ -27,7 +27,6 @@ Captcha: Google reCAPTCHA v2
 - Escala de Recompensas com ciclos, carry-over e resgate
 - Integração com banco do jogo GF (gf_ms + gf_ls)
 - Painel Admin somente leitura (usuários, pedidos, entregas, auditoria)
-- Atualização de conta legada (/atualizar-conta)
 - i18n com 4 idiomas (pt-BR, en-US, es, fr)
 - rate limit em todos os endpoints sensíveis
 - AdminRoute e ProtectedRoute no frontend

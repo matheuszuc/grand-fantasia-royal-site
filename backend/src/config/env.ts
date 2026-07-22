@@ -20,11 +20,6 @@ const envSchema = z.object({
   DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   DISCORD_REDIRECT_URI: z.string().url().optional(),
   COOKIE_SAME_SITE: z.enum(["lax", "none"]).default("lax"),
-  ACCOUNT_MIGRATION_COOKIE_NAME: z
-    .string()
-    .min(1)
-    .default("site_universe_migration"),
-  ACCOUNT_MIGRATION_SESSION_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   EMAIL_PROVIDER: z.enum(["console", "resend"]).default("console"),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().min(1).default("Grand Fantasia Royal <noreply@grandfantasiaroyal.com>"),
@@ -47,13 +42,10 @@ const envSchema = z.object({
   PASSWORD_RESET_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   EMAIL_VERIFICATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   EMAIL_VERIFICATION_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
-  ACCOUNT_MIGRATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
-  ACCOUNT_MIGRATION_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   RANKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   RANKING_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   CODEX_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   CODEX_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
-  ACCOUNT_MIGRATION_ENABLED: booleanStringSchema.default(true),
   RECAPTCHA_ENABLED: booleanStringSchema.default(false),
   RECAPTCHA_SECRET_KEY: z.string().optional(),
   // reCAPTCHA v3 devolve um "score" entre 0 e 1. Requisicoes com score abaixo

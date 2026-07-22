@@ -18,11 +18,13 @@ export type Translations = {
     passwordPlaceholder: string; newPasswordPlaceholder: string
     confirmNewPasswordPlaceholder: string
     recaptchaRequired: string
+    passwordRequirements: string; passwordRuleMin: string; passwordRuleUpper: string
+    passwordRuleLower: string; passwordRuleNumber: string; passwordRuleSpecial: string
   }
   login: {
     title: string; subtitle: string; forgotPassword: string
     submit: string; submitting: string; noAccount: string; signUp: string
-    oldAccount: string; updateAccount: string; resendEmail: string; resending: string
+    resendEmail: string; resending: string
     resendIn: string; resendSuccess: string
     verifyCodeInstruction: string; verifyCodeLabel: string; verifyCodeButton: string
     verifyCodeSubmitting: string; verifyCodeSuccess: string; verifyCodeError: string
@@ -55,27 +57,16 @@ export type Translations = {
     confirmLabel: string; confirmPlaceholder: string; submit: string
     submitting: string; backToLogin: string; invalidToken: string
   }
-  migration: {
-    title: string; subtitle: string; gameLoginLabel: string; gameLoginPlaceholder: string
-    currentPasswordLabel: string; currentPasswordPlaceholder: string
-    securityNote: string; submit: string; submitting: string
-    step2Title: string; step2Subtitle: string; accountFound: string
-    emailLabel: string; emailPlaceholder: string; newPasswordLabel: string
-    newPasswordPlaceholder: string; confirmPasswordLabel: string
-    confirmPasswordPlaceholder: string; finish: string; finishing: string
-    doneTitle: string; doneSubtitle: string; goToLogin: string; loading: string
-    unavailable: string
-    gameLoginInvalid: string; invalidCredentials: string; alreadyMigrated: string
-    weakPassword: string; passwordsNotMatch: string; passwordRequirementsTitle: string
-    passwordRuleMin: string; passwordRuleLower: string; passwordRuleDigits: string
-    passwordRuleNoSequence: string; passwordRuleNoLogin: string
+  changePassword: {
+    title: string; subtitle: string; currentLabel: string; newLabel: string
+    confirmLabel: string; submit: string; submitting: string; success: string
   }
   panel: {
     validating: string; playerArea: string; userPanel: string; logout: string
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; rewards: string; dailyLogin: string
-      battlePass: string; integrations: string; wiki: string; support: string
+      battlePass: string; integrations: string; security: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -287,6 +278,12 @@ const ptBR: Translations = {
     newPasswordPlaceholder: 'Nova senha',
     confirmNewPasswordPlaceholder: 'Repita a nova senha',
     recaptchaRequired: 'Confirme o reCAPTCHA antes de continuar.',
+    passwordRequirements: 'Requisitos da senha',
+    passwordRuleMin: 'Mínimo de 10 caracteres',
+    passwordRuleUpper: 'Pelo menos uma letra maiúscula (A-Z)',
+    passwordRuleLower: 'Pelo menos uma letra minúscula (a-z)',
+    passwordRuleNumber: 'Pelo menos um número (0-9)',
+    passwordRuleSpecial: 'Pelo menos um caractere especial (@ ou !); outros símbolos não são permitidos',
   },
 
   login: {
@@ -297,8 +294,6 @@ const ptBR: Translations = {
     submitting: 'Entrando...',
     noAccount: 'Não tem uma conta?',
     signUp: 'Cadastre-se',
-    oldAccount: 'Tem uma conta antiga?',
-    updateAccount: 'Atualizar conta',
     resendEmail: 'Reenviar e-mail',
     resending: 'Reenviando...',
     resendIn: 'Reenviar em',
@@ -385,43 +380,15 @@ const ptBR: Translations = {
     invalidToken: 'Token inválido ou expirado.',
   },
 
-  migration: {
-    title: 'Atualizar conta antiga',
-    subtitle: 'Use seu login e senha atuais do jogo para atualizar sua conta e adicionar um e-mail.',
-    gameLoginLabel: 'Usuário do jogo',
-    gameLoginPlaceholder: 'usuario123',
-    currentPasswordLabel: 'Senha atual',
-    currentPasswordPlaceholder: 'Senha atual do jogo',
-    securityNote: 'Nunca compartilhe sua senha fora do site oficial.',
-    submit: 'Continuar',
-    submitting: 'Validando...',
-    step2Title: 'Finalizar atualização da conta',
-    step2Subtitle: 'Adicione um e-mail e defina uma nova senha para sua conta no Grand Fantasia Royal.',
-    accountFound: 'Conta encontrada:',
-    emailLabel: 'E-mail',
-    emailPlaceholder: 'seuemail@exemplo.com',
-    newPasswordLabel: 'Nova senha',
-    newPasswordPlaceholder: 'Nova senha',
-    confirmPasswordLabel: 'Confirmar nova senha',
-    confirmPasswordPlaceholder: 'Repita a nova senha',
-    finish: 'Finalizar atualização',
-    finishing: 'Finalizando...',
-    doneTitle: 'Conta atualizada com sucesso!',
-    doneSubtitle: 'Acesse o site com seu e-mail e nova senha.',
-    goToLogin: 'Ir para o login',
-    loading: 'Carregando...',
-    unavailable: 'A migração de contas está temporariamente indisponível.',
-    gameLoginInvalid: 'Use apenas letras e números no usuário do jogo.',
-    invalidCredentials: 'Usuário ou senha inválidos.',
-    alreadyMigrated: 'Esta conta já foi atualizada. Acesse o site normalmente ou use a recuperação de senha.',
-    weakPassword: 'Revise os requisitos da nova senha antes de continuar.',
-    passwordsNotMatch: 'As senhas não coincidem.',
-    passwordRequirementsTitle: 'Requisitos da nova senha:',
-    passwordRuleMin: 'Mínimo 10 caracteres',
-    passwordRuleLower: 'Apenas letras minúsculas (a-z)',
-    passwordRuleDigits: 'Números (0-9) permitidos',
-    passwordRuleNoSequence: 'Sem sequências óbvias (abc123...)',
-    passwordRuleNoLogin: 'Não usar o mesmo que o usuário do jogo',
+  changePassword: {
+    title: 'Segurança da conta',
+    subtitle: 'Altere uma única senha para acessar o site e o jogo.',
+    currentLabel: 'Senha atual',
+    newLabel: 'Nova senha',
+    confirmLabel: 'Confirmar nova senha',
+    submit: 'Alterar senha',
+    submitting: 'Sincronizando...',
+    success: 'Senha alterada no site e no jogo. Entre novamente.',
   },
 
   panel: {
@@ -438,6 +405,7 @@ const ptBR: Translations = {
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
       integrations: 'Integracoes',
+      security: 'Seguranca',
       wiki: 'Wiki Royal',
       support: 'Suporte',
     },
@@ -916,7 +884,7 @@ const ptBR: Translations = {
     emailRequired: 'E-mail obrigatório.',
     emailInvalid: 'Digite um e-mail válido.',
     passwordRequired: 'Senha obrigatória.',
-    passwordStrength: 'A senha deve ter no mínimo 10 caracteres e usar apenas letras minúsculas e números.',
+    passwordStrength: 'A senha deve ter no mínimo 10 caracteres, com letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos.',
     passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
     username: 'Nome de usuário deve ter de 3 a 20 caracteres e conter apenas letras sem acento e números.',
   },

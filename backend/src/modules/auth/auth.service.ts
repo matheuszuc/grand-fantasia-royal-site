@@ -7,11 +7,11 @@ import { getSessionCookieOptions } from "../../config/cookies.js";
 import { prisma } from "../../database/prisma.js";
 import { normalizeEmail } from "../../utils/normalize-email.js";
 import { DISPOSABLE_EMAIL_DOMAINS } from "../../config/disposable-email-domains.js";
-import { gfLegacyAuthService } from "../account-migration/gf-legacy-auth.service.js";
 import { emailService } from "../email/email.service.js";
 import { sessionsService } from "../sessions/sessions.service.js";
 import { csrfService } from "../security/csrf.service.js";
 import { passwordService } from "../security/password.service.js";
+import { passwordSynchronizationService } from "../security/password-synchronization.service.js";
 import { recaptchaService } from "../security/recaptcha.service.js";
 import {
   recaptchaFallbackService,
@@ -25,6 +25,7 @@ import { usersRepository } from "../users/users.repository.js";
 import { AppError, RecaptchaError } from "../../utils/safe-error.js";
 import {
   authCookieSchema,
+  changePasswordSchema,
   emailOnlySchema,
   loginSchema,
   registerSchema,
@@ -32,6 +33,7 @@ import {
   verifyEmailCodeSchema,
   verifyEmailQuerySchema,
   type AuthenticatedUser,
+  type ChangePasswordInput,
   type EmailOnlyInput,
   type LoginInput,
   type RegisterInput,
@@ -41,6 +43,7 @@ import {
 } from "./auth.schemas.js";
 
 type RequestInfo = {
+  requestId?: string;
   ip?: string;
   userAgent?: string;
 };
@@ -201,7 +204,6 @@ function passwordMatchesIdentifier(password: string, login: string, email: strin
 // Record a security event whenever reCAPTCHA rejects an auth attempt, capturing
 // Google's score/action/error-codes for later diagnosis. Records before the
 // error is re-thrown so blocking behaviour is unchanged. Mirrors the pattern in
-// account-migration.service.ts (ACCOUNT_MIGRATION_START_REJECTED_RECAPTCHA).
 async function recordRecaptchaRejection(
   eventType: "LOGIN_REJECTED_RECAPTCHA" | "REGISTER_REJECTED_RECAPTCHA",
   error: unknown,
@@ -290,34 +292,11 @@ export class AuthService {
       await blockOnHardRecaptcha("REGISTER_REJECTED_RECAPTCHA", verdict, requestInfo);
     }
 
-    // Create the game account in the GF databases first: it is the source of the
-    // numeric idnum and enforces login uniqueness at the game side. The site user
-    // is only created after the game account exists, so a site account never ends
-    // up without a matching game account. Uses the plaintext password (single use,
-    // never persisted).
-    const createdGfAccount = await this.createGameAccountForRegister(
-      gameLogin,
-      parsedInput.password,
-      requestInfo
-    );
-
-    const passwordHash = await passwordService.hashPassword(parsedInput.password);
-
-    // intermediate: em vez de concluir, emite o challenge por e-mail. A conta no
-    // jogo ja foi criada acima (precisa do texto puro); o challenge guarda apenas
-    // o hash Argon2id + a identidade da conta GF para vincular na conclusao.
+    // No intermediate score, no account is created on either side. The challenge
+    // stores only an Argon2id verifier; the client must submit the password again
+    // after the e-mail code, while it is available only in request memory.
     if (verdict.outcome === "intermediate") {
-      if (createdGfAccount) {
-        // Marcador dedicado: mede orfaos GF gerados por fallback abandonado
-        // (conta no jogo criada, usuario do site so nasce ao validar o codigo).
-        await securityEventsService.record({
-          eventType: "REGISTER_GF_ACCOUNT_CREATED_PENDING_FALLBACK",
-          ip: requestInfo.ip,
-          userAgent: requestInfo.userAgent,
-          metadata: { gameLogin, gameAccountId: createdGfAccount.gameAccountId }
-        });
-      }
-
+      const passwordHash = await passwordService.hashPassword(parsedInput.password);
       const challenge = await recaptchaFallbackService.createChallenge({
         email: emailNormalized,
         score: verdict.score,
@@ -325,13 +304,7 @@ export class AuthService {
           purpose: "register",
           gameLogin,
           emailNormalized,
-          passwordHash,
-          gfAccount: createdGfAccount
-            ? {
-                gameLogin: createdGfAccount.gameLogin,
-                gameAccountId: createdGfAccount.gameAccountId
-              }
-            : null
+          passwordHash
         },
         requestInfo
       });
@@ -339,132 +312,24 @@ export class AuthService {
       return toChallengeResult(challenge);
     }
 
-    const user = await this.finalizeRegistration(
-      { gameLogin, emailNormalized, passwordHash, gfAccount: createdGfAccount },
-      requestInfo
-    );
+    const user = await this.finalizeRegistration(gameLogin, emailNormalized, parsedInput.password, requestInfo);
 
     return getSafeUser(user);
   }
 
-  // Creates the GF game account (when enabled). Extracted so both the direct
-  // register path and the fallback path share identical side effects/auditing.
-  private async createGameAccountForRegister(
+  private async finalizeRegistration(
     gameLogin: string,
+    emailNormalized: string,
     password: string,
     requestInfo: RequestInfo
-  ): Promise<Awaited<ReturnType<typeof gfLegacyAuthService.createGameAccount>> | null> {
-    if (!env.GAME_ACCOUNT_CREATION_ENABLED) {
-      return null;
-    }
-
-    await securityEventsService.record({
-      eventType: "REGISTER_GAME_ACCOUNT_CREATE_ATTEMPT",
-      ip: requestInfo.ip,
-      userAgent: requestInfo.userAgent,
-      metadata: { gameLogin }
-    });
-
-    let createdGfAccount: Awaited<ReturnType<typeof gfLegacyAuthService.createGameAccount>>;
-    try {
-      createdGfAccount = await gfLegacyAuthService.createGameAccount({ gameLogin, password });
-    } catch (error) {
-      await securityEventsService.record({
-        eventType: "REGISTER_GAME_ACCOUNT_CREATE_FAILED",
-        ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent,
-        metadata: {
-          gameLogin,
-          reason: error instanceof AppError ? error.code : "unexpected_error"
-        }
-      });
-      throw error;
-    }
-
-    await securityEventsService.record({
-      eventType: "REGISTER_GAME_ACCOUNT_CREATED",
-      ip: requestInfo.ip,
-      userAgent: requestInfo.userAgent,
-      metadata: { gameLogin, gameAccountId: createdGfAccount.gameAccountId }
-    });
-
-    return createdGfAccount;
-  }
-
-  // Creates the SITE user (and links the already-created GF account), records the
-  // creation event and triggers e-mail verification. Shared by the direct path
-  // and completeRegisterFallback. Never touches the plaintext password.
-  private async finalizeRegistration(
-    params: {
-      gameLogin: string;
-      emailNormalized: string;
-      passwordHash: string;
-      gfAccount: { gameLogin: string; gameAccountId: string } | null;
-    },
-    requestInfo: RequestInfo
   ): Promise<User> {
-    const { gameLogin, emailNormalized, passwordHash, gfAccount } = params;
-    let user: User;
-
-    try {
-      user = await prisma.$transaction(async (tx) => {
-        const now = new Date();
-        const createdUser = await tx.user.create({
-          data: {
-            name: gameLogin,
-            email: emailNormalized,
-            emailNormalized,
-            passwordHash,
-            role: "USER",
-            status: "pending_verification",
-            emailVerifiedAt: null
-          }
-        });
-
-        if (gfAccount) {
-          await tx.gameAccount.create({
-            data: {
-              userId: createdUser.id,
-              gameLogin: gfAccount.gameLogin,
-              gameAccountId: gfAccount.gameAccountId,
-              status: "linked",
-              linkedAt: now,
-              verifiedAt: now,
-              migratedAt: null,
-              requiresEmailVerification: true,
-              requiresPasswordUpdate: false
-            }
-          });
-        }
-
-        return createdUser;
-      });
-    } catch (error) {
-      // The GF account may already exist; the site user could not be persisted.
-      // Record a reconciliation marker (no secrets) so support can resolve it.
-      await securityEventsService.record({
-        eventType: gfAccount
-          ? "REGISTER_LOCAL_CREATE_FAILED_AFTER_GF"
-          : "REGISTER_LOCAL_CREATE_FAILED",
-        ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent,
-        metadata: {
-          gameLogin,
-          gameAccountId: gfAccount?.gameAccountId ?? null
-        }
-      });
-      throw error;
-    }
-
-    await securityEventsService.record({
-      userId: user.id,
-      eventType: gfAccount ? "REGISTER_CREATED" : "REGISTER_CREATED_WITHOUT_GAME_ACCOUNT",
-      ip: requestInfo.ip,
-      userAgent: requestInfo.userAgent
+    const user = await passwordSynchronizationService.createSynchronizedAccount({
+      gameLogin,
+      email: emailNormalized,
+      password,
+      requestInfo
     });
-
     await this.requestEmailVerificationForUser(user, requestInfo);
-
     return user;
   }
 
@@ -472,6 +337,7 @@ export class AuthService {
   async completeRegisterFallback(
     challengeToken: string | undefined,
     code: string | undefined,
+    password: string | undefined,
     requestInfo: RequestInfo
   ): Promise<AuthenticatedUser> {
     const payload = await recaptchaFallbackService.verifyChallenge(
@@ -485,15 +351,11 @@ export class AuthService {
       throw new AppError(400, "BAD_REQUEST", "Solicitação inválida.");
     }
 
-    const user = await this.finalizeRegistration(
-      {
-        gameLogin: payload.gameLogin,
-        emailNormalized: payload.emailNormalized,
-        passwordHash: payload.passwordHash,
-        gfAccount: payload.gfAccount
-      },
-      requestInfo
-    );
+    if (!password || !(await passwordService.verifyPassword(payload.passwordHash, password))) {
+      throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Solicitacao invalida ou expirada.");
+    }
+
+    const user = await this.finalizeRegistration(payload.gameLogin, payload.emailNormalized, password, requestInfo);
 
     return getSafeUser(user);
   }
@@ -738,46 +600,27 @@ export class AuthService {
       throw invalidOrExpiredTokenError;
     }
 
-    const now = new Date();
-    const passwordHash = await passwordService.hashPassword(parsedInput.password);
-    const transactionResult = await prisma.$transaction([
-      prisma.passwordResetToken.update({
-        where: { id: resetToken.id },
-        data: { usedAt: now }
-      }),
-      prisma.user.update({
-        where: { id: resetToken.userId },
-        data: {
-          passwordHash,
-          failedLoginCount: 0,
-          lockedUntil: null
-        }
-      }),
-      prisma.session.updateMany({
-        where: {
-          userId: resetToken.userId,
-          revokedAt: null
-        },
-        data: {
-          revokedAt: now,
-          revokedReason: "password_reset"
-        }
-      })
-    ]);
+    await passwordSynchronizationService.synchronize({
+      userId: resetToken.userId,
+      newPassword: parsedInput.password,
+      source: "SITE_RESET",
+      requestInfo,
+      siteMutation: async (tx, { now }) => {
+        const claimed = await tx.passwordResetToken.updateMany({
+          where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
+          data: { usedAt: now }
+        });
+        if (claimed.count !== 1) throw invalidOrExpiredTokenError;
 
-    await securityEventsService.record({
-      userId: resetToken.userId,
-      eventType: "PASSWORD_RESET_SUCCESS",
-      ip: requestInfo.ip,
-      userAgent: requestInfo.userAgent
-    });
-    await securityEventsService.record({
-      userId: resetToken.userId,
-      eventType: "SESSIONS_REVOKED_PASSWORD_RESET",
-      ip: requestInfo.ip,
-      userAgent: requestInfo.userAgent,
-      metadata: {
-        count: transactionResult[2].count
+        await tx.passwordResetToken.updateMany({
+          where: { userId: resetToken.userId, id: { not: resetToken.id }, usedAt: null },
+          data: { usedAt: now }
+        });
+        const revoked = await tx.session.updateMany({
+          where: { userId: resetToken.userId, revokedAt: null },
+          data: { revokedAt: now, revokedReason: "password_reset" }
+        });
+        return { revokedSessions: revoked.count };
       }
     });
 
@@ -785,6 +628,27 @@ export class AuthService {
       success: true,
       message: "Senha redefinida com sucesso."
     };
+  }
+
+  async changePassword(
+    sessionToken: string | undefined,
+    input: unknown,
+    requestInfo: RequestInfo
+  ): Promise<SuccessResponse> {
+    if (!sessionToken) throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
+    const session = await sessionsService.findValidSession(sessionToken);
+    if (!session) throw new AppError(401, "UNAUTHORIZED", "Sessao invalida ou expirada.");
+
+    const parsedInput = changePasswordSchema.parse(input) satisfies ChangePasswordInput;
+    await passwordSynchronizationService.synchronize({
+      userId: session.userId,
+      currentPassword: parsedInput.currentPassword,
+      newPassword: parsedInput.newPassword,
+      source: "SITE_CHANGE",
+      requestInfo
+    });
+
+    return { success: true, message: "Senha alterada no site e no jogo. Faca login novamente." };
   }
 
   async login(

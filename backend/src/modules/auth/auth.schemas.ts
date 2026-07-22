@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gfCompatiblePasswordSchema } from "../security/password-policy.js";
 
 // Dominios de e-mail descartaveis/temporarios conhecidos. Cadastros com esses
 // dominios sao recusados para evitar contas de uso unico / abuso.
@@ -34,16 +35,6 @@ const emailSchema = z
     { message: "Por favor, use um e-mail válido." }
   );
 
-// GF-compatible: only lowercase letters a-z and digits 0-9, min 10 chars
-const passwordSchema = z
-  .string()
-  .min(10, "A senha deve ter no mínimo 10 caracteres.")
-  .max(64, "A senha deve ter no máximo 64 caracteres.")
-  .regex(
-    /^[a-z0-9]+$/,
-    "A senha deve usar apenas letras minúsculas e números."
-  );
-
 // Registration username = the GF game login (mid). Must be game-login compatible:
 // only lowercase letters a-z and digits 0-9 (no spaces, accents, HTML, or control
 // chars). The GF database treats the login as case-sensitive, so uppercase here
@@ -62,7 +53,7 @@ const nameSchema = z
 export const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
-  password: passwordSchema,
+  password: gfCompatiblePasswordSchema,
   recaptchaToken: z.string().optional()
 });
 
@@ -87,15 +78,27 @@ export const verifyEmailCodeSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(32),
-  password: passwordSchema
+  password: gfCompatiblePasswordSchema
 });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: gfCompatiblePasswordSchema,
+    confirmPassword: z.string().min(1).max(64)
+  })
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    message: "As senhas nao coincidem.",
+    path: ["confirmPassword"]
+  });
+
 // reCAPTCHA e-mail fallback: client submits the opaque challenge token + the
-// 6-digit code to finalize the original action (login/register/migration).
+// 6-digit code to finalize the original login or registration action.
 export const recaptchaFallbackSchema = z.object({
   challengeToken: z.string().min(32),
   code: z.string().trim().regex(/^\d{6}$/),
-  purpose: z.enum(["login", "register"])
+  purpose: z.enum(["login", "register"]),
+  password: z.string().max(64).optional()
 });
 
 export const authCookieSchema = z.object({
@@ -117,5 +120,6 @@ export type EmailOnlyInput = z.infer<typeof emailOnlySchema>;
 export type VerifyEmailQuery = z.infer<typeof verifyEmailQuerySchema>;
 export type VerifyEmailCodeInput = z.infer<typeof verifyEmailCodeSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RecaptchaFallbackInput = z.infer<typeof recaptchaFallbackSchema>;
 export type AuthenticatedUser = z.infer<typeof authenticatedUserSchema>;
