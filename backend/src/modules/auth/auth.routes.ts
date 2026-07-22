@@ -2,6 +2,8 @@ import type { FastifyInstance } from "fastify";
 
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
+import { authRequired } from "../../middlewares/auth-required.js";
+import { requireCsrf } from "../../middlewares/require-csrf.js";
 import {
   emailVerificationRateLimit,
   loginRateLimit,
@@ -11,6 +13,7 @@ import {
 } from "../security/rate-limit.js";
 import {
   csrfController,
+  changePasswordController,
   forgotPasswordController,
   getMeController,
   loginController,
@@ -94,6 +97,13 @@ export async function authRoutes(app: FastifyInstance) {
       preHandler: [requireAllowedOrigin, requireJsonContentType, passwordResetRateLimit]
     },
     resetPasswordController
+  );
+  app.post(
+    "/change-password",
+    {
+      preHandler: [authRequired, requireAllowedOrigin, requireJsonContentType, requireCsrf, passwordResetRateLimit]
+    },
+    changePasswordController
   );
   app.get("/me", getMeController);
 }

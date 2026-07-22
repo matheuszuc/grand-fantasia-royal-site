@@ -17,24 +17,10 @@ import { RoyalButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { registerSchema } from '../features/auth/schemas/registerSchema'
+import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
 import { authApi, isChallenge } from '../features/auth/services/authApi'
 import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/authTypes'
 import { getApiErrorMessage } from '../services/api'
-
-function hasObviousSequence(value: string): boolean {
-  const lower = value.toLowerCase()
-  for (let i = 0; i + 2 < lower.length; i += 1) {
-    const a = lower.charCodeAt(i)
-    const b = lower.charCodeAt(i + 1)
-    const c = lower.charCodeAt(i + 2)
-    const ascending = b - a === 1 && c - b === 1
-    const descending = a - b === 1 && b - c === 1
-    if (ascending || descending) {
-      return true
-    }
-  }
-  return false
-}
 
 export default function Register() {
   const { register: registerAccount } = useAuth()
@@ -110,7 +96,7 @@ export default function Register() {
     setChallengeError(undefined)
 
     try {
-      await authApi.submitRecaptchaFallback(challenge.challengeToken, code, 'register')
+      await authApi.submitRecaptchaFallback(challenge.challengeToken, code, 'register', lastValues.password)
       goToVerifyEmail(lastValues.email)
     } catch {
       setChallengeError(t.recaptchaChallenge.invalidCode)
@@ -134,11 +120,14 @@ export default function Register() {
   }
 
   const passwordValue = watch('password') ?? ''
+  const passwordStatus = getPasswordRuleStatus(passwordValue)
   const termsAccepted = watch('terms')
   const passwordRules = [
-    { label: 'Mínimo 10 caracteres', met: passwordValue.length >= 10 && passwordValue.length <= 64 },
-    { label: 'Apenas letras minúsculas e números', met: /^[a-z0-9]+$/.test(passwordValue) },
-    { label: 'Sem sequências óbvias', met: passwordValue.length > 0 && !hasObviousSequence(passwordValue) },
+    { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
+    { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
+    { label: t.auth.passwordRuleLower, met: passwordStatus.lowercase },
+    { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
+    { label: t.auth.passwordRuleSpecial, met: passwordStatus.special },
   ]
 
   return (
@@ -196,7 +185,7 @@ export default function Register() {
               id="password"
               label={t.auth.password}
               placeholder={t.auth.passwordPlaceholder}
-              hint={<PasswordRequirements rules={passwordRules} />}
+              hint={<PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} />}
               {...register('password')}
             />
 

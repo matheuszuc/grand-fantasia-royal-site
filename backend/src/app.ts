@@ -6,7 +6,6 @@ import Fastify from "fastify";
 
 import { corsOptions } from "./config/cors.js";
 import { env, isPaymentSimulatorEnabled } from "./config/env.js";
-import { accountMigrationRoutes } from "./modules/account-migration/account-migration.routes.js";
 import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import {
@@ -72,9 +71,6 @@ export async function buildApp() {
     };
   });
 
-  await app.register(accountMigrationRoutes, {
-    prefix: "/api/account-migration"
-  });
   await app.register(authRoutes, {
     prefix: "/auth"
   });

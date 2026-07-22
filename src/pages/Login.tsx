@@ -30,6 +30,7 @@ export default function Login() {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
+  const passwordChanged = new URLSearchParams(location.search).get('passwordChanged') === '1'
   const [errorMessage, setErrorMessage] = useState<string>()
   const [isResendingVerification, setIsResendingVerification] = useState(false)
   const [resendMessage, setResendMessage] = useState<string>()
@@ -223,6 +224,7 @@ export default function Login() {
 
           <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
             {errorMessage && <AuthAlert tone="error">{errorMessage}</AuthAlert>}
+            {passwordChanged && <AuthAlert tone="success">{t.changePassword.success}</AuthAlert>}
             {resendMessage && <AuthAlert tone="success">{resendMessage}</AuthAlert>}
 
             <AuthField

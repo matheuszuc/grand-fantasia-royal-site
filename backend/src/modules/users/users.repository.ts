@@ -68,16 +68,6 @@ export class UsersRepository {
     });
   }
 
-  updatePasswordAfterReset(id: string, passwordHash: string) {
-    return prisma.user.update({
-      where: { id },
-      data: {
-        passwordHash,
-        failedLoginCount: 0,
-        lockedUntil: null
-      }
-    });
-  }
 }
 
 export const usersRepository = new UsersRepository();

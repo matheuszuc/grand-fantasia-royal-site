@@ -10,6 +10,7 @@ import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
   return {
+    requestId: request.id,
     ip: request.ip,
     userAgent: request.headers["user-agent"]
   };
@@ -51,12 +52,12 @@ export async function loginController(request: FastifyRequest, reply: FastifyRep
 
 // Completes a login or register held behind an e-mail fallback challenge. Routes
 // by purpose and applies the same session/cookie side effects as the original
-// endpoint would have. Account migration is intentionally not a valid purpose.
+// endpoint would have.
 export async function recaptchaFallbackController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const { challengeToken, code, purpose } = recaptchaFallbackSchema.parse(request.body);
+  const { challengeToken, code, purpose, password } = recaptchaFallbackSchema.parse(request.body);
   const requestInfo = getRequestInfo(request);
 
   if (purpose === "login") {
@@ -68,7 +69,7 @@ export async function recaptchaFallbackController(
   }
 
   // purpose === "register"
-  const user = await authService.completeRegisterFallback(challengeToken, code, requestInfo);
+  const user = await authService.completeRegisterFallback(challengeToken, code, password, requestInfo);
   reply.status(201).send({ user });
 }
 
@@ -114,6 +115,15 @@ export async function resetPasswordController(request: FastifyRequest, reply: Fa
   const result = await authService.resetPassword(request.body, getRequestInfo(request));
 
   reply.send(result);
+}
+
+export async function changePasswordController(request: FastifyRequest, reply: FastifyReply) {
+  const sessionToken = request.cookies[sessionCookieName];
+  const result = await authService.changePassword(sessionToken, request.body, getRequestInfo(request));
+
+  reply
+    .clearCookie(sessionCookieName, getClearSessionCookieOptions())
+    .send(result);
 }
 
 export async function csrfController(request: FastifyRequest, reply: FastifyReply) {

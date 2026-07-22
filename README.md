@@ -125,25 +125,19 @@ rank_3=60047, rank_4=60048, rank_5=60049, rank_6=60050.
   aplicada no banco. Reverter o codigo (git) restaura o comportamento anterior; os
   indices de idempotencia ja existiam desde `20260603000000_payment_domain_modeling`.
 
-## Atualização de Conta Antiga
+## Sincronização de senha site ↔ jogo
 
-- A rota pública `/atualizar-conta` inicia o fluxo de atualização de contas antigas.
-- A primeira etapa envia somente login do jogo e senha atual para `POST /api/account-migration/start`.
-- O login antigo aceita apenas letras e números (`^[A-Za-z0-9]+$`).
-- O backend valida a senha antiga consultando `gf_ms.tb_user` pelo campo `mid` e `gf_ls.accounts` pelo campo `username`.
-- O MD5 da senha digitada é aceito se bater com `gf_ls.accounts.password`, `gf_ms.tb_user.password` ou `gf_ms.tb_user.pwd`.
-- Se a conta for validada, o backend cria uma sessão temporária em cookie httpOnly, com expiração configurada em `ACCOUNT_MIGRATION_SESSION_TTL_MINUTES`.
-- A segunda etapa usa `POST /api/account-migration/complete` para cadastrar e-mail e nova senha no Site Universe.
-- A nova senha do site segue a regra GF: apenas letras minúsculas e números, mínimo 10 caracteres (sem maiúsculas/símbolos), igual ao registro.
-- A etapa inicial da migração (`/api/account-migration/start`) valida reCAPTCHA quando `RECAPTCHA_ENABLED=true`; o frontend usa o mesmo reCAPTCHA v3 (`executeRecaptcha`) do Login/Registro, com a ação `migrate_account`, e envia `recaptchaToken`.
-- Ao concluir, a senha do Site Universe é salva com o hash moderno do backend; MD5 é usado somente para compatibilidade com o Grand Fantasia.
-- O backend atualiza `gf_ms.tb_user.password`, `gf_ms.tb_user.pwd` e `gf_ls.accounts.password` com o mesmo MD5 da nova senha.
-- O backend não altera `gf_ls.accounts.charpassword`, `use_charpassword`, `pvalues`, `bonus`, AP/P ou itens.
-- Cada conta GF só pode concluir a migração uma vez; depois disso `/atualizar-conta` não pode trocar e-mail ou senha dessa conta.
-- Após migrada, mudanças futuras devem ocorrer pelo login normal, recuperação de senha, painel logado ou suporte/admin.
-- `GET /api/account-migration/status` informa apenas se existe uma sessão temporária válida.
-- O frontend não salva senha em URL, `localStorage` ou `sessionStorage`.
-- O backend não expõe `idnum`, hash de senha, `pwd`, `pvalues`, `bonus` ou campos internos GF.
+- Toda conta Royal nasce simultaneamente no site, em `gf_ms.tb_user` e em `gf_ls.accounts`.
+- `game_accounts.user_id`, `game_login` e `game_account_id` mantêm o vínculo explícito entre o usuário do site e o `mid` do jogo.
+- O site usa Argon2id; o jogo usa MD5 hexadecimal de 32 caracteres apenas por compatibilidade.
+- Registro, redefinição por e-mail e alteração autenticada passam por `PasswordSynchronizationService`.
+- A alteração autenticada está em `/painel/seguranca` e exige senha atual, sessão, CSRF e rate limit.
+- A atualização do jogo é feita primeiro. Se a transação do site falhar, os hashes anteriores do jogo são restaurados.
+- Um advisory lock por `userId` serializa alterações concorrentes da mesma conta.
+- Após troca ou redefinição, todas as sessões e tokens de redefinição anteriores são invalidados.
+- Senha em texto puro e hashes nunca são registrados em logs, respostas ou auditoria.
+- Alterações diretas no banco GF não podem ser propagadas ao site: MD5 não permite recuperar a senha original nem gerar Argon2id.
+- O Royal não possui fluxo de migração, vinculação ou atualização de conta antiga.
 
 ## Stack
 
@@ -235,10 +229,6 @@ PASSWORD_RESET_RATE_LIMIT_MAX=5
 PASSWORD_RESET_RATE_LIMIT_WINDOW=15 minutes
 EMAIL_VERIFICATION_RATE_LIMIT_MAX=5
 EMAIL_VERIFICATION_RATE_LIMIT_WINDOW=15 minutes
-ACCOUNT_MIGRATION_COOKIE_NAME=site_universe_migration
-ACCOUNT_MIGRATION_SESSION_TTL_MINUTES=15
-ACCOUNT_MIGRATION_RATE_LIMIT_MAX=5
-ACCOUNT_MIGRATION_RATE_LIMIT_WINDOW=15 minutes
 GF_DB_HOST=
 GF_DB_PORT=5432
 GF_DB_USER=
@@ -304,19 +294,18 @@ cd backend
 npm run game-deliveries:process
 ```
 
-## Teste local da migração GF
+## Teste local da sincronização GF
 
-1. Configure `DATABASE_URL` para o banco do Site Universe.
+1. Configure `DATABASE_URL` para o banco do site Royal.
 2. Configure `GF_DB_HOST`, `GF_DB_PORT`, `GF_DB_USER`, `GF_DB_PASSWORD`, `GF_DB_NAME=gf_ms`, `GF_ACCOUNT_DB_NAME=gf_ls` e `GF_DB_SSL`.
 3. Rode as migrations e gere o Prisma Client no backend.
 4. Inicie backend e frontend.
-5. Acesse `/atualizar-conta`.
-6. Informe um login existente em `gf_ms.tb_user.mid` e `gf_ls.accounts.username`.
-7. Informe e-mail, nova senha forte e confirmação.
-8. Confira que `game_accounts` recebeu `game_login`, `game_account_id`, `linked_at` e `migrated_at`.
-9. Confira que `gf_ms.tb_user.password`, `gf_ms.tb_user.pwd` e `gf_ls.accounts.password` foram atualizados para o mesmo MD5 da nova senha.
-10. Confira que `gf_ls.accounts.charpassword` e `use_charpassword` não foram alterados.
-11. Tente iniciar novamente com o mesmo login GF e confirme a mensagem de conta já atualizada.
+5. Registre uma conta nova e confirme que site, `gf_ms.tb_user`, `gf_ls.accounts` e `game_accounts` foram criados.
+6. Acesse `/painel/seguranca`, informe a senha atual e altere a senha.
+7. Confirme que o site aceita o novo Argon2id e rejeita a senha antiga.
+8. Confirme que `gf_ms.tb_user.password`, `gf_ms.tb_user.pwd` e `gf_ls.accounts.password` contêm o mesmo MD5 novo.
+9. Redefina por e-mail e repita as verificações nos dois lados.
+10. Confirme que sessões antigas e tokens de redefinição anteriores foram revogados.
 
 ## Fluxo de autenticação
 
@@ -337,22 +326,20 @@ npm run game-deliveries:process
 - A decisão só acontece **depois** de validar as credenciais (login) / os dados (registro), para nunca enviar código nem revelar existência de conta em uma tentativa inválida.
 - Quando cai na faixa intermediária, o backend responde **HTTP 200** com `{ challenge: { challengeToken, purpose, expiresAt, maskedEmail } }` (sem cookie de sessão, sem criar o usuário ainda) e envia um código de 6 dígitos por e-mail (Resend). `challengeToken` é um token opaco; o banco guarda só o hash (`recaptcha_fallback_challenges`).
   - `POST /auth/login` e `POST /auth/register` podem retornar `{ user }` (fluxo normal) **ou** `{ challenge }` (fallback). O frontend precisa distinguir os dois formatos.
-- O cliente conclui a ação em `POST /auth/recaptcha-fallback` com `{ challengeToken, code, purpose }` (`purpose` = `"login"` | `"register"`). Em sucesso: login retorna `{ user }` + cookie de sessão; registro retorna **201** `{ user }`.
+- O cliente conclui a ação em `POST /auth/recaptcha-fallback`. No registro, reenvia a senha junto com `{ challengeToken, code, purpose }`; ela não é armazenada e existe apenas durante a requisição. Em sucesso: login retorna `{ user }` + cookie de sessão; registro retorna **201** `{ user }`.
 - Limites: no máximo `RECAPTCHA_FALLBACK_MAX_PER_HOUR` (3) códigos por e-mail/hora (contado no banco); código expira em `RECAPTCHA_FALLBACK_TTL_MINUTES` (10 min); no máximo `RECAPTCHA_FALLBACK_MAX_ATTEMPTS` (5) tentativas erradas antes de invalidar o challenge. Comparação do código é timing-safe; o código é salvo apenas como hash.
-- **Migração de conta é excluída do fallback**: como o `complete()` troca a senha do jogo de forma atômica (precisaria do texto puro), qualquer score não-`pass` no `POST /account-migration/start` bloqueia direto, preservando o comportamento anterior.
 
 ### Conta nova cria conta no jogo (GF)
 
 - No registro (`POST /auth/register`), o nome de usuário informado é o login do jogo (`mid`).
-- O backend cria primeiro a conta GF (`gf_ms.tb_user` + `gf_ls.accounts`), obtém o `idnum` gerado pelo banco e só então cria o usuário do site + o vínculo `game_accounts` (status `linked`), numa transação.
+- O backend cria primeiro a conta GF (`gf_ms.tb_user` + `gf_ls.accounts`), obtém o `idnum` e então cria usuário + vínculo `game_accounts` (status `linked`). Se a etapa local falhar, remove exatamente a conta GF recém-criada.
 - A senha do site é salva com Argon2id; a senha do jogo é salva como MD5 apenas nos bancos GF (compatibilidade de login no jogo). O site nunca guarda MD5.
 - `pvalues` inicial = 0. `idnum` é auto-gerado por `nextval('tb_user_idnum_seq')` no GF.
 - Login/`mid` duplicado no GF é bloqueado (sem sobrescrever). E-mail duplicado no site é bloqueado.
 - Se a criação GF falhar (banco GF indisponível), o registro falha com erro amigável e o usuário do site não é criado — sem estado inconsistente.
-- Controle por `GAME_ACCOUNT_CREATION_ENABLED` (padrão `true`). `false` é apenas para dev sem acesso ao GF: cria só o usuário do site e registra `REGISTER_CREATED_WITHOUT_GAME_ACCOUNT`. Não usar `false` em staging/produção.
+- Controle por `GAME_ACCOUNT_CREATION_ENABLED` (padrão `true`). `false` bloqueia novos registros; nunca cria usuário apenas no site.
 - Login no site continua por e-mail; login no jogo continua pelo `mid`/senha do jogo.
-- A compra de Unicoin continua bloqueada enquanto `emailVerifiedAt` estiver vazio (`403 EMAIL_NOT_VERIFIED`), tanto para conta nova quanto migrada.
-- Conta antiga continua usando `/atualizar-conta`: valida as credenciais antigas, **não cria nova conta GF**, e vincula a conta GF existente ao usuário do site.
+- A compra de Unicoin continua bloqueada enquanto `emailVerifiedAt` estiver vazio (`403 EMAIL_NOT_VERIFIED`).
 
 ## Rotas principais
 
@@ -367,8 +354,8 @@ Frontend:
 - `/verificar-email?token=...`
 - `/forgot-password`
 - `/reset-password?token=...`
-- `/atualizar-conta`
 - `/painel`
+- `/painel/seguranca`
 - `/painel/loja`
 - `/painel/recompensas`
 - `/dashboard`
@@ -390,6 +377,7 @@ Backend Auth:
 - `POST /auth/verify-email-code`
 - `POST /auth/forgot-password`
 - `POST /auth/reset-password`
+- `POST /auth/change-password`
 
 Backend Loja e Recompensas:
 
@@ -400,12 +388,6 @@ Backend Loja e Recompensas:
 - `GET /orders/:orderNumber/status`
 - `POST /orders`
 - `POST /webhooks/asaas`
-
-Backend Atualização de Conta Antiga:
-
-- `POST /api/account-migration/start`
-- `POST /api/account-migration/complete`
-- `GET /api/account-migration/status`
 
 ## Validação antes de avançar
 

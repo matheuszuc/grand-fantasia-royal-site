@@ -23,8 +23,7 @@ export type AuthUser = {
   emailVerified: boolean
 }
 
-// Purposes the reCAPTCHA e-mail fallback supports. Account migration is
-// intentionally excluded on the backend.
+// Purposes supported by the reCAPTCHA e-mail fallback.
 export type RecaptchaFallbackPurpose = 'login' | 'register'
 
 // Returned by login()/register() when the reCAPTCHA score is intermediate: the

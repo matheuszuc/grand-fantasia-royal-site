@@ -5,11 +5,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import AuthCard from '../components/auth/AuthCard'
 import AuthHeader from '../components/auth/AuthHeader'
 import FormError from '../components/auth/FormError'
+import PasswordRequirements from '../components/auth/PasswordRequirements'
 import PublicLayout from '../components/layout/PublicLayout'
 import Alert from '../components/ui/Alert'
 import LoadingButton from '../components/ui/LoadingButton'
 import PasswordInput from '../components/ui/PasswordInput'
 import { resetPasswordSchema } from '../features/auth/schemas/resetPasswordSchema'
+import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
 import { authApi } from '../features/auth/services/authApi'
 import type { ResetPasswordFormValues } from '../features/auth/types/authTypes'
 import { useTranslation } from '../i18n'
@@ -25,6 +27,7 @@ export default function ResetPassword() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    watch,
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
@@ -32,6 +35,14 @@ export default function ResetPassword() {
       confirmPassword: '',
     },
   })
+  const passwordStatus = getPasswordRuleStatus(watch('password') ?? '')
+  const passwordRules = [
+    { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
+    { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
+    { label: t.auth.passwordRuleLower, met: passwordStatus.lowercase },
+    { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
+    { label: t.auth.passwordRuleSpecial, met: passwordStatus.special },
+  ]
 
   async function onSubmit(values: ResetPasswordFormValues) {
     setMessage(undefined)
@@ -76,6 +87,7 @@ export default function ResetPassword() {
                 {...register('password')}
               />
               <FormError id="password-error" message={errors.password?.message} />
+              <PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} />
             </div>
 
             <div>

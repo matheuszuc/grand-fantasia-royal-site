@@ -48,7 +48,6 @@ model User {
   battlePassClaims          BattlePassClaim[]
   gameAccounts              GameAccount[]
   gameDeliveries            GameDelivery[]
-  accountMigrationAuditLogs AccountMigrationAuditLog[]
   adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
   adminApiKeys              AdminApiKey[]                  @relation("AdminApiKeyOwner")
   issuedAdminApiKeys        AdminApiKey[]                  @relation("AdminApiKeyIssuer")
@@ -942,9 +941,6 @@ model GameAccount {
   status                    String
   linkedAt                  DateTime? @map("linked_at")
   verifiedAt                DateTime? @map("verified_at")
-  migratedAt                DateTime? @map("migrated_at")
-  requiresEmailVerification Boolean   @default(true) @map("requires_email_verification")
-  requiresPasswordUpdate    Boolean   @default(true) @map("requires_password_update")
   createdAt                 DateTime  @default(now()) @map("created_at")
   updatedAt                 DateTime  @updatedAt @map("updated_at")
 
@@ -955,29 +951,10 @@ model GameAccount {
   @@map("game_accounts")
 }
 
-model LegacyAccountMigrationSession {
-  id               String    @id @default(uuid()) @db.Uuid
-  sessionTokenHash String    @unique @map("session_token_hash")
-  gameLogin        String    @map("game_login")
-  gameAccountId    String?   @map("game_account_id")
-  status           String
-  expiresAt        DateTime  @map("expires_at")
-  attempts         Int       @default(0)
-  ipHash           String?   @map("ip_hash")
-  userAgentHash    String?   @map("user_agent_hash")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  completedAt      DateTime? @map("completed_at")
-
-  @@index([sessionTokenHash])
-  @@index([gameLogin])
-  @@index([status, expiresAt])
-  @@map("legacy_account_migration_sessions")
-}
-
 // Temporary challenge for the reCAPTCHA e-mail fallback (intermediate score).
 // Holds the 6-digit code (hashed) and the data needed to finalize the original
-// action (login/register/account migration) once the code is validated. Not
-// tied to a User FK because register/migration have no user row yet.
+// login or registration action once the code is validated. Registration has no
+// user row yet, so the challenge is not tied to a User FK.
 model RecaptchaFallbackChallenge {
   id                 String   @id @default(uuid()) @db.Uuid
   challengeTokenHash String   @unique @map("challenge_token_hash")
@@ -996,27 +973,6 @@ model RecaptchaFallbackChallenge {
   @@index([email, createdAt])
   @@index([expiresAt])
   @@map("recaptcha_fallback_challenges")
-}
-
-model AccountMigrationAuditLog {
-  id        String   @id @default(uuid()) @db.Uuid
-  eventType String   @map("event_type")
-  success   Boolean
-  reason    String?
-  gameLogin String?  @map("game_login")
-  userId    String?  @map("user_id") @db.Uuid
-  ipHash    String?  @map("ip_hash")
-  userAgent String?  @map("user_agent")
-  metadata  Json?    @db.JsonB
-  createdAt DateTime @default(now()) @map("created_at")
-
-  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@index([eventType])
-  @@index([gameLogin])
-  @@index([userId])
-  @@index([createdAt])
-  @@map("account_migration_audit_logs")
 }
 
 model AdminAuditLog {

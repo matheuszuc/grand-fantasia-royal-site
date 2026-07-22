@@ -33,11 +33,16 @@ export class ApiTimeoutError extends Error {
 }
 
 const friendlyMessagesByCode: Record<string, string> = {
-  ACCOUNT_ALREADY_MIGRATED:
-    'Esta conta já foi atualizada. Acesse o site normalmente ou use a recuperação de senha.',
   BAD_REQUEST: 'Dados inválidos. Revise as informações e tente novamente.',
   CONFLICT: 'Não foi possível criar a conta com os dados informados.',
   CSRF_FAILED: 'Não foi possível concluir a ação. Atualize a página e tente novamente.',
+  CURRENT_PASSWORD_INVALID: 'A senha atual está incorreta.',
+  GAME_ACCOUNT_NOT_LINKED: 'Sua conta do site não está vinculada ao jogo. Contate o suporte.',
+  GAME_ACCOUNT_NOT_FOUND: 'A conta vinculada não foi encontrada no jogo. Contate o suporte.',
+  PASSWORD_SYNC_FAILED: 'Não foi possível sincronizar a senha entre o site e o jogo.',
+  PASSWORD_UPDATE_CONFLICT: 'Outra alteração de senha está em andamento. Tente novamente.',
+  PASSWORD_FORMAT_INVALID: 'A senha não atende aos requisitos de segurança.',
+  PASSWORD_CONFIRMATION_MISMATCH: 'A confirmação deve ser igual à nova senha.',
   FORBIDDEN: 'Acesso negado.',
   INTERNAL_SERVER_ERROR: 'Não foi possível concluir a ação. Tente novamente.',
   INVALID_CREDENTIALS: 'E-mail ou senha inválidos.',

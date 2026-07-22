@@ -1,12 +1,10 @@
 import { z } from 'zod'
 import { formMessages } from '../../../utils/formMessages'
-
-// GF-compatible: only lowercase letters a-z and digits 0-9, min 10 chars
-const passwordRegex = /^[a-z0-9]{10,64}$/
+import { PASSWORD_REGEX } from './passwordPolicy'
 
 export const resetPasswordSchema = z
   .object({
-    password: z.string().min(1, formMessages.requiredPassword).regex(passwordRegex, formMessages.passwordStrength),
+    password: z.string().min(1, formMessages.requiredPassword).regex(PASSWORD_REGEX, formMessages.passwordStrength),
     confirmPassword: z.string().min(1, 'Confirme a nova senha.'),
   })
   .refine((data) => data.password === data.confirmPassword, {

@@ -26,9 +26,6 @@ export class UsersService {
     return usersRepository.markEmailVerified(id, verifiedAt);
   }
 
-  updatePasswordAfterReset(id: string, passwordHash: string) {
-    return usersRepository.updatePasswordAfterReset(id, passwordHash);
-  }
 }
 
 export const usersService = new UsersService();
