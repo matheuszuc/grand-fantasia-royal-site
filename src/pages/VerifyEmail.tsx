@@ -4,11 +4,12 @@ import AuthCard from '../components/auth/AuthCard'
 import AuthHeader from '../components/auth/AuthHeader'
 import PublicLayout from '../components/layout/PublicLayout'
 import Alert from '../components/ui/Alert'
-import LoadingButton from '../components/ui/LoadingButton'
+import RoyalButton from '../components/ui/RoyalButton'
 import { authApi } from '../features/auth/services/authApi'
 import type { AuthApiResult } from '../features/auth/types/authTypes'
 import { useTranslation } from '../i18n'
 import { getApiErrorMessage } from '../services/api'
+import styles from './VerifyEmail.module.css'
 
 type VerifyEmailState = {
   email?: string
@@ -179,33 +180,38 @@ export default function VerifyEmail() {
                   />
                 </div>
 
-                <LoadingButton
-                  className="w-full"
+                <RoyalButton
+                  aria-busy={isConfirmingCode || undefined}
+                  block
+                  className={`${styles.verifyButton} ${styles.confirmButton}`}
                   disabled={!email || isConfirmingCode}
                   isLoading={isConfirmingCode}
                   loadingText={t.verifyEmail.submitting}
                   type="submit"
                 >
                   {t.verifyEmail.submit}
-                </LoadingButton>
+                </RoyalButton>
               </form>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Link className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-white/60 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20" to="/login">
+            <div className={styles.actionGrid}>
+              <Link className={`${styles.verifyButton} ${styles.loginButton}`} to="/login">
                 {t.verifyEmail.backToLogin}
               </Link>
               {verificationStatus !== 'success' && (
-                <LoadingButton
-                  className="w-full"
+                <RoyalButton
+                  aria-busy={isSending || undefined}
+                  block
+                  className={`${styles.verifyButton} ${styles.resendButton}`}
                   disabled={cooldown > 0 || !email}
                   isLoading={isSending}
                   loadingText={t.verifyEmail.resending}
                   onClick={handleResend}
                   type="button"
+                  variant="ghost"
                 >
                   {cooldown > 0 ? `${t.verifyEmail.resendIn} ${cooldown}s` : t.verifyEmail.resend}
-                </LoadingButton>
+                </RoyalButton>
               )}
             </div>
           </div>
