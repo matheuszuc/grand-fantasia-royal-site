@@ -10,7 +10,6 @@ import type {
   RegisterFormValues,
   ResetPasswordFormValues,
 } from '../types/authTypes'
-import type { ChangePasswordFormValues } from '../schemas/changePasswordSchema'
 
 type AuthUserResponse = {
   user: AuthUser
@@ -153,14 +152,6 @@ export const authApi = {
     return toResult(response, 'Senha redefinida com sucesso.')
   },
 
-  async changePassword(payload: ChangePasswordFormValues) {
-    const response = await apiRequest<SuccessResponse>('/auth/change-password', {
-      method: 'POST',
-      csrf: true,
-      body: payload,
-    })
-    return toResult(response, 'Senha alterada no site e no jogo.')
-  },
 }
 
 export async function loginUser(payload: LoginFormValues): Promise<AuthApiResult> {

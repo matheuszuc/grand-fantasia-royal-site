@@ -57,16 +57,12 @@ export type Translations = {
     confirmLabel: string; confirmPlaceholder: string; submit: string
     submitting: string; backToLogin: string; invalidToken: string
   }
-  changePassword: {
-    title: string; subtitle: string; currentLabel: string; newLabel: string
-    confirmLabel: string; submit: string; submitting: string; success: string
-  }
   panel: {
     validating: string; playerArea: string; userPanel: string; logout: string
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; rewards: string; dailyLogin: string
-      battlePass: string; integrations: string; security: string; wiki: string; support: string
+      battlePass: string; integrations: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -279,7 +275,7 @@ const ptBR: Translations = {
     confirmNewPasswordPlaceholder: 'Repita a nova senha',
     recaptchaRequired: 'Confirme o reCAPTCHA antes de continuar.',
     passwordRequirements: 'Requisitos da senha',
-    passwordRuleMin: 'Mínimo de 10 caracteres',
+    passwordRuleMin: 'Entre 10 e 20 caracteres',
     passwordRuleUpper: 'Pelo menos uma letra maiúscula (A-Z)',
     passwordRuleLower: 'Pelo menos uma letra minúscula (a-z)',
     passwordRuleNumber: 'Pelo menos um número (0-9)',
@@ -380,17 +376,6 @@ const ptBR: Translations = {
     invalidToken: 'Token inválido ou expirado.',
   },
 
-  changePassword: {
-    title: 'Segurança da conta',
-    subtitle: 'Altere uma única senha para acessar o site e o jogo.',
-    currentLabel: 'Senha atual',
-    newLabel: 'Nova senha',
-    confirmLabel: 'Confirmar nova senha',
-    submit: 'Alterar senha',
-    submitting: 'Sincronizando...',
-    success: 'Senha alterada no site e no jogo. Entre novamente.',
-  },
-
   panel: {
     validating: 'Validando sessao...',
     playerArea: 'Area do jogador',
@@ -405,7 +390,6 @@ const ptBR: Translations = {
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
       integrations: 'Integracoes',
-      security: 'Seguranca',
       wiki: 'Wiki Royal',
       support: 'Suporte',
     },
@@ -884,7 +868,7 @@ const ptBR: Translations = {
     emailRequired: 'E-mail obrigatório.',
     emailInvalid: 'Digite um e-mail válido.',
     passwordRequired: 'Senha obrigatória.',
-    passwordStrength: 'A senha deve ter no mínimo 10 caracteres, com letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos.',
+    passwordStrength: 'A senha deve ter entre 10 e 20 caracteres, com letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos.',
     passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
     username: 'Nome de usuário deve ter de 3 a 20 caracteres e conter apenas letras sem acento e números.',
   },

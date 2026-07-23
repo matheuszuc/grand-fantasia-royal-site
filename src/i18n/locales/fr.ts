@@ -45,7 +45,7 @@ const fr: Translations = {
     confirmNewPasswordPlaceholder: 'RÃƒÂ©pÃƒÂ©tez le nouveau mot de passe',
     recaptchaRequired: 'Veuillez complÃƒÂ©ter le reCAPTCHA avant de continuer.',
     passwordRequirements: 'Exigences du mot de passe',
-    passwordRuleMin: 'Au moins 10 caractères',
+    passwordRuleMin: 'Entre 10 et 20 caractères',
     passwordRuleUpper: 'Au moins une lettre majuscule (A-Z)',
     passwordRuleLower: 'Au moins une lettre minuscule (a-z)',
     passwordRuleNumber: 'Au moins un chiffre (0-9)',
@@ -146,17 +146,6 @@ const fr: Translations = {
     invalidToken: 'Token invalide ou expirÃƒÂ©.',
   },
 
-  changePassword: {
-    title: 'Sécurité du compte',
-    subtitle: 'Modifiez le mot de passe unique utilisé pour le site et le jeu.',
-    currentLabel: 'Mot de passe actuel',
-    newLabel: 'Nouveau mot de passe',
-    confirmLabel: 'Confirmer le nouveau mot de passe',
-    submit: 'Modifier le mot de passe',
-    submitting: 'Synchronisation...',
-    success: 'Mot de passe modifié sur le site et dans le jeu. Reconnectez-vous.',
-  },
-
   panel: {
     validating: 'Validation de la session...',
     playerArea: 'Espace joueur',
@@ -171,7 +160,6 @@ const fr: Translations = {
       dailyLogin: 'Connexion Quotidienne',
       battlePass: 'Passe de Bataille',
       integrations: 'Integrations',
-      security: 'Securite',
       wiki: 'Wiki Royal',
       support: 'Support',
     },
@@ -665,7 +653,7 @@ const fr: Translations = {
     emailRequired: "L'e-mail est obligatoire.",
     emailInvalid: 'Entrez un e-mail valide.',
     passwordRequired: 'Le mot de passe est obligatoire.',
-    passwordStrength: 'Le mot de passe doit contenir au moins 10 caractères, avec une majuscule, une minuscule, un chiffre et @ ou !. Aucun autre symbole n’est autorisé.',
+    passwordStrength: 'Le mot de passe doit contenir entre 10 et 20 caractères, avec une majuscule, une minuscule, un chiffre et @ ou !. Aucun autre symbole n’est autorisé.',
     passwordConfirmation: 'La confirmation du mot de passe doit correspondre au mot de passe.',
     username: "Le nom d'utilisateur doit comporter entre 3 et 20 caractÃƒÂ¨res et contenir uniquement des lettres sans accent et des chiffres.",
   },
