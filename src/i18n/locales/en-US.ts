@@ -45,7 +45,7 @@ const enUS: Translations = {
     confirmNewPasswordPlaceholder: 'Repeat new password',
     recaptchaRequired: 'Please complete the reCAPTCHA before continuing.',
     passwordRequirements: 'Password requirements',
-    passwordRuleMin: 'At least 10 characters',
+    passwordRuleMin: 'Between 10 and 20 characters',
     passwordRuleUpper: 'At least one uppercase letter (A-Z)',
     passwordRuleLower: 'At least one lowercase letter (a-z)',
     passwordRuleNumber: 'At least one number (0-9)',
@@ -146,17 +146,6 @@ const enUS: Translations = {
     invalidToken: 'Invalid or expired token.',
   },
 
-  changePassword: {
-    title: 'Account security',
-    subtitle: 'Change the single password used for the website and the game.',
-    currentLabel: 'Current password',
-    newLabel: 'New password',
-    confirmLabel: 'Confirm new password',
-    submit: 'Change password',
-    submitting: 'Synchronizing...',
-    success: 'Password changed on the website and in the game. Sign in again.',
-  },
-
   panel: {
     validating: 'Validating session...',
     playerArea: 'Player area',
@@ -171,7 +160,6 @@ const enUS: Translations = {
       dailyLogin: 'Daily Login',
       battlePass: 'Battle Pass',
       integrations: 'Integrations',
-      security: 'Security',
       wiki: 'Wiki Royal',
       support: 'Support',
     },
@@ -707,7 +695,7 @@ const enUS: Translations = {
     emailRequired: 'Email is required.',
     emailInvalid: 'Enter a valid email.',
     passwordRequired: 'Password is required.',
-    passwordStrength: 'Password must be at least 10 characters long and include an uppercase letter, a lowercase letter, a number, and @ or !. No other symbols are allowed.',
+    passwordStrength: 'Password must be between 10 and 20 characters long and include an uppercase letter, a lowercase letter, a number, and @ or !. No other symbols are allowed.',
     passwordConfirmation: 'Password confirmation must match the password.',
     username: 'Username must be 3-20 characters and contain only unaccented letters and numbers.',
   },
