@@ -1,0 +1,115 @@
+.actionGrid {
+  display: grid;
+  gap: 12px;
+}
+
+.verifyButton {
+  min-height: 48px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px;
+  padding: 12px 20px;
+  font-size: 0.875rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    filter 180ms ease,
+    transform 180ms ease;
+}
+
+.verifyButton:focus-visible {
+  outline: 2px solid var(--gfr-color-crystal-300);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(53, 185, 255, 0.18);
+}
+
+.verifyButton:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.confirmButton {
+  border: 1px solid rgba(232, 197, 110, 0.82);
+  background: var(--gfr-gradient-gold);
+  color: var(--gfr-color-ink);
+  box-shadow:
+    0 0 0 1px rgba(244, 215, 132, 0.34),
+    0 14px 28px rgba(215, 168, 62, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.confirmButton:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(244, 215, 132, 0.48),
+    0 18px 34px rgba(215, 168, 62, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+
+.confirmButton:disabled,
+.resendButton:disabled {
+  border-color: rgba(232, 197, 110, 0.34);
+  background: rgba(7, 17, 31, 0.9);
+  color: var(--gfr-color-silver-300);
+  box-shadow: inset 0 0 0 1px rgba(244, 247, 251, 0.04);
+  cursor: not-allowed;
+  filter: none;
+  opacity: 0.78;
+  transform: none;
+}
+
+.confirmButton:disabled span[aria-hidden='true'],
+.resendButton:disabled span[aria-hidden='true'] {
+  border-color: rgba(244, 247, 251, 0.28) !important;
+  border-top-color: var(--gfr-color-gold-400) !important;
+}
+
+.loginButton {
+  border: 1px solid rgba(201, 211, 223, 0.5);
+  background: rgba(16, 39, 68, 0.56);
+  color: var(--gfr-color-white-soft);
+  box-shadow: inset 0 1px 0 rgba(244, 247, 251, 0.08);
+}
+
+.loginButton:hover {
+  border-color: rgba(244, 247, 251, 0.68);
+  background: rgba(244, 247, 251, 0.12);
+  color: var(--gfr-color-white-soft);
+  box-shadow:
+    0 10px 24px rgba(5, 10, 19, 0.24),
+    inset 0 1px 0 rgba(244, 247, 251, 0.12);
+}
+
+.resendButton {
+  border: 1px solid rgba(232, 197, 110, 0.58);
+  background: rgba(7, 17, 31, 0.82);
+  color: var(--gfr-color-white-soft);
+  box-shadow: inset 0 1px 0 rgba(244, 247, 251, 0.06);
+}
+
+.resendButton:hover:not(:disabled) {
+  border-color: rgba(232, 197, 110, 0.78);
+  background: rgba(215, 168, 74, 0.16);
+  color: var(--gfr-color-white-soft);
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 26px rgba(5, 10, 19, 0.22),
+    inset 0 1px 0 rgba(244, 247, 251, 0.12);
+}
+
+@media (min-width: 640px) {
+  .actionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
