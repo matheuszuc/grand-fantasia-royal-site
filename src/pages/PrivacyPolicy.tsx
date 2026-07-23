@@ -5,7 +5,7 @@ const sections = [
   {
     title: 'Dados coletados no cadastro',
     content:
-      'Durante o cadastro, o Grand Fantasia Royal poderá solicitar informações como nome de usuário, e-mail e senha. Esses dados são necessários para identificação da conta e acesso aos recursos da plataforma.',
+      'Durante o cadastro, o GF Royal poderá solicitar informações como nome de usuário, e-mail e senha. Esses dados são necessários para identificação da conta e acesso aos recursos da plataforma.',
   },
 {
     title: 'Dados de pagamento',
@@ -60,12 +60,12 @@ const sections = [
   {
     title: 'Alterações na política',
     content:
-      'Esta política poderá ser atualizada para refletir melhorias, novas funcionalidades, ajustes legais ou mudanças na operação do Grand Fantasia Royal.',
+      'Esta política poderá ser atualizada para refletir melhorias, novas funcionalidades, ajustes legais ou mudanças na operação do GF Royal.',
   },
   {
     title: 'Contato e suporte',
     content:
-      'Dúvidas sobre privacidade, segurança ou tratamento de dados poderão ser enviadas pelos canais oficiais de suporte do Grand Fantasia Royal.',
+      'Dúvidas sobre privacidade, segurança ou tratamento de dados poderão ser enviadas pelos canais oficiais de suporte do GF Royal.',
   },
 ]
 
@@ -76,7 +76,7 @@ export default function PrivacyPolicy() {
     <PublicLayout>
       <main className="legal-page">
         <section className="legal-hero">
-          <p className="legal-kicker">Grand Fantasia Royal</p>
+          <p className="legal-kicker">GF Royal</p>
           <h1>Política de Privacidade</h1>
           <p>
             Esta política explica, de forma inicial, como dados e informações poderão ser tratados para

@@ -5,7 +5,7 @@ const sections = [
   {
     title: 'Aceitação dos termos',
     content:
-      'Ao criar uma conta ou utilizar o Grand Fantasia Royal, o usuário declara que leu, compreendeu e concorda com estas condições de uso. Caso não concorde, não deve utilizar os recursos da plataforma.',
+      'Ao criar uma conta ou utilizar o GF Royal, o usuário declara que leu, compreendeu e concorda com estas condições de uso. Caso não concorde, não deve utilizar os recursos da plataforma.',
   },
   {
     title: 'Criação de conta',
@@ -25,7 +25,7 @@ const sections = [
   {
     title: 'Uso permitido da plataforma',
     content:
-      'A plataforma deve ser utilizada para fins lícitos, respeitando outros usuários, a equipe do Grand Fantasia Royal e a integridade dos serviços oferecidos.',
+      'A plataforma deve ser utilizada para fins lícitos, respeitando outros usuários, a equipe do GF Royal e a integridade dos serviços oferecidos.',
   },
   {
     title: 'Condutas proibidas',
@@ -35,7 +35,7 @@ const sections = [
   {
     title: 'Integração futura com jogo/chat',
     content:
-      'O Grand Fantasia Royal poderá se conectar a recursos de jogo, chat e comunidade em etapas futuras. Essas funcionalidades poderão ter regras próprias, comunicadas de forma clara quando forem disponibilizadas.',
+      'O GF Royal poderá se conectar a recursos de jogo, chat e comunidade em etapas futuras. Essas funcionalidades poderão ter regras próprias, comunicadas de forma clara quando forem disponibilizadas.',
   },
   {
     title: 'Compras, recompensas e créditos futuros',
@@ -55,7 +55,7 @@ const sections = [
   {
     title: 'Contato e suporte',
     content:
-      'Dúvidas, solicitações e comunicações relacionadas ao uso da plataforma poderão ser encaminhadas pelos canais oficiais de suporte do Grand Fantasia Royal.',
+      'Dúvidas, solicitações e comunicações relacionadas ao uso da plataforma poderão ser encaminhadas pelos canais oficiais de suporte do GF Royal.',
   },
 ]
 
@@ -66,10 +66,10 @@ export default function TermsOfUse() {
     <PublicLayout>
       <main className="legal-page">
         <section className="legal-hero">
-          <p className="legal-kicker">Grand Fantasia Royal</p>
+          <p className="legal-kicker">GF Royal</p>
           <h1>Termos de Uso</h1>
           <p>
-            Estas condições apresentam as regras iniciais para uso do Grand Fantasia Royal e servem como base
+            Estas condições apresentam as regras iniciais para uso do GF Royal e servem como base
             para uma experiência segura, clara e respeitosa.
           </p>
           <div className="legal-actions">

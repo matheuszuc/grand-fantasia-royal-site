@@ -1819,7 +1819,7 @@ button {
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
-/* Grand Fantasia Royal foundation */
+/* GF Royal foundation */
 body { background: var(--gfr-gradient-page); color: var(--gfr-color-white-soft); font-family: var(--gfr-font-body); }
 button, input, textarea, select { font: inherit; }
 .gfr-header { position: fixed; inset: 0 0 auto; z-index: 60; padding: 14px 16px; pointer-events: none; }
