@@ -1,7 +1,7 @@
 ﻿import { royalTokens } from './tokens'
 export const royalTheme = {
-  name: 'Grand Fantasia Royal',
+  name: 'GF Royal',
   tokens: royalTokens,
-  brand: { name: 'Grand Fantasia Royal', shortName: 'GFR', tagline: 'Uma jornada real de fantasia MMORPG.' },
+  brand: { name: 'GF Royal', shortName: 'GFR', tagline: 'Uma jornada real de fantasia MMORPG.' },
 } as const
 export type RoyalTheme = typeof royalTheme

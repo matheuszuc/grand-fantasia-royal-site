@@ -15,7 +15,7 @@ export default function Download() {
           <p className="legal-kicker">Cliente do servidor</p>
           <h1>Download</h1>
           <p>
-            Baixe o cliente do Grand Fantasia Royal. Escolha um dos servidores abaixo (espelhos
+            Baixe o GF Royal Launcher. Escolha um dos servidores abaixo (espelhos
             alternativos) caso um esteja lento ou fora do ar. O arquivo fica hospedado no
             Google Drive e não é armazenado neste repositório.
           </p>

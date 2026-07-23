@@ -34,8 +34,7 @@ export default function LandingPage() {
         </div>
 
         <h1 className={styles.wordmark} id="landing-title">
-          Grand Fantasia
-          <span>Royal</span>
+          GF Royal
         </h1>
 
         <p className={styles.tagline}>{'Um novo reino aguarda por voc\u00ea.'}</p>
@@ -43,7 +42,7 @@ export default function LandingPage() {
         <LandingActions isAuthenticated={isAuthenticated} isLoading={isLoading} />
       </section>
 
-      <footer className={styles.footer}>{'\u00a9 Grand Fantasia Royal'}</footer>
+      <footer className={styles.footer}>{`\u00a9 ${BRAND.name}`}</footer>
     </main>
   )
 }

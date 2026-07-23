@@ -1,0 +1,17 @@
+{
+  "name": "GF Royal",
+  "short_name": "GF Royal",
+  "description": "Portal oficial do GF Royal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050710",
+  "theme_color": "#0a0e1f",
+  "icons": [
+    {
+      "src": "/assets/branding/gf-royal-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

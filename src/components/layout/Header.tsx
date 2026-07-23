@@ -24,9 +24,9 @@ export default function Header() {
   return (
     <header className="gfr-header">
       <div className="gfr-header-inner">
-        <Link to="/" className="gfr-brand" aria-label="Ir para a página inicial Grand Fantasia Royal">
+        <Link to="/" className="gfr-brand" aria-label={`Ir para a página inicial ${BRAND.name}`}>
           <img className="gfr-brand-logo" src={BRAND.logo} alt="" />
-          <span className="gfr-brand-text">Grand Fantasia Royal</span>
+          <span className="gfr-brand-text">{BRAND.name}</span>
         </Link>
         <nav aria-label="Menu principal" className="gfr-header-nav">
           {publicNav}
@@ -49,7 +49,7 @@ export default function Header() {
       {isDrawerOpen && (
         <div className="gfr-mobile-drawer" role="dialog" aria-modal="true" aria-label="Menu mobile">
           <div className="gfr-mobile-panel">
-            <div className="gfr-mobile-head"><span className="gfr-brand-text">Grand Fantasia Royal</span><IconButton icon="close" label="Fechar menu" onClick={() => setIsDrawerOpen(false)} /></div>
+            <div className="gfr-mobile-head"><span className="gfr-brand-text">{BRAND.name}</span><IconButton icon="close" label="Fechar menu" onClick={() => setIsDrawerOpen(false)} /></div>
             <nav className="gfr-mobile-nav" aria-label="Menu mobile principal">
               {publicNav}
               <a href={supportDiscordUrl} rel="noopener noreferrer" target="_blank">{t.nav.discord}</a>

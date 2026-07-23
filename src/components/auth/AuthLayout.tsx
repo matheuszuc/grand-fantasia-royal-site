@@ -21,7 +21,6 @@ export default function AuthLayout({
       <header className={styles.header}>
         <Link className={styles.brand} to="/" aria-label={`Voltar para o inicio - ${BRAND.name}`}>
           <img src={BRAND.logo} alt="" />
-          <span>{BRAND.name}</span>
         </Link>
         <Link className={styles.homeLink} to="/">
           Voltar para o inicio
@@ -31,7 +30,6 @@ export default function AuthLayout({
       <section className={styles.visual} aria-hidden="true">
         <div className={styles.visualCopy}>
           <img src={BRAND.logo} alt="" />
-          <p>{BRAND.name}</p>
           <h2>{title}</h2>
           <span>{subtitle}</span>
           <i />

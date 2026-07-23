@@ -8,7 +8,7 @@ export default function Footer() {
     <footer className="gfr-footer">
       <div className="gfr-footer-inner">
         <div>
-          <Link className="gfr-footer-brand" to="/"><img className="gfr-brand-logo" src={BRAND.logo} alt="" /><span>Grand Fantasia Royal</span></Link>
+          <Link className="gfr-footer-brand" to="/"><img className="gfr-brand-logo" src={BRAND.logo} alt="" /><span>{BRAND.name}</span></Link>
           <p>Portal oficial premium para sua jornada MMORPG.</p>
         </div>
         <nav className="gfr-footer-nav" aria-label="Links institucionais">

@@ -130,7 +130,7 @@ export default function WikiRoyal() {
         <ContextBackLink className={styles.backLink} />
         <p>Wiki Royal</p>
         <h1 id="wiki-title">Wiki Royal</h1>
-        <span>Explore todos os itens do Grand Fantasia Royal.</span>
+        <span>Explore todos os itens do GF Royal Wiki.</span>
       </section>
 
       <section className={styles.filters} aria-label="Filtros da Wiki Royal">
