@@ -16,17 +16,10 @@ export type GameAccountIdentity = {
 };
 
 export type GamePasswordSnapshot = GameAccountIdentity & {
-  accountPassword: string | null;
-  userPassword: string | null;
+  accountPasswordHash: string | null;
+  userPasswordHash: string | null;
   userPwdHash: string | null;
 };
-
-export type GamePasswordValues = {
-  plainText: string;
-  md5: string;
-};
-
-export type GamePasswordPair = GamePasswordValues;
 
 function isGfDatabaseConfigured() {
   return Boolean(env.GF_DB_HOST && env.GF_DB_USER && env.GF_DB_PASSWORD);
@@ -66,22 +59,12 @@ export function createGamePasswordHash(password: string) {
   return createHash("md5").update(password, "utf8").digest("hex");
 }
 
-export function createGamePasswordValues(password: string): GamePasswordValues {
-  return {
-    plainText: password,
-    md5: createGamePasswordHash(password)
-  };
-}
-
-export function createGamePasswordPair(password: string): GamePasswordPair {
-  return createGamePasswordValues(password);
-}
 
 export class GameAccountService {
   private gamePool: pg.Pool | null = null;
   private accountPool: pg.Pool | null = null;
 
-  async createAccount(input: { gameLogin: string; password: GamePasswordValues }) {
+  async createAccount(input: { gameLogin: string; passwordHash: string }) {
     const existing = await this.findAccountIdentity(input.gameLogin);
     if (existing) {
       throw new AppError(409, "CONFLICT", "Este login ja existe no jogo.");
@@ -100,9 +83,9 @@ export class GameAccountService {
 
       const userResult = await gameClient.query<{ mid: string; idnum: number }>(
         `INSERT INTO tb_user (mid, password, pwd, pvalues)
-         VALUES ($1, $2, $3, 0)
+         VALUES ($1, $2, $2, 0)
          RETURNING mid, idnum`,
-        [input.gameLogin, input.password.plainText, input.password.md5]
+        [input.gameLogin, input.passwordHash]
       );
       const created = userResult.rows[0];
       if (!created) throw new AppError(503, "PASSWORD_SYNC_FAILED", integrationUnavailableMessage);
@@ -111,7 +94,7 @@ export class GameAccountService {
       await accountClient.query(
         `INSERT INTO accounts (id, username, password, realname)
          VALUES ($1, $2, $3, $2)`,
-        [created.idnum, input.gameLogin, input.password.plainText]
+        [created.idnum, input.gameLogin, input.passwordHash]
       );
 
       commitStarted = true;
@@ -170,38 +153,38 @@ export class GameAccountService {
 
       return {
         ...identity,
-        userPassword: user.password,
+        userPasswordHash: user.password,
         userPwdHash: user.pwd,
-        accountPassword: account.password
+        accountPasswordHash: account.password
       };
     } catch (error) {
       throw toGameIntegrationError(error, "getPasswordSnapshot");
     }
   }
 
-  async updatePassword(snapshot: GamePasswordSnapshot, newPassword: GamePasswordValues) {
-    await this.writePasswords(snapshot, {
-      accountPassword: newPassword.plainText,
-      userPassword: newPassword.plainText,
-      userPwdHash: newPassword.md5
+  async updatePasswordHash(snapshot: GamePasswordSnapshot, newPasswordHash: string) {
+    await this.writePasswordHashes(snapshot, {
+      accountPasswordHash: newPasswordHash,
+      userPasswordHash: newPasswordHash,
+      userPwdHash: newPasswordHash
     });
   }
 
-  async restorePassword(snapshot: GamePasswordSnapshot, expectedCurrentPassword: GamePasswordValues) {
-    await this.writePasswords(
+  async restorePasswordHashes(snapshot: GamePasswordSnapshot, expectedCurrentHash: string) {
+    await this.writePasswordHashes(
       {
         ...snapshot,
-        accountPassword: expectedCurrentPassword.plainText,
-        userPassword: expectedCurrentPassword.plainText,
-        userPwdHash: expectedCurrentPassword.md5
+        accountPasswordHash: expectedCurrentHash,
+        userPasswordHash: expectedCurrentHash,
+        userPwdHash: expectedCurrentHash
       },
       snapshot
     );
   }
 
-  private async writePasswords(
+  private async writePasswordHashes(
     expected: GamePasswordSnapshot,
-    next: Pick<GamePasswordSnapshot, "accountPassword" | "userPassword" | "userPwdHash">
+    next: Pick<GamePasswordSnapshot, "accountPasswordHash" | "userPasswordHash" | "userPwdHash">
   ) {
     let gameClient: pg.PoolClient | null = null;
     let accountClient: pg.PoolClient | null = null;
@@ -220,11 +203,11 @@ export class GameAccountService {
            AND password IS NOT DISTINCT FROM $5
            AND pwd IS NOT DISTINCT FROM $6`,
         [
-          next.userPassword,
+          next.userPasswordHash,
           next.userPwdHash,
           expected.gameLogin,
           expected.gameAccountId,
-          expected.userPassword,
+          expected.userPasswordHash,
           expected.userPwdHash
         ]
       );
@@ -233,7 +216,7 @@ export class GameAccountService {
          SET password = $1
          WHERE username = $2 AND id = $3
            AND password IS NOT DISTINCT FROM $4`,
-        [next.accountPassword, expected.gameLogin, expected.gameAccountId, expected.accountPassword]
+        [next.accountPasswordHash, expected.gameLogin, expected.gameAccountId, expected.accountPasswordHash]
       );
 
       if (gameResult.rowCount !== 1 || accountResult.rowCount !== 1) {
@@ -254,11 +237,11 @@ export class GameAccountService {
                AND password IS NOT DISTINCT FROM $5
                AND pwd IS NOT DISTINCT FROM $6`,
             [
-              expected.userPassword,
+              expected.userPasswordHash,
               expected.userPwdHash,
               expected.gameLogin,
               expected.gameAccountId,
-              next.userPassword,
+              next.userPasswordHash,
               next.userPwdHash
             ]
           ),
@@ -267,24 +250,24 @@ export class GameAccountService {
              WHERE username = $2 AND id = $3
                AND password IS NOT DISTINCT FROM $4`,
             [
-              expected.accountPassword,
+              expected.accountPasswordHash,
               expected.gameLogin,
               expected.gameAccountId,
-              next.accountPassword
+              next.accountPasswordHash
             ]
           )
         ]);
 
         const restored = await this.getPasswordSnapshot(expected);
         if (
-          restored.userPassword !== expected.userPassword ||
+          restored.userPasswordHash !== expected.userPasswordHash ||
           restored.userPwdHash !== expected.userPwdHash ||
-          restored.accountPassword !== expected.accountPassword
+          restored.accountPasswordHash !== expected.accountPasswordHash
         ) {
           throw new AppError(503, "PASSWORD_SYNC_FAILED", "Falha critica na compensacao da senha do jogo.");
         }
       }
-      throw toGameIntegrationError(error, "writePasswords");
+      throw toGameIntegrationError(error, "writePasswordHashes");
     } finally {
       gameClient?.release();
       accountClient?.release();
