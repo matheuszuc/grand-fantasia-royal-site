@@ -2,11 +2,13 @@ import { z } from "zod";
 
 export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@!])[A-Za-z\d@!]{10,20}$/;
 
+export function validatePasswordPolicy(password: string) {
+  return PASSWORD_REGEX.test(password);
+}
+
+export const passwordPolicyErrorMessage =
+  "A senha deve conter letra maiuscula, letra minuscula, numero e @ ou !. Outros simbolos nao sao permitidos.";
+
 export const gfCompatiblePasswordSchema = z
   .string()
-  .min(10, "A senha deve ter no mínimo 10 caracteres.")
-  .max(20, "A senha deve ter no máximo 20 caracteres.")
-  .regex(
-    PASSWORD_REGEX,
-    "A senha deve conter letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos."
-  );
+  .refine((password) => validatePasswordPolicy(password), passwordPolicyErrorMessage);

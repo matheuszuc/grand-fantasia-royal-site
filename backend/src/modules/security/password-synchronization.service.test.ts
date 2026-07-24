@@ -7,6 +7,8 @@ import {
   createGamePasswordValues
 } from "../game-account/game-account.service.js";
 import { changePasswordSchema, registerSchema, resetPasswordSchema } from "../auth/auth.schemas.js";
+import { passwordService } from "./password.service.js";
+import { validatePasswordPolicy } from "./password-policy.js";
 import { runCompensatedUpdate } from "./password-synchronization.service.js";
 
 test("MD5 do jogo usa hexadecimal de 32 caracteres", () => {
@@ -21,22 +23,64 @@ test("mapeia senha em texto e MD5 para colunas distintas do jogo", () => {
   });
 });
 
-test("schemas oficiais compartilham a mesma politica de senha", () => {
-  const valid = "Royal@2026";
-  const invalid = ["royal2026", "ROYAL2026", "Royal2026", "Royal#2026"];
+test("politica oficial aceita senhas validas", () => {
+  assert.equal(validatePasswordPolicy("Royal@2026"), true);
+  assert.equal(validatePasswordPolicy("Fantasia!123"), true);
+  assert.equal(validatePasswordPolicy("MeuRoyal@1"), true);
+});
 
+test("politica oficial rejeita senhas sem requisitos obrigatorios", () => {
+  assert.equal(validatePasswordPolicy("teste12345"), false);
+  assert.equal(validatePasswordPolicy("royal2026"), false);
+  assert.equal(validatePasswordPolicy("ROYAL2026"), false);
+  assert.equal(validatePasswordPolicy("RoyalSenha!"), false);
+  assert.equal(validatePasswordPolicy("Royal2026"), false);
+  assert.equal(validatePasswordPolicy("Royal#2026"), false);
+  assert.equal(validatePasswordPolicy("Royal 2026"), false);
+  assert.equal(validatePasswordPolicy("Roy@2026"), false);
+  assert.equal(validatePasswordPolicy("Royal@2026Royal@2026A"), false);
+});
+
+test("schemas de autenticacao compartilham a politica oficial", () => {
+  const valid = "Royal@2026";
+
+  assert.equal(registerSchema.safeParse({
+    name: "player1",
+    email: "player@example.org",
+    password: "teste12345"
+  }).success, false);
   assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: valid }).success, true);
   assert.equal(resetPasswordSchema.safeParse({ token: "x".repeat(32), password: valid }).success, true);
   assert.equal(changePasswordSchema.safeParse({ currentPassword: "Old@2026aa", newPassword: valid, confirmPassword: valid }).success, true);
+});
 
-  for (const password of invalid) {
-    assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password }).success, false);
+test("registro continua usando Argon2id no banco do site", async () => {
+  const hash = await passwordService.hashPassword("Royal@2026");
+
+  assert.match(hash, /^\$argon2id\$/);
+  assert.equal(await passwordService.verifyPassword(hash, "Royal@2026"), true);
+});
+
+test("validacao e hash nao registram senha, MD5 ou hash moderno", async () => {
+  const captured: unknown[][] = [];
+  const originalInfo = console.info;
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  const capture = (...args: unknown[]) => { captured.push(args); };
+
+  console.info = capture;
+  console.warn = capture;
+  console.error = capture;
+  try {
+    validatePasswordPolicy("Royal@2026");
+    await passwordService.hashPassword("Royal@2026");
+  } finally {
+    console.info = originalInfo;
+    console.warn = originalWarn;
+    console.error = originalError;
   }
 
-  const maxLength = "Royal@2026abcdefghij";
-  assert.equal(maxLength.length, 20);
-  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: maxLength }).success, true);
-  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: `${maxLength}k` }).success, false);
+  assert.deepEqual(captured, []);
 });
 
 test("nao compensa quando jogo e site sao atualizados", async () => {

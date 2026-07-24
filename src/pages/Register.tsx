@@ -123,7 +123,7 @@ export default function Register() {
   const passwordStatus = getPasswordRuleStatus(passwordValue)
   const termsAccepted = watch('terms')
   const passwordRules = [
-    { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
+    { label: t.auth.passwordRuleMin, met: passwordStatus.withinLength },
     { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
     { label: t.auth.passwordRuleLower, met: passwordStatus.lowercase },
     { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
