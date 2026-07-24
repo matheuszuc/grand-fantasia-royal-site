@@ -7,7 +7,6 @@ import {
   getBattlePassStatus,
   startBattlePass,
 } from '../features/battle-pass/battlePassApi'
-import { createBattlePassPreviewRewards } from '../features/battle-pass/data/battlePassSeasonPreview'
 import { connectDiscord } from '../features/integrations/discordIntegrationApi'
 import type {
   BattlePassReward,
@@ -28,46 +27,6 @@ function getSeasonName(status: BattlePassStatus | null) {
   }).format(date)
 }
 
-function hasCompleteRewards(rewards: BattlePassReward[]) {
-  return rewards.length >= 25
-}
-
-function applyPreviewState(reward: BattlePassReward, status: BattlePassStatus | null): BattlePassReward {
-  if (!status) return reward
-
-  const discordLinked = status.requirements.discordLinked
-  const gameAccountLinked = status.requirements.gameAccountLinked
-  const started = status.started
-  const reachedLevel = reward.level <= status.progress.currentLevel
-  const premiumRequired = reward.track === 'premium' && !status.premiumActive
-
-  if (!gameAccountLinked) {
-    return { ...reward, state: 'locked', claimBlockedReason: 'game-account-required' }
-  }
-
-  if (!discordLinked) {
-    return {
-      ...reward,
-      state: premiumRequired ? 'premium-required' : reachedLevel ? 'available' : 'locked',
-      claimBlockedReason: 'discord-required',
-    }
-  }
-
-  if (!started) {
-    return { ...reward, state: premiumRequired ? 'premium-required' : 'locked', claimBlockedReason: 'not-started' }
-  }
-
-  if (premiumRequired) {
-    return { ...reward, state: reachedLevel ? 'premium-required' : 'locked', claimBlockedReason: 'premium-required' }
-  }
-
-  if (!reachedLevel) {
-    return { ...reward, state: 'locked', claimBlockedReason: 'level-locked' }
-  }
-
-  return { ...reward, state: 'available', claimBlockedReason: 'none' }
-}
-
 export default function UserBattlePass() {
   const { t } = useTranslation()
   const [activeTrack, setActiveTrack] = useState<BattlePassTrack>('free')
@@ -78,24 +37,12 @@ export default function UserBattlePass() {
   const [claimingKey, setClaimingKey] = useState('')
   const [message, setMessage] = useState('')
   const [loadError, setLoadError] = useState(false)
-  const previewRewards = useMemo(createBattlePassPreviewRewards, [])
   const seasonName = useMemo(() => getSeasonName(status), [status])
-  const displayRewardsFree = useMemo(
-    () =>
-      hasCompleteRewards(status?.rewardsFree ?? [])
-        ? status?.rewardsFree ?? []
-        : previewRewards.free.map((reward) => applyPreviewState(reward, status)),
-    [previewRewards.free, status],
-  )
-  const displayRewardsPremium = useMemo(
-    () =>
-      hasCompleteRewards(status?.rewardsPremium ?? [])
-        ? status?.rewardsPremium ?? []
-        : previewRewards.premium.map((reward) => applyPreviewState(reward, status)),
-    [previewRewards.premium, status],
-  )
+  const displayRewardsFree = status?.rewardsFree ?? []
+  const displayRewardsPremium = status?.rewardsPremium ?? []
   const currentRewards = activeTrack === 'free' ? displayRewardsFree : displayRewardsPremium
   const progress = status?.progress
+  const isCatalogIncomplete = status ? !status.catalog.complete : false
   const levelProgress = Math.round(((progress?.currentLevelXp ?? 0) / (progress?.xpPerLevel ?? 100)) * 100)
   const dailyProgress = Math.round(((progress?.dailyXp ?? 0) / (progress?.dailyXpLimit ?? 100)) * 100)
 
@@ -103,10 +50,15 @@ export default function UserBattlePass() {
     setLoadError(false)
 
     try {
-      setStatus(await getBattlePassStatus())
+      const nextStatus = await getBattlePassStatus()
+      setStatus(nextStatus)
+      setMessage('')
     } catch (error) {
       setLoadError(true)
-      if (error instanceof ApiError && error.code === 'BATTLE_PASS_CATALOG_INCOMPLETE') {
+      if (
+        error instanceof ApiError &&
+        (error.code === 'BATTLE_PASS_CATALOG_INCOMPLETE' || error.code === 'BATTLE_PASS_CATALOG_NOT_INITIALIZED')
+      ) {
         setMessage(t.battlePass.catalogIncomplete)
       }
     } finally {
@@ -245,6 +197,12 @@ export default function UserBattlePass() {
             <button type="button" onClick={() => void loadBattlePass()}>
               {t.battlePass.retry}
             </button>
+          </div>
+        )}
+
+        {isCatalogIncomplete && !loadError && (
+          <div className="battle-pass-message">
+            {t.battlePass.catalogIncomplete}
           </div>
         )}
 

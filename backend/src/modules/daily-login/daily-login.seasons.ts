@@ -43,14 +43,12 @@ async function ensureDefaultRewards(client: DailyLoginSeasonClient, seasonId: st
       seasonId,
       OR: [
         { rewardType: { not: DAILY_LOGIN_DEFAULT_REWARD_TYPE } },
-        { itemId: { not: DAILY_LOGIN_DEFAULT_ITEM_ID } },
-        { quantity: { not: DAILY_LOGIN_DEFAULT_QUANTITY } }
+        { itemId: { not: DAILY_LOGIN_DEFAULT_ITEM_ID } }
       ]
     },
     data: {
       rewardType: DAILY_LOGIN_DEFAULT_REWARD_TYPE,
-      itemId: DAILY_LOGIN_DEFAULT_ITEM_ID,
-      quantity: DAILY_LOGIN_DEFAULT_QUANTITY
+      itemId: DAILY_LOGIN_DEFAULT_ITEM_ID
     }
   });
 
@@ -65,7 +63,9 @@ async function ensureDefaultRewards(client: DailyLoginSeasonClient, seasonId: st
         seasonId,
         rewardType: DAILY_LOGIN_DEFAULT_REWARD_TYPE,
         itemId: DAILY_LOGIN_DEFAULT_ITEM_ID,
-        quantity: DAILY_LOGIN_DEFAULT_QUANTITY
+        quantity: {
+          gt: 0
+        }
       }
     })
   ]);

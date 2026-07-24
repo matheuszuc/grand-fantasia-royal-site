@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import { accessSync, constants as fsConstants } from "node:fs";
 import { z } from "zod";
 
 config();
@@ -87,9 +88,12 @@ const envSchema = z.object({
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
   // true quando NODE_ENV=production. So tem efeito junto com NODE_ENV=development.
   ALLOW_PAYMENT_SIMULATOR: booleanStringSchema.default(false),
-  // Provedor de pagamento Pix. O Grand Fantasia Royal aceita SOMENTE Pix, via Asaas.
-  // Mercado Pago, Banco Inter e OpenPix NAO sao usados.
-  PAYMENT_PROVIDER: z.enum(["asaas"]).default("asaas"),
+  // O provider e escolhido uma unica vez antes da criacao do Payment. Nunca ha
+  // fallback automatico entre gateways depois de timeout/falha.
+  PAYMENT_PROVIDER: z.preprocess(
+    (value) => typeof value === "string" ? value.toLowerCase() : value,
+    z.enum(["asaas", "inter"]).default("asaas")
+  ),
   // ASAAS_ACCESS_TOKEN e ASAAS_WEBHOOK_TOKEN sao segredos: NUNCA vao para o git
   // nem para o frontend (sem prefixo VITE_).
   ASAAS_ACCESS_TOKEN: z.string().optional(),
@@ -98,6 +102,18 @@ const envSchema = z.object({
   ASAAS_WEBHOOK_TOKEN: z.string().optional(),
   // Dias de vencimento da cobranca Pix (dueDate = hoje + N dias).
   ASAAS_PIX_DUE_DAYS: z.coerce.number().int().min(1).max(30).default(1),
+  INTER_CLIENT_ID: z.string().min(1).optional(),
+  INTER_CLIENT_SECRET: z.string().min(1).optional(),
+  INTER_CERT_PATH: z.string().min(1).optional(),
+  INTER_KEY_PATH: z.string().min(1).optional(),
+  INTER_PIX_KEY: z.string().min(1).optional(),
+  INTER_BASE_URL: z.string().url().default("https://cdpj-sandbox.partners.uatinter.co"),
+  INTER_TOKEN_URL: z.string().url().default("https://cdpj.partners.bancointer.com.br/oauth/v2/token"),
+  INTER_WEBHOOK_URL: z.string().url().optional(),
+  INTER_WEBHOOK_SECRET: z.string().min(16).optional(),
+  INTER_PIX_EXPIRATION_SECONDS: z.coerce.number().int().min(60).max(86400).default(1800),
+  INTER_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  INTER_SCOPES: z.string().min(1).default("cob.write cob.read pix.read webhook.write webhook.read"),
   // Codigo de confirmacao exigido no body do reset em massa da Escala de Recompensas
   // (POST /admin/rewards/reset). Operacao IRREVERSIVEL: encerra todos os ciclos ativos
   // e zera o progresso de todos os usuarios. Opcional em dev; obrigatorio em producao
@@ -223,6 +239,27 @@ if (isProduction) {
   // Reset em massa da Escala de Recompensas exige codigo de confirmacao em producao.
   if (!env.ADMIN_RESET_CONFIRMATION_CODE) {
     productionErrors.push("ADMIN_RESET_CONFIRMATION_CODE is required in production");
+  }
+
+  if (env.PAYMENT_PROVIDER === "inter") {
+    const required = [
+      ["INTER_CLIENT_ID", env.INTER_CLIENT_ID],
+      ["INTER_CLIENT_SECRET", env.INTER_CLIENT_SECRET],
+      ["INTER_CERT_PATH", env.INTER_CERT_PATH],
+      ["INTER_KEY_PATH", env.INTER_KEY_PATH],
+      ["INTER_PIX_KEY", env.INTER_PIX_KEY],
+      ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]
+    ] as const;
+    for (const [name, value] of required) if (!value) productionErrors.push(`${name} is required when PAYMENT_PROVIDER=inter in production`);
+    for (const [name, value] of [["INTER_BASE_URL", env.INTER_BASE_URL], ["INTER_TOKEN_URL", env.INTER_TOKEN_URL], ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]] as const) {
+      if (value && !value.startsWith("https://")) productionErrors.push(`${name} must use HTTPS in production`);
+    }
+    for (const [name, path] of [["INTER_CERT_PATH", env.INTER_CERT_PATH], ["INTER_KEY_PATH", env.INTER_KEY_PATH]] as const) {
+      if (path) {
+        try { accessSync(path, fsConstants.R_OK); } catch { productionErrors.push(`${name} must point to a readable mounted file`); }
+      }
+    }
+    if (/sandbox|uatinter/i.test(env.INTER_BASE_URL)) productionErrors.push("INTER_BASE_URL must not point to sandbox in production");
   }
 
   if (productionErrors.length > 0) {

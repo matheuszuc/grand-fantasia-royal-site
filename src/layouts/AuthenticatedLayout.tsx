@@ -30,7 +30,6 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       { label: t.panel.nav.rewards, to: '/painel/recompensas', icon: 'gift' },
       { label: t.panel.nav.dailyLogin, to: '/painel/login-diario', iconText: '\u25f7' },
       { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
-      { label: t.panel.nav.security, to: '/painel/seguranca', iconText: '\uD83D\uDD12' },
       { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' },
       { label: t.panel.nav.support, href: BRAND.discord, icon: 'discord' },
     ],
@@ -74,10 +73,6 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       '/painel/passe-de-batalha': {
         title: t.battlePass.title,
         subtitle: t.battlePass.layoutSubtitle,
-      },
-      '/painel/seguranca': {
-        title: t.changePassword.title,
-        subtitle: t.changePassword.subtitle,
       },
     }),
     [t],

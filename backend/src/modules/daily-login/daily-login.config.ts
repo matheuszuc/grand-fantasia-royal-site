@@ -1,6 +1,6 @@
 export const DAILY_LOGIN_TOTAL_DAYS = 30;
 export const DAILY_LOGIN_TIME_ZONE = "America/Sao_Paulo";
-export const DAILY_LOGIN_DEFAULT_ITEM_ID = 40362;
+export const DAILY_LOGIN_DEFAULT_ITEM_ID = 48906;
 export const DAILY_LOGIN_DEFAULT_QUANTITY = 1;
 export const DAILY_LOGIN_DEFAULT_REWARD_TYPE = "ITEM";
 

@@ -21,6 +21,11 @@ export type GamePasswordSnapshot = GameAccountIdentity & {
   userPwdHash: string | null;
 };
 
+export type GamePasswordPair = {
+  plainText: string;
+  md5: string;
+};
+
 function isGfDatabaseConfigured() {
   return Boolean(env.GF_DB_HOST && env.GF_DB_USER && env.GF_DB_PASSWORD);
 }
@@ -59,11 +64,18 @@ export function createGamePasswordHash(password: string) {
   return createHash("md5").update(password, "utf8").digest("hex");
 }
 
+export function createGamePasswordPair(password: string): GamePasswordPair {
+  return {
+    plainText: password,
+    md5: createGamePasswordHash(password)
+  };
+}
+
 export class GameAccountService {
   private gamePool: pg.Pool | null = null;
   private accountPool: pg.Pool | null = null;
 
-  async createAccount(input: { gameLogin: string; passwordHash: string }) {
+  async createAccount(input: { gameLogin: string; password: GamePasswordPair }) {
     const existing = await this.findAccountIdentity(input.gameLogin);
     if (existing) {
       throw new AppError(409, "CONFLICT", "Este login ja existe no jogo.");
@@ -82,9 +94,9 @@ export class GameAccountService {
 
       const userResult = await gameClient.query<{ mid: string; idnum: number }>(
         `INSERT INTO tb_user (mid, password, pwd, pvalues)
-         VALUES ($1, $2, $2, 0)
+         VALUES ($1, $2, $3, 0)
          RETURNING mid, idnum`,
-        [input.gameLogin, input.passwordHash]
+        [input.gameLogin, input.password.plainText, input.password.md5]
       );
       const created = userResult.rows[0];
       if (!created) throw new AppError(503, "PASSWORD_SYNC_FAILED", integrationUnavailableMessage);
@@ -93,7 +105,7 @@ export class GameAccountService {
       await accountClient.query(
         `INSERT INTO accounts (id, username, password, realname)
          VALUES ($1, $2, $3, $2)`,
-        [created.idnum, input.gameLogin, input.passwordHash]
+        [created.idnum, input.gameLogin, input.password.plainText]
       );
 
       commitStarted = true;
@@ -161,21 +173,21 @@ export class GameAccountService {
     }
   }
 
-  async updatePasswordHash(snapshot: GamePasswordSnapshot, newPasswordHash: string) {
+  async updatePasswordHash(snapshot: GamePasswordSnapshot, password: GamePasswordPair) {
     await this.writePasswordHashes(snapshot, {
-      accountPasswordHash: newPasswordHash,
-      userPasswordHash: newPasswordHash,
-      userPwdHash: newPasswordHash
+      accountPasswordHash: password.plainText,
+      userPasswordHash: password.plainText,
+      userPwdHash: password.md5
     });
   }
 
-  async restorePasswordHashes(snapshot: GamePasswordSnapshot, expectedCurrentHash: string) {
+  async restorePasswordHashes(snapshot: GamePasswordSnapshot, expectedNextPassword: GamePasswordPair) {
     await this.writePasswordHashes(
       {
         ...snapshot,
-        accountPasswordHash: expectedCurrentHash,
-        userPasswordHash: expectedCurrentHash,
-        userPwdHash: expectedCurrentHash
+        accountPasswordHash: expectedNextPassword.plainText,
+        userPasswordHash: expectedNextPassword.plainText,
+        userPwdHash: expectedNextPassword.md5
       },
       snapshot
     );

@@ -185,7 +185,11 @@ export class DailyLoginService {
         });
 
         if (!reward || reward.rewardType !== "ITEM" || reward.quantity <= 0 || reward.itemId <= 0) {
-          throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
+          throw new AppError(
+            409,
+            "DAILY_LOGIN_REWARD_NOT_CONFIGURED",
+            "Recompensa do Login Diario nao configurada."
+          );
         }
 
         const claim = await tx.dailyLoginClaim.create({
@@ -397,7 +401,7 @@ export class DailyLoginService {
           day: reward.day,
           itemId: reward.itemId,
           quantity: reward.quantity,
-          name: item?.name ?? "Barro de Alquimia Magica",
+          name: item?.name ?? `Item #${reward.itemId}`,
           iconUrl: itemIconUrl(item?.iconName),
           state: getDailyLoginRewardState(reward.day, cycle.currentDay, claimedDays),
           claimedAt: claim?.claimedAt.toISOString() ?? null

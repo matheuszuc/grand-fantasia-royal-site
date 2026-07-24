@@ -70,6 +70,15 @@ export type BattlePassStatus = {
   }
   progress: BattlePassProgress
   premiumActive: boolean
+  catalog: {
+    complete: boolean
+    expectedFree: number
+    expectedPremium: number
+    freeCount: number
+    premiumCount: number
+    missingFreeLevels: number[]
+    missingPremiumLevels: number[]
+  }
   rewardsFree: BattlePassReward[]
   rewardsPremium: BattlePassReward[]
 }

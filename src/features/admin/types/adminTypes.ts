@@ -43,6 +43,8 @@ export type AdminOrder = {
   provider: string | null
   paymentStatus: string | null
   externalPaymentId: string | null
+  txid: string | null
+  expiresAt: string | null
   createdAt: string
   paidAt: string | null
 }

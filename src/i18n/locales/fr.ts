@@ -365,9 +365,9 @@ const fr: Translations = {
   dailyLogin: {
     kicker: 'Saison Mensuelle',
     title: 'Connexion Quotidienne',
-    layoutSubtitle: 'Recompenses mensuelles pour des visites authentifiees sur des jours differents.',
-    subtitle: 'Visitez le site sur des jours differents pour debloquer la prochaine recompense de saison.',
-    notice: 'Les recompenses debloquees peuvent etre reclamees jusqu a la fin de la saison.',
+      layoutSubtitle: 'Recompenses mensuelles pour des visites authentifiees sur des jours differents.',
+      subtitle: 'Visitez le site a des jours differents pour debloquer la prochaine recompense.',
+      notice: 'Les recompenses debloquees restent disponibles jusqu a la fin du mois.',
     progressLabel: 'Progression mensuelle',
     daysLabel: 'jours',
     currentRewardKicker: 'Disponible maintenant',
@@ -402,12 +402,12 @@ const fr: Translations = {
       supplyChest: 'Coffre de Fournitures',
       upgradeStone: 'Pierre d Amelioration',
     },
-    infoItems: [
-      'Une visite valide par jour.',
-      'Les jours manques ne creent pas de penalite.',
-      'La progression ne recupere pas les jours sautes.',
-      'La saison recommence chaque mois.',
-    ],
+      infoItems: [
+        'Une seule visite par jour est comptabilisee.',
+        'Les visites repetees le meme jour ne font pas avancer la progression.',
+        'Les jours manques ne sont pas recuperes.',
+        'Les recompenses debloquees restent disponibles jusqu a la fin du mois.',
+      ],
   },
 
   battlePass: {

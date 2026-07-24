@@ -1,5 +1,6 @@
 node_modules/
 dist/
+backend/backups/
 .vite/
 .env
 .env.local
@@ -9,6 +10,7 @@ dist/
 *.crt
 *.cer
 *.p12
+backend/secrets/inter/
 
 .DS_Store
 .vscode/

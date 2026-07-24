@@ -7,6 +7,7 @@ import {
   assertDailyLoginDay,
   getDailyLoginRewardState,
   hasDailyLoginDiscordRequirement,
+  getSaoPauloDateKey,
   getSaoPauloMonthRange,
   toDatabaseDate,
   fromDatabaseDate
@@ -79,6 +80,11 @@ test("virada do mes usa nova janela logica em America/Sao_Paulo", () => {
   assert.equal(july.startsAt.toISOString(), "2026-07-01T03:00:00.000Z");
   assert.equal(july.endsAt.toISOString(), "2026-08-01T03:00:00.000Z");
   assert.equal(august.startsAt.toISOString(), july.endsAt.toISOString());
+});
+
+test("data civil respeita America/Sao_Paulo na virada UTC", () => {
+  assert.equal(getSaoPauloDateKey(new Date("2026-07-24T02:59:59.000Z")), "2026-07-23");
+  assert.equal(getSaoPauloDateKey(new Date("2026-07-24T03:00:00.000Z")), "2026-07-24");
 });
 
 test("lastVisitDate preserva a chave civil usada no banco", () => {

@@ -37,7 +37,7 @@ type CpfModalProps = {
   onClose: () => void
 }
 
-// Pede o CPF antes de gerar o Pix: o Asaas exige cpfCnpj para criar o customer.
+// Pede o CPF antes de gerar o Pix conforme a politica de cobranca do projeto.
 // O valor nao e armazenado no banco (pendencia futura de LGPD).
 function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }: CpfModalProps) {
   const { t } = useTranslation()
@@ -367,7 +367,7 @@ export default function UserStore() {
     }
   }
 
-  // Abre o modal de CPF antes de criar o pedido (o Asaas exige cpfCnpj no Pix).
+  // Abre o modal de CPF antes de criar o pedido Pix.
   function handleSelectPackage(storePackage: StorePackage) {
     if (isAuthLoading) return
     if (!isAuthenticated) {

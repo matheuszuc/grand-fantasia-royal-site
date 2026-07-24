@@ -498,6 +498,15 @@ async function importPair(pair: ImportPair) {
   console.log(`Processando ${basename(pair.clientPath)} + ${basename(pair.translationPath)}...`);
 
   const rows = buildImportRows(pair);
+  const existingBefore = rows.length > 0
+    ? await prisma.item.count({
+        where: {
+          id: {
+            in: rows.map((row) => row.id)
+          }
+        }
+      })
+    : 0;
   const chunks = chunkRows(rows, CHUNK_SIZE);
   let imported = 0;
   let errors = 0;
@@ -532,7 +541,14 @@ async function importPair(pair: ImportPair) {
     console.log(`  ${pair.label}: ${processed}/${rows.length} processados...`);
   }
 
-  return { errors, imported };
+  const inserted = Math.max(0, imported - existingBefore);
+  const updated = Math.min(existingBefore, imported);
+
+  console.log(
+    `  ${pair.label}: ${inserted} inseridos, ${updated} atualizados, 0 ignorados, ${errors} erros`
+  );
+
+  return { errors, imported, inserted, updated };
 }
 
 async function main() {
@@ -553,19 +569,25 @@ async function main() {
   ];
 
   let totalImported = 0;
+  let totalInserted = 0;
+  let totalUpdated = 0;
   let totalErrors = 0;
 
   try {
     for (const pair of pairs) {
       const result = await importPair(pair);
       totalImported += result.imported;
+      totalInserted += result.inserted;
+      totalUpdated += result.updated;
       totalErrors += result.errors;
     }
   } finally {
     await prisma.$disconnect();
   }
 
-  console.log(`Importacao concluida: ${totalImported} itens importados, ${totalErrors} erros`);
+  console.log(
+    `Importacao concluida: ${totalImported} itens processados, ${totalInserted} inseridos, ${totalUpdated} atualizados, 0 ignorados, ${totalErrors} erros`
+  );
 }
 
 main().catch(async (error: unknown) => {
