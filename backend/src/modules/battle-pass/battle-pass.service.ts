@@ -4,7 +4,11 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
-import type { ReplaceBattlePassRewardsBody } from "./battle-pass.schemas.js";
+import type {
+  ReplaceBattlePassRewardsBody,
+  UpdateBattlePassRewardBody,
+  UpsertBattlePassRewardSlotBody
+} from "./battle-pass.schemas.js";
 import {
   BATTLE_PASS_DAILY_XP_LIMIT,
   BATTLE_PASS_REWARD_TYPE_ITEM,
@@ -57,10 +61,12 @@ type BattlePassSeasonWithRewards = {
   endsAt: Date;
   status: string;
   rewards: Array<{
+    id: string;
     level: number;
     track: string;
     rewardType: string;
     itemId: number;
+    itemName: string | null;
     quantity: number;
   }>;
 };
@@ -86,6 +92,74 @@ type BattlePassAdminAuditData = {
   userAgent: string | string[] | undefined;
   origin: string;
   path: string;
+};
+
+type BattlePassCatalogHealth = {
+  complete: boolean;
+  expectedFree: number;
+  expectedPremium: number;
+  freeCount: number;
+  premiumCount: number;
+  missingFreeLevels: number[];
+  missingPremiumLevels: number[];
+  duplicateSlots: Array<{ level: number; track: string; count: number }>;
+  invalidRewards: Array<{
+    rewardId: string;
+    level: number;
+    track: string;
+    reasons: string[];
+  }>;
+  outOfRangeRewards: Array<{ rewardId: string; level: number; track: string }>;
+};
+
+type BattlePassCatalogReward = {
+  id: string;
+  level: number;
+  track: string;
+  rewardType: string;
+  itemId: number;
+  quantity: number;
+};
+
+type BattlePassCatalogSlot = {
+  rewardId: string;
+  itemId: number;
+  itemName: string | null;
+  quantity: number;
+  rewardType: string;
+  track: BattlePassTrack;
+};
+
+type BattlePassCatalogLevel = {
+  level: number;
+  free: BattlePassCatalogSlot | null;
+  premium: BattlePassCatalogSlot | null;
+};
+
+type BattlePassRewardSlotResult = {
+  season: {
+    id: string;
+    year: number;
+    month: number;
+    status: string;
+    startsAt: Date;
+    endsAt: Date;
+  };
+  previous: {
+    itemId: number;
+    quantity: number;
+  } | null;
+  reward: {
+    rewardId: string;
+    seasonId: string;
+    level: number;
+    track: string;
+    rewardType: string;
+    itemId: number;
+    itemName: string | null;
+    quantity: number;
+  };
+  created: boolean;
 };
 
 function itemIconUrl(iconName: string | null | undefined) {
@@ -148,14 +222,250 @@ export class BattlePassQuestProvider {
 export class BattlePassService {
   async getCurrentSeasonWithRewards() {
     return prisma.$transaction(async (tx) => {
-      const season = await ensureCurrentBattlePassSeasonTx(tx);
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
       return this.findSeasonWithRewardsTx(tx, season.id);
+    });
+  }
+
+  async getCurrentBattlePassCatalog() {
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+      const rewards = await tx.battlePassReward.findMany({
+        where: { seasonId: season.id },
+        orderBy: [{ level: "asc" }, { track: "asc" }]
+      });
+
+      const itemIds = [...new Set(rewards.map((reward) => reward.itemId))];
+      const items = itemIds.length > 0
+        ? await tx.item.findMany({
+            where: { id: { in: itemIds } },
+            select: { id: true, name: true }
+          })
+        : [];
+      const itemsById = new Map(items.map((item) => [item.id, item.name]));
+
+      return {
+        season: {
+          id: season.id,
+          name: `Temporada ${String(season.month).padStart(2, "0")}/${season.year}`,
+          year: season.year,
+          month: season.month,
+          status: season.status,
+          startsAt: season.startsAt.toISOString(),
+          endsAt: season.endsAt.toISOString(),
+          maxLevel: BATTLE_PASS_TOTAL_LEVELS
+        },
+        levels: this.buildCatalogLevels(rewards, itemsById),
+        integrity: this.buildCatalogHealth(rewards)
+      };
+    });
+  }
+
+  async updateCurrentRewardById(
+    rewardId: string,
+    input: UpdateBattlePassRewardBody
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+      const reward = await tx.battlePassReward.findUnique({
+        where: { id: rewardId }
+      });
+
+      if (!reward) {
+        throw new AppError(
+          404,
+          "BATTLE_PASS_REWARD_NOT_FOUND",
+          "Recompensa do Passe de Batalha nao encontrada."
+        );
+      }
+
+      if (reward.seasonId !== season.id) {
+        throw new AppError(
+          409,
+          "BATTLE_PASS_SEASON_CONFLICT",
+          "Recompensa nao pertence a temporada ativa do Passe de Batalha."
+        );
+      }
+
+      const item = await tx.item.findUnique({
+        where: { id: input.itemId },
+        select: { id: true, name: true }
+      });
+
+      if (!item) {
+        throw new AppError(400, "BAD_REQUEST", "Item do catalogo nao encontrado.");
+      }
+
+      const previous = {
+        itemId: reward.itemId,
+        quantity: reward.quantity
+      };
+      const updated = await tx.battlePassReward.update({
+        where: { id: reward.id },
+        data: {
+          itemId: input.itemId,
+          quantity: input.quantity
+        }
+      });
+
+      return {
+        season,
+        previous,
+        reward: {
+          rewardId: updated.id,
+          seasonId: updated.seasonId,
+          level: updated.level,
+          track: updated.track,
+          rewardType: updated.rewardType,
+          itemId: updated.itemId,
+          itemName: item.name,
+          quantity: updated.quantity
+        }
+      };
+    });
+  }
+
+  async upsertCurrentRewardSlot(
+    level: number,
+    track: BattlePassTrack,
+    input: UpsertBattlePassRewardSlotBody
+  ): Promise<BattlePassRewardSlotResult> {
+    if (!isBattlePassLevel(level)) {
+      throw new AppError(400, "BAD_REQUEST", "Nivel do Passe invalido.");
+    }
+    assertBattlePassTrack(track);
+
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+      const item = await tx.item.findUnique({
+        where: { id: input.itemId },
+        select: { id: true, name: true }
+      });
+
+      if (!item) {
+        throw new AppError(400, "BAD_REQUEST", "Item do catalogo nao encontrado.");
+      }
+
+      const existing = await tx.battlePassReward.findUnique({
+        where: {
+          seasonId_level_track: {
+            seasonId: season.id,
+            level,
+            track
+          }
+        }
+      });
+      const previous = existing
+        ? {
+            itemId: existing.itemId,
+            quantity: existing.quantity
+          }
+        : null;
+      const reward = await tx.battlePassReward.upsert({
+        where: {
+          seasonId_level_track: {
+            seasonId: season.id,
+            level,
+            track
+          }
+        },
+        update: {
+          rewardType: input.rewardType,
+          itemId: input.itemId,
+          quantity: input.quantity
+        },
+        create: {
+          seasonId: season.id,
+          level,
+          track,
+          rewardType: input.rewardType,
+          itemId: input.itemId,
+          quantity: input.quantity
+        }
+      });
+
+      return {
+        season,
+        previous,
+        created: !existing,
+        reward: {
+          rewardId: reward.id,
+          seasonId: reward.seasonId,
+          level: reward.level,
+          track: reward.track,
+          rewardType: reward.rewardType,
+          itemId: reward.itemId,
+          itemName: item.name,
+          quantity: reward.quantity
+        }
+      };
+    });
+  }
+
+  async deleteCurrentRewardSlot(level: number, track: BattlePassTrack) {
+    if (!isBattlePassLevel(level)) {
+      throw new AppError(400, "BAD_REQUEST", "Nivel do Passe invalido.");
+    }
+    assertBattlePassTrack(track);
+
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+      const reward = await tx.battlePassReward.findUnique({
+        where: {
+          seasonId_level_track: {
+            seasonId: season.id,
+            level,
+            track
+          }
+        }
+      });
+
+      if (!reward) {
+        throw new AppError(
+          404,
+          "BATTLE_PASS_REWARD_NOT_FOUND",
+          "Recompensa do Passe de Batalha nao encontrada."
+        );
+      }
+
+      const claims = await tx.battlePassClaim.count({
+        where: {
+          seasonId: season.id,
+          level,
+          track
+        }
+      });
+
+      if (claims > 0) {
+        throw new AppError(
+          409,
+          "BATTLE_PASS_REWARD_HAS_CLAIMS",
+          "Recompensa do Passe de Batalha ja possui resgates vinculados."
+        );
+      }
+
+      await tx.battlePassReward.delete({
+        where: { id: reward.id }
+      });
+
+      return {
+        season,
+        reward: {
+          rewardId: reward.id,
+          seasonId: reward.seasonId,
+          level: reward.level,
+          track: reward.track,
+          rewardType: reward.rewardType,
+          itemId: reward.itemId,
+          quantity: reward.quantity
+        }
+      };
     });
   }
 
   async replaceCurrentSeasonRewards(rewards: ReplaceBattlePassRewardsBody["rewards"]) {
     return prisma.$transaction(async (tx) => {
-      const currentSeason = await ensureCurrentBattlePassSeasonTx(tx);
+      const currentSeason = await this.resolveCurrentActiveSeasonTx(tx);
       const previousRewards = await tx.battlePassReward.findMany({
         where: { seasonId: currentSeason.id },
         select: { level: true, track: true, itemId: true, quantity: true }
@@ -249,10 +559,54 @@ export class BattlePassService {
     });
   }
 
+  async recordRewardUpdateAudit(input: {
+    audit: BattlePassAdminAuditData;
+    action: string;
+    targetId?: string;
+    seasonId?: string;
+    level?: number;
+    track?: string;
+    previous?: {
+      itemId: number;
+      quantity: number;
+    };
+    next?: {
+      itemId: number;
+      quantity: number;
+    };
+    result: "success" | "failure";
+    reason?: string;
+  }) {
+    await prisma.adminAuditLog.create({
+      data: {
+        adminId: input.audit.adminId,
+        ip: input.audit.ip,
+        userAgent: Array.isArray(input.audit.userAgent)
+          ? input.audit.userAgent.join(", ")
+          : input.audit.userAgent,
+        action: input.action,
+        targetType: "battle_pass_reward",
+        targetId: input.targetId,
+        metadata: {
+          origin: input.audit.origin,
+          path: input.audit.path,
+          apiKeyId: input.audit.apiKeyId,
+          scope: input.audit.scope,
+          seasonId: input.seasonId,
+          level: input.level,
+          track: input.track,
+          previous: input.previous,
+          next: input.next,
+          result: input.result,
+          reason: input.reason
+        }
+      }
+    });
+  }
+
   async getStatus(userId: string) {
     return prisma.$transaction(async (tx) => {
       const season = await ensureCurrentBattlePassSeasonTx(tx);
-      await this.assertCatalogCompleteTx(tx, season.id);
       const progress = await tx.battlePassProgress.findUnique({
         where: {
           userId_seasonId: {
@@ -270,7 +624,6 @@ export class BattlePassService {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
       const season = await ensureCurrentBattlePassSeasonTx(tx, now);
-      await this.assertCatalogCompleteTx(tx, season.id);
 
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -527,8 +880,20 @@ export class BattlePassService {
           }
         });
 
-        if (!reward || reward.rewardType !== BATTLE_PASS_REWARD_TYPE_ITEM || reward.itemId <= 0 || reward.quantity <= 0) {
-          throw new AppError(409, "CONFLICT", "Recompensa indisponivel no momento.");
+        if (!reward) {
+          throw new AppError(
+            409,
+            "BATTLE_PASS_REWARD_NOT_CONFIGURED",
+            "Recompensa do Passe de Batalha nao configurada."
+          );
+        }
+
+        if (reward.rewardType !== BATTLE_PASS_REWARD_TYPE_ITEM || reward.itemId <= 0 || reward.quantity <= 0) {
+          throw new AppError(
+            409,
+            "BATTLE_PASS_CATALOG_INCOMPLETE",
+            "Catalogo do Passe de Batalha incompleto."
+          );
         }
 
         const claim = await tx.battlePassClaim.create({
@@ -673,11 +1038,45 @@ export class BattlePassService {
     });
   }
 
-  private async assertCatalogCompleteTx(tx: BattlePassTx, seasonId: string) {
+  private async resolveCurrentActiveSeasonTx(tx: BattlePassTx, now = new Date()) {
+    const seasons = await tx.battlePassSeason.findMany({
+      where: {
+        status: "ACTIVE",
+        startsAt: { lte: now },
+        endsAt: { gt: now }
+      },
+      orderBy: [{ startsAt: "desc" }]
+    });
+
+    if (seasons.length === 0) {
+      throw new AppError(
+        404,
+        "BATTLE_PASS_SEASON_NOT_FOUND",
+        "Temporada ativa do Passe de Batalha nao encontrada."
+      );
+    }
+
+    if (seasons.length > 1) {
+      throw new AppError(
+        409,
+        "BATTLE_PASS_SEASON_CONFLICT",
+        "Mais de uma temporada ativa do Passe de Batalha foi encontrada."
+      );
+    }
+
+    return seasons[0]!;
+  }
+
+  private async getCatalogHealthTx(tx: BattlePassTx, seasonId: string): Promise<BattlePassCatalogHealth> {
     const rewards = await tx.battlePassReward.findMany({
       where: { seasonId },
-      select: { level: true, track: true, rewardType: true, itemId: true, quantity: true }
+      select: { id: true, level: true, track: true, rewardType: true, itemId: true, quantity: true }
     });
+
+    return this.buildCatalogHealth(rewards);
+  }
+
+  private buildCatalogHealth(rewards: BattlePassCatalogReward[]): BattlePassCatalogHealth {
     const completeKeys = new Set(
       rewards
         .filter((reward) =>
@@ -689,8 +1088,110 @@ export class BattlePassService {
         )
         .map((reward) => `${reward.level}:${reward.track}`)
     );
+    const missingByTrack = (track: BattlePassTrack) =>
+      Array.from({ length: BATTLE_PASS_TOTAL_LEVELS }, (_, index) => index + 1)
+        .filter((level) => !completeKeys.has(`${level}:${track}`));
+    const missingFreeLevels = missingByTrack("FREE");
+    const missingPremiumLevels = missingByTrack("PREMIUM");
+    const slotCounts = new Map<string, number>();
+    const duplicateSlots: Array<{ level: number; track: string; count: number }> = [];
+    const invalidRewards: BattlePassCatalogHealth["invalidRewards"] = [];
+    const outOfRangeRewards: BattlePassCatalogHealth["outOfRangeRewards"] = [];
 
-    if (completeKeys.size !== BATTLE_PASS_TOTAL_LEVELS * BATTLE_PASS_TRACKS.length) {
+    for (const reward of rewards) {
+      const key = `${reward.level}:${reward.track}`;
+      slotCounts.set(key, (slotCounts.get(key) ?? 0) + 1);
+
+      const reasons: string[] = [];
+      if (!isBattlePassLevel(reward.level)) {
+        reasons.push("LEVEL_OUT_OF_RANGE");
+        outOfRangeRewards.push({
+          rewardId: reward.id,
+          level: reward.level,
+          track: reward.track
+        });
+      }
+      if (!BATTLE_PASS_TRACKS.includes(reward.track as BattlePassTrack)) {
+        reasons.push("TRACK_INVALID");
+      }
+      if (reward.rewardType !== BATTLE_PASS_REWARD_TYPE_ITEM) {
+        reasons.push("REWARD_TYPE_INVALID");
+      }
+      if (reward.itemId <= 0) {
+        reasons.push("ITEM_ID_INVALID");
+      }
+      if (reward.quantity <= 0) {
+        reasons.push("QUANTITY_INVALID");
+      }
+
+      if (reasons.length > 0) {
+        invalidRewards.push({
+          rewardId: reward.id,
+          level: reward.level,
+          track: reward.track,
+          reasons
+        });
+      }
+    }
+
+    for (const [key, count] of slotCounts.entries()) {
+      if (count <= 1) continue;
+      const [level, track] = key.split(":");
+      duplicateSlots.push({ level: Number(level), track: track ?? "", count });
+    }
+
+    return {
+      complete: missingFreeLevels.length === 0 && missingPremiumLevels.length === 0,
+      expectedFree: BATTLE_PASS_TOTAL_LEVELS,
+      expectedPremium: BATTLE_PASS_TOTAL_LEVELS,
+      freeCount: BATTLE_PASS_TOTAL_LEVELS - missingFreeLevels.length,
+      premiumCount: BATTLE_PASS_TOTAL_LEVELS - missingPremiumLevels.length,
+      missingFreeLevels,
+      missingPremiumLevels,
+      duplicateSlots,
+      invalidRewards,
+      outOfRangeRewards
+    };
+  }
+
+  private buildCatalogLevels(
+    rewards: BattlePassCatalogReward[],
+    itemsById: Map<number, string>
+  ): BattlePassCatalogLevel[] {
+    const rewardsBySlot = new Map<string, BattlePassCatalogReward>();
+    for (const reward of rewards) {
+      rewardsBySlot.set(`${reward.level}:${reward.track}`, reward);
+    }
+
+    const serializeSlot = (level: number, track: BattlePassTrack) => {
+      const reward = rewardsBySlot.get(`${level}:${track}`);
+      if (!reward) return null;
+
+      return {
+        rewardId: reward.id,
+        itemId: reward.itemId,
+        itemName: itemsById.get(reward.itemId) ?? null,
+        quantity: reward.quantity,
+        rewardType: reward.rewardType,
+        track
+      };
+    };
+
+    return Array.from({ length: BATTLE_PASS_TOTAL_LEVELS }, (_, index) => {
+      const level = index + 1;
+
+      return {
+        level,
+        free: serializeSlot(level, "FREE"),
+        premium: serializeSlot(level, "PREMIUM")
+      };
+    });
+  }
+
+  private async assertCatalogCompleteTx(tx: BattlePassTx, seasonId: string) {
+    const catalog = await this.getCatalogHealthTx(tx, seasonId);
+
+    if (!catalog.complete) {
       throw new AppError(
         409,
         "BATTLE_PASS_CATALOG_INCOMPLETE",
@@ -699,8 +1200,8 @@ export class BattlePassService {
     }
   }
 
-  private findSeasonWithRewardsTx(tx: BattlePassTx, seasonId: string): Promise<BattlePassSeasonWithRewards> {
-    return tx.battlePassSeason.findUniqueOrThrow({
+  private async findSeasonWithRewardsTx(tx: BattlePassTx, seasonId: string): Promise<BattlePassSeasonWithRewards> {
+    const season = await tx.battlePassSeason.findUniqueOrThrow({
       where: { id: seasonId },
       include: {
         rewards: {
@@ -708,6 +1209,22 @@ export class BattlePassService {
         }
       }
     });
+    const itemIds = [...new Set(season.rewards.map((reward) => reward.itemId))];
+    const items = itemIds.length > 0
+      ? await tx.item.findMany({
+          where: { id: { in: itemIds } },
+          select: { id: true, name: true }
+        })
+      : [];
+    const itemsById = new Map(items.map((item) => [item.id, item.name]));
+
+    return {
+      ...season,
+      rewards: season.rewards.map((reward) => ({
+        ...reward,
+        itemName: itemsById.get(reward.itemId) ?? null
+      }))
+    };
   }
 
   private async buildStatusTx(
@@ -723,7 +1240,7 @@ export class BattlePassService {
       startedAt: Date;
     } | null
   ) {
-    const [rewards, claims, user, entitlement, linkedAccount] = await Promise.all([
+    const [rewards, claims, user, entitlement, linkedAccount, catalog] = await Promise.all([
       tx.battlePassReward.findMany({
         where: { seasonId: season.id },
         orderBy: [{ level: "asc" }, { track: "asc" }]
@@ -744,7 +1261,8 @@ export class BattlePassService {
           }
         }
       }),
-      gameDeliveryService.findLinkedGfAccountNameTx(tx, userId)
+      gameDeliveryService.findLinkedGfAccountNameTx(tx, userId),
+      this.getCatalogHealthTx(tx, season.id)
     ]);
     const rewardItemIds = [...new Set(rewards.map((reward) => reward.itemId))];
     const catalogItems = rewardItemIds.length > 0
@@ -784,6 +1302,7 @@ export class BattlePassService {
         startedAt: progress?.startedAt.toISOString() ?? null
       },
       premiumActive,
+      catalog,
       rewardsFree: this.serializeRewards(rewards, "FREE", itemsById, claimMap, {
         discordLinked,
         started,

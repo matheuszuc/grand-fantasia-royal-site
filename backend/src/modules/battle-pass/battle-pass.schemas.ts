@@ -40,6 +40,45 @@ export const replaceBattlePassRewardsBodySchema = z
 
 export type ReplaceBattlePassRewardsBody = z.infer<typeof replaceBattlePassRewardsBodySchema>;
 
+export const updateBattlePassRewardBodySchema = z
+  .object({
+    itemId: z.number().int().positive(),
+    quantity: z.number().int().positive()
+  })
+  .strict();
+
+export type UpdateBattlePassRewardBody = z.infer<typeof updateBattlePassRewardBodySchema>;
+
+export const upsertBattlePassRewardSlotBodySchema = z
+  .object({
+    itemId: z.number().int().positive(),
+    quantity: z.number().int().positive(),
+    rewardType: z.literal(BATTLE_PASS_REWARD_TYPE_ITEM).default(BATTLE_PASS_REWARD_TYPE_ITEM),
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
+export type UpsertBattlePassRewardSlotBody = z.infer<typeof upsertBattlePassRewardSlotBodySchema>;
+
+export const battlePassRewardParamsSchema = z
+  .object({
+    rewardId: z.uuid()
+  })
+  .strict();
+
+export const battlePassRewardSlotParamsSchema = z
+  .object({
+    level: z.coerce.number().int().min(1).max(BATTLE_PASS_TOTAL_LEVELS),
+    track: z.enum(BATTLE_PASS_TRACKS)
+  })
+  .strict();
+
+export const deleteBattlePassRewardSlotBodySchema = z
+  .object({
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
 export const battlePassEmptyBodySchema = z.object({}).strict();
 
 export const battlePassClaimBodySchema = z

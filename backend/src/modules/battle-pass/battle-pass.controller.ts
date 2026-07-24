@@ -7,9 +7,15 @@ import { getHeaderValue, idempotencyKeySchema } from "../idempotency/idempotency
 import {
   battlePassClaimBodySchema,
   battlePassEmptyBodySchema,
-  replaceBattlePassRewardsBodySchema
+  battlePassRewardParamsSchema,
+  battlePassRewardSlotParamsSchema,
+  deleteBattlePassRewardSlotBodySchema,
+  replaceBattlePassRewardsBodySchema,
+  upsertBattlePassRewardSlotBodySchema,
+  updateBattlePassRewardBodySchema
 } from "./battle-pass.schemas.js";
 import { battlePassService } from "./battle-pass.service.js";
+import { BATTLE_PASS_TOTAL_LEVELS } from "./battle-pass.logic.js";
 
 function getRequestAuditData(request: FastifyRequest) {
   return {
@@ -18,7 +24,7 @@ function getRequestAuditData(request: FastifyRequest) {
     scope: request.adminActor?.scope ?? null,
     ip: request.ip,
     userAgent: request.headers["user-agent"],
-    origin: request.url.startsWith("/admin/battle-pass/rewards")
+    origin: request.url.startsWith("/admin/battle-pass")
       ? "Life Admin Tool"
       : "Battle Pass Admin API",
     path: request.routeOptions.url ?? request.url
@@ -54,14 +60,36 @@ function serializeSeason(
     endsAt: Date;
     status: string;
     rewards: Array<{
+      id: string;
       level: number;
       track: string;
       rewardType: string;
       itemId: number;
+      itemName: string | null;
       quantity: number;
     }>;
   }
 ) {
+  const rewards = season.rewards.map((reward) => ({
+    rewardId: reward.id,
+    level: reward.level,
+    track: reward.track,
+    rewardType: reward.rewardType,
+    itemId: reward.itemId,
+    itemName: reward.itemName,
+    quantity: reward.quantity
+  }));
+  const rewardsBySlot = new Map(rewards.map((reward) => [`${reward.level}:${reward.track}`, reward]));
+  const levels = Array.from({ length: BATTLE_PASS_TOTAL_LEVELS }, (_, index) => {
+    const level = index + 1;
+
+    return {
+      level,
+      free: rewardsBySlot.get(`${level}:FREE`) ?? null,
+      premium: rewardsBySlot.get(`${level}:PREMIUM`) ?? null
+    };
+  });
+
   return {
     season: {
       id: season.id,
@@ -69,15 +97,17 @@ function serializeSeason(
       month: season.month,
       startsAt: season.startsAt,
       endsAt: season.endsAt,
-      status: season.status
+      status: season.status,
+      maxLevel: BATTLE_PASS_TOTAL_LEVELS
     },
-    rewards: season.rewards.map((reward) => ({
-      level: reward.level,
-      track: reward.track,
-      rewardType: reward.rewardType,
-      itemId: reward.itemId,
-      quantity: reward.quantity
-    }))
+    levels,
+    summary: {
+      freeConfigured: rewards.filter((reward) => reward.track === "FREE").length,
+      premiumConfigured: rewards.filter((reward) => reward.track === "PREMIUM").length,
+      expectedPerTrack: BATTLE_PASS_TOTAL_LEVELS,
+      totalRewards: rewards.length
+    },
+    rewards
   };
 }
 
@@ -86,6 +116,13 @@ export async function getCurrentBattlePassController(
   reply: FastifyReply
 ) {
   reply.send(serializeSeason(await battlePassService.getCurrentSeasonWithRewards()));
+}
+
+export async function getBattlePassCatalogController(
+  _request: FastifyRequest,
+  reply: FastifyReply
+) {
+  reply.send(await battlePassService.getCurrentBattlePassCatalog());
 }
 
 export async function putCurrentBattlePassRewardsController(
@@ -118,6 +155,151 @@ export async function putCurrentBattlePassRewardsController(
       rewardCount: body.rewards.length,
       result: "failure",
       reason: error instanceof Error ? error.message : "Erro ao atualizar catalogo do Passe de Batalha."
+    }).catch(() => {});
+
+    throw error;
+  }
+}
+
+export async function putBattlePassRewardController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const params = battlePassRewardParamsSchema.parse(request.params ?? {});
+  const body = updateBattlePassRewardBodySchema.parse(request.body ?? {});
+  const audit = getRequestAuditData(request);
+
+  try {
+    const { season, previous, reward } = await battlePassService.updateCurrentRewardById(
+      params.rewardId,
+      body
+    );
+
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARD_UPDATED",
+      targetId: reward.rewardId,
+      seasonId: season.id,
+      level: reward.level,
+      track: reward.track,
+      previous,
+      next: {
+        itemId: reward.itemId,
+        quantity: reward.quantity
+      },
+      result: "success"
+    });
+
+    reply.send({ ok: true, reward });
+  } catch (error) {
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARD_UPDATE_FAILED",
+      targetId: params.rewardId,
+      next: {
+        itemId: body.itemId,
+        quantity: body.quantity
+      },
+      result: "failure",
+      reason: error instanceof Error ? error.message : "Erro ao atualizar recompensa do Passe de Batalha."
+    }).catch(() => {});
+
+    throw error;
+  }
+}
+
+export async function putCurrentBattlePassRewardSlotController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const params = battlePassRewardSlotParamsSchema.parse(request.params ?? {});
+  const body = upsertBattlePassRewardSlotBodySchema.parse(request.body ?? {});
+  const audit = getRequestAuditData(request);
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+
+    const { season, previous, reward, created } = await battlePassService.upsertCurrentRewardSlot(
+      params.level,
+      params.track,
+      body
+    );
+
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: created
+        ? "ADMIN_BATTLE_PASS_REWARD_SLOT_CREATED"
+        : "ADMIN_BATTLE_PASS_REWARD_SLOT_UPDATED",
+      targetId: reward.rewardId,
+      seasonId: season.id,
+      level: reward.level,
+      track: reward.track,
+      previous: previous ?? undefined,
+      next: {
+        itemId: reward.itemId,
+        quantity: reward.quantity
+      },
+      result: "success"
+    });
+
+    reply.send({ ok: true, created, reward });
+  } catch (error) {
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARD_SLOT_UPSERT_FAILED",
+      level: params.level,
+      track: params.track,
+      next: {
+        itemId: body.itemId,
+        quantity: body.quantity
+      },
+      result: "failure",
+      reason: error instanceof Error ? error.message : "Erro ao salvar slot do Passe de Batalha."
+    }).catch(() => {});
+
+    throw error;
+  }
+}
+
+export async function deleteCurrentBattlePassRewardSlotController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const params = battlePassRewardSlotParamsSchema.parse(request.params ?? {});
+  const body = deleteBattlePassRewardSlotBodySchema.parse(request.body ?? {});
+  const audit = getRequestAuditData(request);
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+
+    const { season, reward } = await battlePassService.deleteCurrentRewardSlot(
+      params.level,
+      params.track
+    );
+
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARD_SLOT_DELETED",
+      targetId: reward.rewardId,
+      seasonId: season.id,
+      level: reward.level,
+      track: reward.track,
+      previous: {
+        itemId: reward.itemId,
+        quantity: reward.quantity
+      },
+      result: "success"
+    });
+
+    reply.send({ ok: true, deleted: true, reward });
+  } catch (error) {
+    await battlePassService.recordRewardUpdateAudit({
+      audit,
+      action: "ADMIN_BATTLE_PASS_REWARD_SLOT_DELETE_FAILED",
+      level: params.level,
+      track: params.track,
+      result: "failure",
+      reason: error instanceof Error ? error.message : "Erro ao remover slot do Passe de Batalha."
     }).catch(() => {});
 
     throw error;
