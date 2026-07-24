@@ -4,7 +4,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import {
-  createGamePasswordValues,
+  createGamePasswordHash,
   gameAccountService,
   type GameAccountIdentity
 } from "../game-account/game-account.service.js";
@@ -63,13 +63,13 @@ export class PasswordSynchronizationService {
 
     gfCompatiblePasswordSchema.parse(input.password);
     const passwordHash = await passwordService.hashPassword(input.password);
-    const gamePassword = createGamePasswordValues(input.password);
+    const gamePasswordHash = createGamePasswordHash(input.password);
     let createdGameAccount: GameAccountIdentity | null = null;
 
     try {
       createdGameAccount = await gameAccountService.createAccount({
         gameLogin: input.gameLogin,
-        password: gamePassword
+        passwordHash: gamePasswordHash
       });
 
       const now = new Date();
@@ -124,7 +124,7 @@ export class PasswordSynchronizationService {
   }) {
     gfCompatiblePasswordSchema.parse(input.newPassword);
     const newSiteHash = await passwordService.hashPassword(input.newPassword);
-    const newGamePassword = createGamePasswordValues(input.newPassword);
+    const newGameHash = createGamePasswordHash(input.newPassword);
     let resolvedGameLogin: string | null = null;
 
     try {
@@ -159,7 +159,7 @@ export class PasswordSynchronizationService {
         const now = new Date();
 
         const mutationResult = await runCompensatedUpdate({
-          updateGame: () => gameAccountService.updatePassword(snapshot, newGamePassword),
+          updateGame: () => gameAccountService.updatePasswordHash(snapshot, newGameHash),
           updateSite: async () => {
             await tx.user.update({
               where: { id: input.userId },
@@ -177,7 +177,7 @@ export class PasswordSynchronizationService {
             });
             return { revokedSessions: revoked.count };
           },
-          compensateGame: () => gameAccountService.restorePassword(snapshot, newGamePassword)
+          compensateGame: () => gameAccountService.restorePasswordHashes(snapshot, newGameHash)
         });
 
         return {

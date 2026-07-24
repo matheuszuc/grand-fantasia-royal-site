@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AppError } from "../../utils/safe-error.js";
-import {
-  createGamePasswordHash,
-  createGamePasswordValues
-} from "../game-account/game-account.service.js";
+import { createGamePasswordHash } from "../game-account/game-account.service.js";
 import { changePasswordSchema, registerSchema, resetPasswordSchema } from "../auth/auth.schemas.js";
 import { runCompensatedUpdate } from "./password-synchronization.service.js";
 
@@ -14,11 +11,12 @@ test("MD5 do jogo usa hexadecimal de 32 caracteres", () => {
   assert.match(createGamePasswordHash("Royal@2026"), /^[a-f0-9]{32}$/);
 });
 
-test("mapeia senha em texto e MD5 para colunas distintas do jogo", () => {
-  assert.deepEqual(createGamePasswordValues("Royal@2026"), {
-    plainText: "Royal@2026",
-    md5: "d2c0d6c89f1069e464083d328503b024"
-  });
+test("senha do jogo nunca expõe texto puro no valor persistido", () => {
+  const password = "Royal@2026";
+  const passwordHash = createGamePasswordHash(password);
+
+  assert.equal(passwordHash, "d2c0d6c89f1069e464083d328503b024");
+  assert.notEqual(passwordHash, password);
 });
 
 test("schemas oficiais compartilham a mesma politica de senha", () => {
