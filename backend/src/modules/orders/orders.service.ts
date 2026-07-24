@@ -16,7 +16,8 @@ import {
   idempotencyKeySchema
 } from "../idempotency/idempotency.utils.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
-import { asaasPixService } from "../payments/providers/asaas-pix.service.js";
+import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
+import type { PixCharge } from "../payments/payment-provider.types.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
 import { storePackageService } from "../store/store.service.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
@@ -41,7 +42,6 @@ const orderCreateScope = "order_create";
 // Order.status values that count as genuinely paid. Used to fail closed: a pending
 // order must never expose paidAt to the user panel, even if data ever diverged.
 const paidOrderStatuses = new Set(["paid", "fulfilled"]);
-const futurePaymentProvider = "future_webhook_provider";
 const approvablePaymentStatuses = new Set(["pending", "processing"]);
 const simulateApprovedPaymentSchema = z.object({
   orderNumber: z.string().trim().min(1).max(64)
@@ -363,7 +363,7 @@ export class OrdersService {
       throw error;
     }
 
-    // Phase B: call Asaas (with a timeout) OUTSIDE the transaction, then finalize.
+    // Phase B: call the selected provider OUTSIDE the transaction, then finalize.
     return this.attachPixChargeToOrder({
       context,
       user,
@@ -390,6 +390,7 @@ export class OrdersService {
   }): Promise<PendingOrderContext> {
     const { user, storePackage, idempotencyKey, requestHash, requestInfo } = params;
     const now = new Date();
+    const selectedProvider = getPaymentProvider();
     // Option B: an earlier attempt may have created the order but never obtained a Pix
     // charge (Asaas failed/timed out), leaving payment.providerPaymentId null. Reuse
     // the most recent such order for the same package/price instead of duplicating it.
@@ -405,7 +406,9 @@ export class OrdersService {
         },
         payment: {
           is: {
-            providerPaymentId: null
+            provider: selectedProvider.provider,
+            providerPaymentId: null,
+            providerTxid: null
           }
         }
       },
@@ -482,9 +485,7 @@ export class OrdersService {
           orderId: order.id,
           userId: user.id,
           status: "pending",
-          provider: asaasPixService.isEnabled()
-            ? asaasPixService.provider
-            : futurePaymentProvider,
+          provider: selectedProvider.provider,
           amountCents: storePackage.priceCents,
           currency: storePackage.currency
         }
@@ -550,7 +551,7 @@ export class OrdersService {
     });
   }
 
-  // Phase B. Calls Asaas outside the transaction (bounded by the client timeout).
+  // Phase B. Calls the configured provider outside the transaction.
   // On success the charge is persisted and the idempotency record is completed; on
   // failure the order stays pending (reusable) and the idempotency record is released.
   private async attachPixChargeToOrder(params: {
@@ -563,11 +564,15 @@ export class OrdersService {
     const { context, user, parsedInput, idempotencyKey, requestInfo } = params;
     const { order } = context;
 
-    let pixPayment: Awaited<ReturnType<typeof asaasPixService.createPixPayment>>;
+    const provider = getPaymentProvider();
+    let pixPayment: PixCharge | null;
 
     try {
-      const existingCustomerId = await this.findReusableAsaasCustomerId(user.id);
-      pixPayment = await asaasPixService.createPixPayment({
+      const existingCustomerId = provider.provider === "asaas"
+        ? await this.findReusableAsaasCustomerId(user.id)
+        : null;
+      pixPayment = await provider.createPixCharge({
+        paymentId: context.payment.id,
         orderId: order.id,
         orderNumber: order.orderNumber,
         amountCents: order.amountCents,
@@ -626,7 +631,7 @@ export class OrdersService {
     error: unknown;
   }) {
     const { context, idempotencyKey, requestInfo, error } = params;
-    const reason = error instanceof AppError ? error.code : "asaas_charge_failed";
+    const reason = error instanceof AppError ? error.code : "provider_charge_failed";
 
     await recordPaymentAudit(prisma, {
       actorType: "system",
@@ -660,7 +665,7 @@ export class OrdersService {
   // still returned as created, with an unavailableReason, exactly as before.
   private async finalizePendingOrder(params: {
     context: PendingOrderContext;
-    pixPayment: Awaited<ReturnType<typeof asaasPixService.createPixPayment>>;
+    pixPayment: PixCharge | null;
     requestInfo: RequestInfo;
   }): Promise<CreateOrderResult> {
     const { context, pixPayment, requestInfo } = params;
@@ -672,9 +677,14 @@ export class OrdersService {
               id: context.payment.id
             },
             data: {
-              provider: asaasPixService.provider,
+              provider: pixPayment.provider,
               providerPaymentId: pixPayment.providerPaymentId,
+              providerTxid: pixPayment.txid,
+              providerLocationId: pixPayment.locationId,
               providerEventId: pixPayment.providerTransactionId,
+              pixCopyPaste: pixPayment.pixCopiaECola,
+              qrCodeData: pixPayment.qrCodeImage,
+              expiresAt: pixPayment.expiresAt,
               rawProviderStatus: pixPayment.status,
               providerPayloadHash: hashRequest({
                 providerPaymentId: pixPayment.providerPaymentId,
@@ -692,10 +702,13 @@ export class OrdersService {
             data: {
               metadata: {
                 source: "frontend_order_create",
-                pixProvider: asaasPixService.provider,
+                pixProvider: pixPayment.provider,
                 pixProviderPaymentId: pixPayment.providerPaymentId,
+                pixProviderTxid: pixPayment.txid,
                 pixExpiresAt: toIsoDate(pixPayment.expiresAt),
-                asaasCustomerId: pixPayment.asaasCustomerId
+                ...(pixPayment.metadata?.asaasCustomerId
+                  ? { asaasCustomerId: pixPayment.metadata.asaasCustomerId }
+                  : {})
               }
             }
           })
@@ -1181,14 +1194,19 @@ export class OrdersService {
 
     if (
       order.status === "pending_payment" &&
-      order.payment?.provider === asaasPixService.provider &&
-      order.payment.providerPaymentId &&
-      asaasPixService.isEnabled()
+      order.payment &&
+      (order.payment.providerPaymentId || order.payment.providerTxid)
     ) {
-      const providerPayment = await asaasPixService.getProviderOrder(order.payment.providerPaymentId);
+      const provider = getPaymentProviderForStoredPayment(order.payment.provider);
+      const providerPayment = provider?.isEnabled()
+        ? await provider.getPixCharge({
+            providerPaymentId: order.payment.providerPaymentId,
+            txid: order.payment.providerTxid
+          })
+        : null;
 
       if (
-        providerPayment.status === "approved" &&
+        providerPayment?.status === "approved" &&
         providerPayment.amountCents === order.amountCents &&
         providerPayment.currency === order.currency
       ) {
@@ -1200,13 +1218,13 @@ export class OrdersService {
           providerPayloadHash: hashRequest(providerPayment),
           requestId: requestInfo.requestId,
           metadata: {
-            provider: asaasPixService.provider,
+            provider: providerPayment.provider,
             source: "user_status_poll",
             providerPaymentId: providerPayment.providerPaymentId,
             statusDetail: providerPayment.statusDetail
           }
         });
-      } else {
+      } else if (providerPayment) {
         await prisma.payment.update({
           where: {
           id: order.payment.id

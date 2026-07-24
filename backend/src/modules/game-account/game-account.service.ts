@@ -26,6 +26,8 @@ export type GamePasswordValues = {
   md5: string;
 };
 
+export type GamePasswordPair = GamePasswordValues;
+
 function isGfDatabaseConfigured() {
   return Boolean(env.GF_DB_HOST && env.GF_DB_USER && env.GF_DB_PASSWORD);
 }
@@ -69,6 +71,10 @@ export function createGamePasswordValues(password: string): GamePasswordValues {
     plainText: password,
     md5: createGamePasswordHash(password)
   };
+}
+
+export function createGamePasswordPair(password: string): GamePasswordPair {
+  return createGamePasswordValues(password);
 }
 
 export class GameAccountService {

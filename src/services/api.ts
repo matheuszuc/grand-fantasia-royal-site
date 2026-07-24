@@ -50,6 +50,8 @@ const friendlyMessagesByCode: Record<string, string> = {
   EMAIL_NOT_VERIFIED: 'Confirme seu e-mail antes de acessar sua conta.',
   DISCORD_NOT_LINKED: 'Conecte sua conta Discord para resgatar esta recompensa.',
   BATTLE_PASS_CATALOG_INCOMPLETE: 'O catalogo do Passe de Batalha ainda nao esta completo.',
+  BATTLE_PASS_CATALOG_NOT_INITIALIZED: 'O catalogo do Passe de Batalha ainda nao foi inicializado.',
+  DAILY_LOGIN_REWARD_NOT_CONFIGURED: 'A recompensa do Login Diario ainda nao esta configurada.',
   BATTLE_PASS_NOT_STARTED: 'Passe ainda nao iniciado.',
   BATTLE_PASS_PREMIUM_ORDER_UNAVAILABLE: 'Compra Premium do Passe ainda nao esta configurada.',
   BATTLE_PASS_PREMIUM_REQUIRED: 'Premium necessario para esta recompensa.',

@@ -363,7 +363,12 @@ model Payment {
   status              String    @default("pending")
   provider            String
   providerPaymentId   String?   @map("provider_payment_id")
+  providerTxid        String?   @unique @map("provider_txid")
+  providerLocationId  String?   @map("provider_location_id")
   providerEventId     String?   @map("provider_event_id")
+  pixCopyPaste        String?   @map("pix_copy_paste")
+  qrCodeData          String?   @map("qr_code_data")
+  expiresAt           DateTime? @map("expires_at")
   amountCents         Int       @map("amount_cents")
   currency            String    @default("BRL")
   approvedAt          DateTime? @map("approved_at")
@@ -387,6 +392,7 @@ model Payment {
   @@index([orderId])
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
+  @@index([provider, providerPaymentId])
   @@map("payments")
 }
 

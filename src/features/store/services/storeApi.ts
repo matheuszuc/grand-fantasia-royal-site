@@ -119,7 +119,7 @@ export async function listStorePackages() {
   return response.packages.map(normalizeStorePackage)
 }
 
-// Folga acima do pior caso do backend (Asaas com timeout de 10s por chamada). Se o
+// Folga acima do pior caso do backend (gateway Pix com timeout por chamada). Se o
 // backend estourar, ele responde 503 antes disso; este teto so protege contra o
 // backend nunca responder, evitando o "Gerando Pix..." preso para sempre.
 const CREATE_ORDER_TIMEOUT_MS = 35_000
@@ -128,8 +128,8 @@ export function createPendingOrder(packageCode: string, cpfCnpj?: string) {
   return apiRequest<CreateOrderResponse>('/orders', {
     body: {
       packageCode,
-      // Enviado apenas quando informado (somente numeros). Necessario para o Asaas
-      // criar o customer e gerar o Pix. Nao e armazenado no banco.
+      // Enviado apenas quando informado (somente numeros), exclusivamente ao backend
+      // para a cobranca Pix. Nao e armazenado no banco.
       ...(cpfCnpj ? { cpfCnpj } : {}),
     },
     csrf: true,

@@ -79,7 +79,7 @@ function createFakeDailyLoginClient() {
       },
       async updateMany(args: {
         where: { seasonId: string };
-        data: Pick<FakeReward, "rewardType" | "itemId" | "quantity">;
+        data: Pick<FakeReward, "rewardType" | "itemId">;
       }) {
         let count = 0;
 
@@ -90,8 +90,7 @@ function createFakeDailyLoginClient() {
 
           if (
             reward.rewardType !== args.data.rewardType ||
-            reward.itemId !== args.data.itemId ||
-            reward.quantity !== args.data.quantity
+            reward.itemId !== args.data.itemId
           ) {
             Object.assign(reward, args.data);
             count += 1;
@@ -105,14 +104,19 @@ function createFakeDailyLoginClient() {
           seasonId: string;
           rewardType?: string;
           itemId?: number;
-          quantity?: number;
+          quantity?: number | { gt: number };
         };
       }) {
         return [...rewards.values()].filter((reward) => {
           if (reward.seasonId !== args.where.seasonId) return false;
           if (args.where.rewardType && reward.rewardType !== args.where.rewardType) return false;
           if (args.where.itemId && reward.itemId !== args.where.itemId) return false;
-          if (args.where.quantity && reward.quantity !== args.where.quantity) return false;
+          if (typeof args.where.quantity === "number" && reward.quantity !== args.where.quantity) return false;
+          if (
+            typeof args.where.quantity === "object" &&
+            args.where.quantity.gt !== undefined &&
+            reward.quantity <= args.where.quantity.gt
+          ) return false;
           return true;
         }).length;
       }
@@ -153,6 +157,22 @@ test("temporada atual ausente e criada automaticamente com 30 recompensas fixas"
   assert.equal(new Set(days).size, DAILY_LOGIN_TOTAL_DAYS);
   assert.equal(rewards.every((reward) => reward.itemId === DAILY_LOGIN_DEFAULT_ITEM_ID), true);
   assert.equal(rewards.every((reward) => reward.quantity === DAILY_LOGIN_DEFAULT_QUANTITY), true);
+});
+
+test("temporada existente troca item padrao sem sobrescrever quantidades aprovadas", async () => {
+  const client = createFakeDailyLoginClient();
+  const season = await ensureDailyLoginSeasonForYearMonthTx(client as never, 2026, 7, "ACTIVE");
+  const firstReward = client.dump().rewards.find(
+    (reward) => reward.seasonId === season.id && reward.day === 1
+  );
+  assert.ok(firstReward);
+  firstReward.itemId = 40362;
+  firstReward.quantity = 7;
+
+  await ensureDailyLoginSeasonForYearMonthTx(client as never, 2026, 7, "ACTIVE");
+
+  assert.equal(firstReward.itemId, DAILY_LOGIN_DEFAULT_ITEM_ID);
+  assert.equal(firstReward.quantity, 7);
 });
 
 test("criacao automatica simultanea mantem uma temporada e 30 recompensas", async () => {
