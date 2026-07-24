@@ -10,7 +10,7 @@ const sections = [
 {
     title: 'Dados de pagamento',
     content:
-      'Para processar pagamentos via Pix, coletamos temporariamente o CPF do titular do pagamento. O CPF é transmitido diretamente ao nosso processador de pagamentos (Asaas) exclusivamente para geração da cobrança e não é armazenado em nosso banco de dados. O uso do CPF tem como base legal a execução de contrato, conforme a Lei Geral de Proteção de Dados (LGPD, Art. 7º, V).',
+      'Para processar pagamentos via Pix, coletamos temporariamente o CPF do titular. O CPF é transmitido somente ao provedor de pagamento selecionado para gerar a cobrança e não é armazenado em nosso banco de dados. O uso tem como base legal a execução de contrato, conforme a LGPD (Art. 7º, V).',
   },  
 {
     title: 'Uso do e-mail',

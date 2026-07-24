@@ -353,9 +353,9 @@ const enUS: Translations = {
   dailyLogin: {
     kicker: 'Monthly Season',
     title: 'Daily Login',
-    layoutSubtitle: 'Monthly rewards for authenticated visits on different days.',
-    subtitle: 'Visit the site on different days to unlock the next reward of the season.',
-    notice: 'Unlocked rewards can be claimed until the season ends.',
+      layoutSubtitle: 'Monthly rewards for authenticated visits on different days.',
+      subtitle: 'Visit the website on different days to unlock the next reward.',
+      notice: 'Unlocked rewards remain available until the end of the month.',
     progressLabel: 'Monthly progress',
     daysLabel: 'days',
     currentRewardKicker: 'Available now',
@@ -390,12 +390,12 @@ const enUS: Translations = {
       supplyChest: 'Supply Chest',
       upgradeStone: 'Upgrade Stone',
     },
-    infoItems: [
-      'One valid visit per day.',
-      'Missing days do not create penalties.',
-      'Progress does not recover skipped days.',
-      'The season resets monthly.',
-    ],
+      infoItems: [
+        'Only one visit per day is counted.',
+        'Repeated visits on the same day do not advance progress.',
+        'Missed days are not recovered.',
+        'Unlocked rewards remain available until the end of the month.',
+      ],
   },
 
   battlePass: {

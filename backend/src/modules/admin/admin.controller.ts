@@ -286,7 +286,7 @@ export async function getAdminOrdersController(
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { email: true, name: true } },
-        payment: { select: { provider: true, providerPaymentId: true, status: true } }
+        payment: { select: { provider: true, providerPaymentId: true, providerTxid: true, status: true, expiresAt: true } }
       }
     })
   ]);
@@ -306,6 +306,8 @@ export async function getAdminOrdersController(
       provider: o.payment?.provider ?? null,
       paymentStatus: o.payment?.status ?? null,
       externalPaymentId: o.payment?.providerPaymentId ?? null,
+      txid: o.payment?.providerTxid ?? null,
+      expiresAt: o.payment?.expiresAt?.toISOString() ?? o.expiresAt?.toISOString() ?? null,
       createdAt: o.createdAt.toISOString(),
       paidAt: o.paidAt?.toISOString() ?? null
     })),

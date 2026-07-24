@@ -59,6 +59,7 @@ export function createGamePasswordHash(password: string) {
   return createHash("md5").update(password, "utf8").digest("hex");
 }
 
+
 export class GameAccountService {
   private gamePool: pg.Pool | null = null;
   private accountPool: pg.Pool | null = null;

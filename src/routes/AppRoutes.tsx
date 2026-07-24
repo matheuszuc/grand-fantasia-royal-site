@@ -65,7 +65,7 @@ export default function AppRoutes() {
         <Route path="/admin/audit-logs" element={<AdminRoute><AdminAuditLogs /></AdminRoute>} />
         <Route path="/admin/champions" element={<AdminRoute><AdminRankingChampions /></AdminRoute>} />
         <Route path="/painel" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
-        <Route path="/painel/seguranca" element={<Navigate to="/painel" replace />} />
+        <Route path="/painel/seguranca" element={<ProtectedRoute><Navigate to="/painel" replace /></ProtectedRoute>} />
         <Route path="/painel/login-diario" element={<ProtectedRoute><UserDailyLogin /></ProtectedRoute>} />
         <Route path="/painel/integracoes" element={<ProtectedRoute><UserIntegrations /></ProtectedRoute>} />
         <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />

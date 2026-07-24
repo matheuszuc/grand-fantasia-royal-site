@@ -220,10 +220,14 @@ export class AsaasPixService {
     return env.PAYMENT_PROVIDER === "asaas" && getMissingAsaasConfig().length === 0;
   }
 
+  isConfigured() {
+    return getMissingAsaasConfig().length === 0;
+  }
+
   isWebhookEnabled() {
     // The webhook is accepted even without a shared token because approval always
     // re-queries Asaas server-to-server. The token only adds header pre-validation.
-    return this.isEnabled();
+    return this.isConfigured();
   }
 
   hasWebhookToken() {

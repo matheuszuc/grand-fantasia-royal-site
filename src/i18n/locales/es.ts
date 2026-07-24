@@ -353,9 +353,9 @@ const es: Translations = {
   dailyLogin: {
     kicker: 'Temporada Mensual',
     title: 'Login Diario',
-    layoutSubtitle: 'Recompensas mensuales por visitas autenticadas en dias diferentes.',
-    subtitle: 'Visita el sitio en dias diferentes para desbloquear la siguiente recompensa de la temporada.',
-    notice: 'Las recompensas desbloqueadas se pueden reclamar hasta el cierre de la temporada.',
+      layoutSubtitle: 'Recompensas mensuales por visitas autenticadas en dias diferentes.',
+      subtitle: 'Visita el sitio en dias diferentes para desbloquear la siguiente recompensa.',
+      notice: 'Las recompensas desbloqueadas permanecen disponibles hasta fin de mes.',
     progressLabel: 'Progreso mensual',
     daysLabel: 'dias',
     currentRewardKicker: 'Disponible ahora',
@@ -390,12 +390,12 @@ const es: Translations = {
       supplyChest: 'Cofre de Suministros',
       upgradeStone: 'Piedra de Mejora',
     },
-    infoItems: [
-      'Una visita valida por dia.',
-      'Los dias ausentes no generan penalizacion.',
-      'El progreso no recupera dias saltados.',
-      'La temporada se reinicia mensualmente.',
-    ],
+      infoItems: [
+        'Solo se registra una visita por dia.',
+        'Las visitas repetidas el mismo dia no avanzan el progreso.',
+        'Los dias perdidos no se recuperan.',
+        'Las recompensas desbloqueadas permanecen disponibles hasta fin de mes.',
+      ],
   },
 
   battlePass: {
