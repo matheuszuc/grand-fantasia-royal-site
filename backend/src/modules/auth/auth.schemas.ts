@@ -85,7 +85,7 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),
     newPassword: gfCompatiblePasswordSchema,
-    confirmPassword: z.string().min(1).max(64)
+    confirmPassword: z.string().min(1).max(20)
   })
   .refine((value) => value.newPassword === value.confirmPassword, {
     message: "As senhas nao coincidem.",
@@ -98,7 +98,7 @@ export const recaptchaFallbackSchema = z.object({
   challengeToken: z.string().min(32),
   code: z.string().trim().regex(/^\d{6}$/),
   purpose: z.enum(["login", "register"]),
-  password: z.string().max(64).optional()
+  password: z.string().max(20).optional()
 });
 
 export const authCookieSchema = z.object({

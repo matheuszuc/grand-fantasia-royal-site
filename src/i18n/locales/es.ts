@@ -45,7 +45,7 @@ const es: Translations = {
     confirmNewPasswordPlaceholder: 'Repite la nueva contraseÃƒÂ±a',
     recaptchaRequired: 'Completa el reCAPTCHA antes de continuar.',
     passwordRequirements: 'Requisitos de la contraseña',
-    passwordRuleMin: 'Mínimo de 10 caracteres',
+    passwordRuleMin: 'Entre 10 y 20 caracteres',
     passwordRuleUpper: 'Al menos una letra mayúscula (A-Z)',
     passwordRuleLower: 'Al menos una letra minúscula (a-z)',
     passwordRuleNumber: 'Al menos un número (0-9)',
@@ -146,17 +146,6 @@ const es: Translations = {
     invalidToken: 'Token invÃƒÂ¡lido o expirado.',
   },
 
-  changePassword: {
-    title: 'Seguridad de la cuenta',
-    subtitle: 'Cambia la única contraseña utilizada para el sitio y el juego.',
-    currentLabel: 'Contraseña actual',
-    newLabel: 'Nueva contraseña',
-    confirmLabel: 'Confirmar nueva contraseña',
-    submit: 'Cambiar contraseña',
-    submitting: 'Sincronizando...',
-    success: 'Contraseña cambiada en el sitio y el juego. Inicia sesión de nuevo.',
-  },
-
   panel: {
     validating: 'Validando sesion...',
     playerArea: 'Area del jugador',
@@ -171,7 +160,6 @@ const es: Translations = {
       dailyLogin: 'Login Diario',
       battlePass: 'Pase de Batalla',
       integrations: 'Integraciones',
-      security: 'Seguridad',
       wiki: 'Wiki Royal',
       support: 'Soporte',
     },
@@ -665,7 +653,7 @@ const es: Translations = {
     emailRequired: 'El correo electrÃƒÂ³nico es obligatorio.',
     emailInvalid: 'Ingresa un correo electrÃƒÂ³nico vÃƒÂ¡lido.',
     passwordRequired: 'La contraseÃƒÂ±a es obligatoria.',
-    passwordStrength: 'La contraseña debe tener al menos 10 caracteres e incluir una mayúscula, una minúscula, un número y @ o !. No se permiten otros símbolos.',
+    passwordStrength: 'La contraseña debe tener entre 10 y 20 caracteres e incluir una mayúscula, una minúscula, un número y @ o !. No se permiten otros símbolos.',
     passwordConfirmation: 'La confirmaciÃƒÂ³n de contraseÃƒÂ±a debe coincidir con la contraseÃƒÂ±a.',
     username: 'El nombre de usuario debe tener entre 3 y 20 caracteres y contener solo letras sin acento y nÃƒÂºmeros.',
   },

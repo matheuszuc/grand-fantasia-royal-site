@@ -2,13 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AppError } from "../../utils/safe-error.js";
-import { createGamePasswordHash } from "../game-account/game-account.service.js";
+import {
+  createGamePasswordHash,
+  createGamePasswordValues
+} from "../game-account/game-account.service.js";
 import { changePasswordSchema, registerSchema, resetPasswordSchema } from "../auth/auth.schemas.js";
 import { runCompensatedUpdate } from "./password-synchronization.service.js";
 
 test("MD5 do jogo usa hexadecimal de 32 caracteres", () => {
   assert.equal(createGamePasswordHash("password"), "5f4dcc3b5aa765d61d8327deb882cf99");
   assert.match(createGamePasswordHash("Royal@2026"), /^[a-f0-9]{32}$/);
+});
+
+test("mapeia senha em texto e MD5 para colunas distintas do jogo", () => {
+  assert.deepEqual(createGamePasswordValues("Royal@2026"), {
+    plainText: "Royal@2026",
+    md5: "d2c0d6c89f1069e464083d328503b024"
+  });
 });
 
 test("schemas oficiais compartilham a mesma politica de senha", () => {
@@ -22,6 +32,11 @@ test("schemas oficiais compartilham a mesma politica de senha", () => {
   for (const password of invalid) {
     assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password }).success, false);
   }
+
+  const maxLength = "Royal@2026abcdefghij";
+  assert.equal(maxLength.length, 20);
+  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: maxLength }).success, true);
+  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: `${maxLength}k` }).success, false);
 });
 
 test("nao compensa quando jogo e site sao atualizados", async () => {

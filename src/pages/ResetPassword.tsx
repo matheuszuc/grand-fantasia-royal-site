@@ -83,6 +83,7 @@ export default function ResetPassword() {
                 autoComplete="new-password"
                 error={errors.password?.message}
                 id="password"
+                maxLength={20}
                 placeholder={t.resetPassword.passwordPlaceholder}
                 {...register('password')}
               />
@@ -98,6 +99,7 @@ export default function ResetPassword() {
                 autoComplete="new-password"
                 error={errors.confirmPassword?.message}
                 id="confirmPassword"
+                maxLength={20}
                 placeholder={t.resetPassword.confirmPlaceholder}
                 {...register('confirmPassword')}
               />

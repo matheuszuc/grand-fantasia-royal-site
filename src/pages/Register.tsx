@@ -184,6 +184,7 @@ export default function Register() {
               error={errors.password?.message}
               id="password"
               label={t.auth.password}
+              maxLength={20}
               placeholder={t.auth.passwordPlaceholder}
               hint={<PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} />}
               {...register('password')}
@@ -194,6 +195,7 @@ export default function Register() {
               error={errors.confirmPassword?.message}
               id="confirmPassword"
               label={t.register.confirmPasswordLabel}
+              maxLength={20}
               placeholder={t.register.confirmPasswordPlaceholder}
               {...register('confirmPassword')}
             />

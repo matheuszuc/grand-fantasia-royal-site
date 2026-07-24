@@ -4,7 +4,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import {
-  createGamePasswordPair,
+  createGamePasswordValues,
   gameAccountService,
   type GameAccountIdentity
 } from "../game-account/game-account.service.js";
@@ -63,7 +63,7 @@ export class PasswordSynchronizationService {
 
     gfCompatiblePasswordSchema.parse(input.password);
     const passwordHash = await passwordService.hashPassword(input.password);
-    const gamePassword = createGamePasswordPair(input.password);
+    const gamePassword = createGamePasswordValues(input.password);
     let createdGameAccount: GameAccountIdentity | null = null;
 
     try {
@@ -124,7 +124,7 @@ export class PasswordSynchronizationService {
   }) {
     gfCompatiblePasswordSchema.parse(input.newPassword);
     const newSiteHash = await passwordService.hashPassword(input.newPassword);
-    const newGamePassword = createGamePasswordPair(input.newPassword);
+    const newGamePassword = createGamePasswordValues(input.newPassword);
     let resolvedGameLogin: string | null = null;
 
     try {
@@ -159,7 +159,7 @@ export class PasswordSynchronizationService {
         const now = new Date();
 
         const mutationResult = await runCompensatedUpdate({
-          updateGame: () => gameAccountService.updatePasswordHash(snapshot, newGamePassword),
+          updateGame: () => gameAccountService.updatePassword(snapshot, newGamePassword),
           updateSite: async () => {
             await tx.user.update({
               where: { id: input.userId },
@@ -177,7 +177,7 @@ export class PasswordSynchronizationService {
             });
             return { revokedSessions: revoked.count };
           },
-          compensateGame: () => gameAccountService.restorePasswordHashes(snapshot, newGamePassword)
+          compensateGame: () => gameAccountService.restorePassword(snapshot, newGamePassword)
         });
 
         return {
