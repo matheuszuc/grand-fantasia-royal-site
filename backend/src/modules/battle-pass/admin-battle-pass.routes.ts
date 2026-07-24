@@ -4,7 +4,11 @@ import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.js";
 import {
+  deleteCurrentBattlePassRewardSlotController,
+  getBattlePassCatalogController,
   getCurrentBattlePassController,
+  putCurrentBattlePassRewardSlotController,
+  putBattlePassRewardController,
   putCurrentBattlePassRewardsController
 } from "./battle-pass.controller.js";
 
@@ -19,13 +23,45 @@ export async function adminBattlePassRoutes(app: FastifyInstance) {
     preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]
   }, getCurrentBattlePassController);
 
+  app.get("/catalog", {
+    preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]
+  }, getBattlePassCatalogController);
+
   app.put("/current/rewards", {
     preHandler: currentRewardsPreHandler
   }, putCurrentBattlePassRewardsController);
+
+  app.put("/current/levels/:level/:track", {
+    preHandler: currentRewardsPreHandler
+  }, putCurrentBattlePassRewardSlotController);
+
+  app.delete("/current/levels/:level/:track", {
+    preHandler: currentRewardsPreHandler
+  }, deleteCurrentBattlePassRewardSlotController);
+
+  app.put("/rewards/:rewardId", {
+    preHandler: currentRewardsPreHandler
+  }, putBattlePassRewardController);
 }
 
 export async function adminBattlePassCompatibilityRoutes(app: FastifyInstance) {
+  app.get("/catalog", {
+    preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]
+  }, getBattlePassCatalogController);
+
   app.put("/rewards", {
     preHandler: currentRewardsPreHandler
   }, putCurrentBattlePassRewardsController);
+
+  app.put("/current/levels/:level/:track", {
+    preHandler: currentRewardsPreHandler
+  }, putCurrentBattlePassRewardSlotController);
+
+  app.delete("/current/levels/:level/:track", {
+    preHandler: currentRewardsPreHandler
+  }, deleteCurrentBattlePassRewardSlotController);
+
+  app.put("/rewards/:rewardId", {
+    preHandler: currentRewardsPreHandler
+  }, putBattlePassRewardController);
 }
