@@ -7,6 +7,13 @@ export const BATTLE_PASS_SITE_VISIT_XP = env.BATTLE_PASS_SITE_VISIT_XP;
 export const BATTLE_PASS_XP_PER_QUEST = env.BATTLE_PASS_XP_PER_QUEST;
 export const BATTLE_PASS_TRACKS = ["FREE", "PREMIUM"] as const;
 export const BATTLE_PASS_REWARD_TYPE_ITEM = "ITEM";
+// Preco fixo do Passe Premium por temporada, em centavos (R$50,00).
+export const BATTLE_PASS_PREMIUM_PRICE_CENTS = 5000;
+// Valor de Order.rewardType usado para distinguir pedidos do Passe Premium dos
+// pedidos de Royal Coin ("AP"). Order.rewardAmount para esses pedidos e um
+// sentinela positivo (1), pois nao representa quantidade de moeda.
+export const BATTLE_PASS_PREMIUM_REWARD_TYPE = "BATTLE_PASS_PREMIUM";
+export const BATTLE_PASS_PREMIUM_REWARD_AMOUNT = 1;
 export const BATTLE_PASS_TIME_ZONE = "America/Sao_Paulo";
 export type BattlePassTrack = (typeof BATTLE_PASS_TRACKS)[number];
 export type BattlePassRewardState =

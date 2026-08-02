@@ -1,9 +1,21 @@
+import { randomBytes } from "node:crypto";
+
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
+import {
+  addHours,
+  addMinutes,
+  getHeaderValue,
+  hashRequest,
+  idempotencyKeySchema
+} from "../idempotency/idempotency.utils.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
+import { getPaymentProvider } from "../payments/payment-provider.factory.js";
+import type { PixCharge } from "../payments/payment-provider.types.js";
+import { buildCreateOrderResponse } from "../orders/orders.service.js";
 import type {
   ReplaceBattlePassRewardsBody,
   UpdateBattlePassRewardBody,
@@ -11,6 +23,9 @@ import type {
 } from "./battle-pass.schemas.js";
 import {
   BATTLE_PASS_DAILY_XP_LIMIT,
+  BATTLE_PASS_PREMIUM_PRICE_CENTS,
+  BATTLE_PASS_PREMIUM_REWARD_AMOUNT,
+  BATTLE_PASS_PREMIUM_REWARD_TYPE,
   BATTLE_PASS_REWARD_TYPE_ITEM,
   BATTLE_PASS_SITE_VISIT_XP,
   BATTLE_PASS_TOTAL_LEVELS,
@@ -30,6 +45,12 @@ import {
   toDatabaseDate,
   type BattlePassTrack
 } from "./battle-pass.logic.js";
+
+const battlePassPremiumOrderCreateScope = "battle_pass_premium_order_create";
+
+function isCreateOrderResponseShape(value: unknown): value is ReturnType<typeof buildCreateOrderResponse> {
+  return Boolean(value && typeof value === "object" && "order" in value && "payment" in value);
+}
 
 type BattlePassSeasonClient = Pick<
   Prisma.TransactionClient,
@@ -991,50 +1012,345 @@ export class BattlePassService {
     }
   }
 
-  async createPremiumOrder(userId: string) {
+  async createPremiumOrder(input: {
+    userId: string;
+    idempotencyKey: string;
+    requestInfo: AuditRequestInfo & { method?: string; path?: string };
+  }) {
+    const { userId, idempotencyKey, requestInfo } = input;
+    const season = await ensureCurrentBattlePassSeasonTx(prisma);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, name: true, status: true, discordUserId: true }
+    });
+
+    if (!user || user.status === "suspended" || user.status === "deleted") {
+      throw new AppError(403, "FORBIDDEN", "Conta indisponivel para compra do Passe Premium.");
+    }
+
+    if (!hasBattlePassDiscordRequirement(user.discordUserId)) {
+      throw new AppError(409, "DISCORD_NOT_LINKED", "Discord nao conectado.");
+    }
+
+    const progress = await prisma.battlePassProgress.findUnique({
+      where: {
+        userId_seasonId: {
+          userId,
+          seasonId: season.id
+        }
+      }
+    });
+
+    if (!progress) {
+      throw new AppError(409, "BATTLE_PASS_NOT_STARTED", "Passe ainda nao iniciado.");
+    }
+
+    const linkedAccount = await gameDeliveryService.findLinkedGfAccountNameTx(prisma, userId);
+
+    if (!linkedAccount) {
+      throw new AppError(409, "GAME_ACCOUNT_NOT_LINKED", "Conta do jogo vinculada nao encontrada.");
+    }
+
+    const entitlement = await prisma.battlePassEntitlement.findUnique({
+      where: {
+        userId_seasonId: {
+          userId,
+          seasonId: season.id
+        }
+      }
+    });
+
+    if (entitlement?.status === "ACTIVE") {
+      throw new AppError(
+        409,
+        "BATTLE_PASS_PREMIUM_ALREADY_ACTIVE",
+        "Voce ja possui o Passe Premium desta temporada."
+      );
+    }
+
+    const requestHash = hashRequest({
+      scope: battlePassPremiumOrderCreateScope,
+      userId,
+      method: requestInfo.method ?? "POST",
+      path: requestInfo.path ?? "/battle-pass/premium/order",
+      body: { seasonId: season.id }
+    });
+
+    const existingIdempotency = await prisma.idempotencyKey.findUnique({
+      where: {
+        scope_key: {
+          scope: battlePassPremiumOrderCreateScope,
+          key: idempotencyKey
+        }
+      }
+    });
+
+    if (existingIdempotency) {
+      if (
+        existingIdempotency.userId !== userId ||
+        existingIdempotency.requestHash !== requestHash
+      ) {
+        throw new AppError(409, "CONFLICT", "Idempotency-Key reutilizada com dados diferentes.");
+      }
+
+      if (
+        existingIdempotency.status === "succeeded" &&
+        existingIdempotency.responseStatus &&
+        isCreateOrderResponseShape(existingIdempotency.responseBody)
+      ) {
+        return {
+          statusCode: existingIdempotency.responseStatus,
+          body: existingIdempotency.responseBody
+        };
+      }
+
+      throw new AppError(409, "CONFLICT", "Pedido ainda esta em processamento.");
+    }
+
+    // Phase A: short DB-only transaction creating (or reusing) the pending
+    // Order + Payment + idempotency record. Mirrors OrdersService.createOrder's
+    // two-phase pattern so the Pix provider call never runs inside a DB transaction.
+    const context = await this.createPendingPremiumOrderContext({
+      userId,
+      seasonId: season.id,
+      idempotencyKey,
+      requestHash,
+      requestInfo
+    });
+
+    // Phase B: call the provider OUTSIDE the transaction, then finalize.
+    return this.attachPixChargeToPremiumOrder({
+      context,
+      user,
+      idempotencyKey,
+      requestInfo
+    });
+  }
+
+  private async createPendingPremiumOrderContext(params: {
+    userId: string;
+    seasonId: string;
+    idempotencyKey: string;
+    requestHash: string;
+    requestInfo: AuditRequestInfo & { method?: string; path?: string };
+  }) {
+    const { userId, seasonId, idempotencyKey, requestHash, requestInfo } = params;
+    const now = new Date();
+    const selectedProvider = getPaymentProvider();
+
+    // Option B (same as royal coin orders): reuse an earlier pending order for this
+    // season that never got a Pix charge, instead of creating a duplicate.
+    const reusableOrder = await prisma.order.findFirst({
+      where: {
+        userId,
+        rewardType: BATTLE_PASS_PREMIUM_REWARD_TYPE,
+        status: "pending_payment",
+        expiresAt: { gt: now },
+        payment: {
+          is: {
+            provider: selectedProvider.provider,
+            providerPaymentId: null,
+            providerTxid: null
+          }
+        },
+        metadata: {
+          path: ["battlePassSeasonId"],
+          equals: seasonId
+        }
+      },
+      orderBy: { createdAt: "desc" },
+      include: { payment: true }
+    });
+
     return prisma.$transaction(async (tx) => {
-      const season = await ensureCurrentBattlePassSeasonTx(tx);
-      const [user, progress] = await Promise.all([
-        tx.user.findUnique({
-          where: { id: userId },
-          select: { discordUserId: true }
-        }),
-        tx.battlePassProgress.findUnique({
-          where: {
-            userId_seasonId: {
-              userId,
-              seasonId: season.id
-            }
-          }
-        })
-      ]);
-
-      if (!hasBattlePassDiscordRequirement(user?.discordUserId)) {
-        throw new AppError(409, "DISCORD_NOT_LINKED", "Discord nao conectado.");
-      }
-
-      if (!progress) {
-        throw new AppError(409, "BATTLE_PASS_NOT_STARTED", "Passe ainda nao iniciado.");
-      }
-
-      const entitlement = await tx.battlePassEntitlement.findUnique({
-        where: {
-          userId_seasonId: {
-            userId,
-            seasonId: season.id
-          }
+      const idempotency = await tx.idempotencyKey.create({
+        data: {
+          scope: battlePassPremiumOrderCreateScope,
+          key: idempotencyKey,
+          userId,
+          requestMethod: requestInfo.method ?? "POST",
+          requestPath: requestInfo.path ?? "/battle-pass/premium/order",
+          requestHash,
+          status: "processing",
+          lockedUntil: addMinutes(now, 5),
+          expiresAt: addHours(now, 24)
         }
       });
 
-      if (entitlement?.status === "ACTIVE") {
-        return { premiumActive: true, status: await this.buildStatusTx(tx, userId, season, progress) };
+      if (reusableOrder?.payment) {
+        return {
+          idempotencyId: idempotency.id,
+          order: reusableOrder,
+          payment: reusableOrder.payment
+        };
       }
 
-      throw new AppError(
-        503,
-        "BATTLE_PASS_PREMIUM_ORDER_UNAVAILABLE",
-        "Compra Premium do Passe ainda nao esta configurada."
-      );
+      const orderNumber = await this.generateUniquePremiumOrderNumber(tx, now);
+      const order = await tx.order.create({
+        data: {
+          userId,
+          orderNumber,
+          status: "pending_payment",
+          packageCode: "battle_pass_premium",
+          packageName: "Passe de Batalha Premium",
+          amountCents: BATTLE_PASS_PREMIUM_PRICE_CENTS,
+          currency: "BRL",
+          rewardType: BATTLE_PASS_PREMIUM_REWARD_TYPE,
+          rewardAmount: BATTLE_PASS_PREMIUM_REWARD_AMOUNT,
+          expiresAt: addMinutes(now, 30),
+          metadata: {
+            source: "battle_pass_premium_order_create",
+            battlePassSeasonId: seasonId
+          }
+        }
+      });
+      const payment = await tx.payment.create({
+        data: {
+          orderId: order.id,
+          userId,
+          status: "pending",
+          provider: selectedProvider.provider,
+          amountCents: BATTLE_PASS_PREMIUM_PRICE_CENTS,
+          currency: "BRL"
+        }
+      });
+      const orderWithPayment = await tx.order.update({
+        where: { id: order.id },
+        data: { paymentId: payment.id }
+      });
+
+      await recordPaymentAudit(tx, {
+        actorType: "user",
+        actorId: userId,
+        eventType: "BATTLE_PASS_PREMIUM_ORDER_CREATED_PENDING_PAYMENT",
+        entityType: "order",
+        entityId: order.id,
+        userId,
+        orderId: order.id,
+        paymentId: payment.id,
+        idempotencyKey,
+        requestInfo,
+        success: true,
+        metadata: {
+          seasonId,
+          idempotencyId: idempotency.id
+        }
+      });
+
+      return {
+        idempotencyId: idempotency.id,
+        order: orderWithPayment,
+        payment
+      };
+    });
+  }
+
+  private async generateUniquePremiumOrderNumber(tx: Prisma.TransactionClient, now: Date) {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const timestamp = now.getTime().toString(36).toUpperCase();
+      const bytes = randomBytes(6);
+      let random = "";
+      for (let i = 0; i < 6; i += 1) {
+        random += alphabet[(bytes[i] ?? 0) % alphabet.length];
+      }
+      const candidate = `BP-${timestamp}-${random}`;
+      const existing = await tx.order.findUnique({
+        where: { orderNumber: candidate },
+        select: { id: true }
+      });
+      if (!existing) {
+        return candidate;
+      }
+    }
+
+    throw new AppError(
+      500,
+      "INTERNAL_SERVER_ERROR",
+      "Nao foi possivel gerar um numero de pedido unico para o Passe Premium."
+    );
+  }
+
+  private async attachPixChargeToPremiumOrder(params: {
+    context: { idempotencyId: string; order: { id: string; orderNumber: string; amountCents: number; currency: string; expiresAt: Date | null }; payment: { id: string } };
+    user: { id: string; email: string; name: string };
+    idempotencyKey: string;
+    requestInfo: AuditRequestInfo & { method?: string; path?: string };
+  }) {
+    const { context, user, idempotencyKey, requestInfo } = params;
+    const { order } = context;
+    const provider = getPaymentProvider();
+    let pixPayment: PixCharge | null;
+
+    try {
+      pixPayment = await provider.createPixCharge({
+        paymentId: context.payment.id,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        amountCents: order.amountCents,
+        currency: order.currency,
+        payerEmail: user.email,
+        payerName: user.name,
+        payerCpfCnpj: null,
+        existingCustomerId: null,
+        expiresAt: order.expiresAt,
+        idempotencyKey
+      });
+    } catch (error) {
+      await prisma.idempotencyKey.update({
+        where: { id: context.idempotencyId },
+        data: { status: "failed", lockedUntil: null }
+      });
+      throw error;
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const paymentWithProvider = pixPayment
+        ? await tx.payment.update({
+            where: { id: context.payment.id },
+            data: {
+              provider: pixPayment.provider,
+              providerPaymentId: pixPayment.providerPaymentId,
+              providerTxid: pixPayment.txid,
+              providerLocationId: pixPayment.locationId,
+              providerEventId: pixPayment.providerTransactionId,
+              pixCopyPaste: pixPayment.pixCopiaECola,
+              qrCodeData: pixPayment.qrCodeImage,
+              expiresAt: pixPayment.expiresAt,
+              rawProviderStatus: pixPayment.status,
+              providerPayloadHash: hashRequest({
+                providerPaymentId: pixPayment.providerPaymentId,
+                status: pixPayment.status,
+                statusDetail: pixPayment.statusDetail
+              })
+            }
+          })
+        : await tx.payment.findUniqueOrThrow({ where: { id: context.payment.id } });
+      const orderForResponse = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+
+      const responseBody = buildCreateOrderResponse(orderForResponse, paymentWithProvider, {
+        status: "pending",
+        pixCopiaECola: pixPayment?.pixCopiaECola ?? null,
+        qrCodeImage: pixPayment?.qrCodeImage ?? null,
+        expiresAt: pixPayment?.expiresAt ?? orderForResponse.expiresAt,
+        unavailableReason: pixPayment ? null : "Pagamento Pix indisponível no momento."
+      });
+
+      await tx.idempotencyKey.update({
+        where: { id: context.idempotencyId },
+        data: {
+          status: "succeeded",
+          responseStatus: 201,
+          responseBody,
+          lockedUntil: null
+        }
+      });
+
+      return {
+        statusCode: 201,
+        body: responseBody
+      };
     });
   }
 

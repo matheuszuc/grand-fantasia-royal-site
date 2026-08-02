@@ -1,4 +1,5 @@
 import { apiRequest } from '../../services/api'
+import type { CreateOrderResponse } from '../store/services/storeApi'
 import type {
   BattlePassClaimBlockedReason,
   BattlePassReward,
@@ -108,15 +109,19 @@ export async function claimBattlePassReward(level: number, track: BattlePassTrac
   }
 }
 
-export async function createBattlePassPremiumOrder() {
-  const response = await apiRequest<{ premiumActive?: boolean; status?: BackendBattlePassStatus }>('/api/battle-pass/premium/order', {
+// Folga acima do pior caso do backend (gateway Pix com timeout por chamada), igual
+// ao usado na compra de Royal Coin — evita o modal preso em "Gerando Pix..." caso
+// o backend nunca responda.
+const CREATE_PREMIUM_ORDER_TIMEOUT_MS = 35_000
+
+export function createBattlePassPremiumOrder() {
+  return apiRequest<CreateOrderResponse>('/api/battle-pass/premium/order', {
     body: {},
     csrf: true,
+    headers: {
+      'Idempotency-Key': `battle_pass_premium_order:${crypto.randomUUID()}`,
+    },
     method: 'POST',
+    timeoutMs: CREATE_PREMIUM_ORDER_TIMEOUT_MS,
   })
-
-  return {
-    ...response,
-    status: response.status ? normalizeStatus(response.status) : undefined,
-  }
 }

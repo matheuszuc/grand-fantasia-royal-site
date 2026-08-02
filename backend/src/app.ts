@@ -24,7 +24,6 @@ import {
 } from "./modules/dashboard/dashboard.routes.js";
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
-import { asaasWebhookRoutes } from "./modules/payments/asaas-webhook.routes.js";
 import { interWebhookRoutes } from "./modules/payments/inter-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
@@ -126,9 +125,6 @@ export async function buildApp() {
   });
   await app.register(ordersRoutes, {
     prefix: "/orders"
-  });
-  await app.register(asaasWebhookRoutes, {
-    prefix: "/webhooks"
   });
   await app.register(interWebhookRoutes, {
     prefix: "/webhooks"

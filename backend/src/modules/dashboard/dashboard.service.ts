@@ -2,7 +2,7 @@ import { sessionCookieName } from "../../config/cookies.js";
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authCookieSchema } from "../auth/auth.schemas.js";
-import { asaasPixService } from "../payments/providers/asaas-pix.service.js";
+import { interPixService } from "../payments/providers/inter/inter-pix.service.js";
 import { securityEventsService } from "../security/security-events.service.js";
 import { sessionsService } from "../sessions/sessions.service.js";
 import { dashboardRepository, type SafeActivityType } from "./dashboard.repository.js";
@@ -148,7 +148,7 @@ export class DashboardService {
         shopEnabled: true,
         rewardsEnabled: true,
         gameIntegrationEnabled: false,
-        paymentsEnabled: asaasPixService.isEnabled()
+        paymentsEnabled: interPixService.isEnabled()
       },
       balances: apSummary,
       activity

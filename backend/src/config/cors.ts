@@ -33,7 +33,7 @@ function isAllowedOrigin(origin: string) {
 export const corsOptions: FastifyCorsOptions = {
   credentials: true,
   origin(origin, callback) {
-    // No Origin header = server-to-server or same-origin (e.g. webhook from Asaas)
+    // No Origin header = server-to-server or same-origin (e.g. webhook from the payment provider)
     if (origin === undefined) {
       callback(null, true);
       return;

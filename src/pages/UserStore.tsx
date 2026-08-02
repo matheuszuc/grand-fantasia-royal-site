@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
@@ -8,15 +8,13 @@ import { useTranslation } from '../i18n'
 import { formatApAmount, formatCurrencyFromCents } from '../data/storePackages'
 import {
   createPendingOrder,
-  getCurrentUserOrderStatus,
   listStorePackages,
-  simulateApprovedPayment,
   type CreateOrderResponse,
   type StorePackage,
-  type UserOrderSummary,
 } from '../features/store/services/storeApi'
 import { authApi } from '../features/auth/services/authApi'
 import StorePackageCard from '../features/user-panel/components/StorePackageCard'
+import PixPaymentModal from '../features/store/components/PixPaymentModal'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, ApiTimeoutError, getApiErrorMessage } from '../services/api'
 
@@ -148,167 +146,20 @@ type PendingOrderModalProps = {
 function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
   const { t } = useTranslation()
   const { order, storePackage } = details
-  const [copyMessage, setCopyMessage] = useState<string>()
-  const [isSimulatingPayment, setIsSimulatingPayment] = useState(false)
-  const [simulationMessage, setSimulationMessage] = useState<string>()
-  const [statusError, setStatusError] = useState<string>()
-  const [statusOrder, setStatusOrder] = useState<UserOrderSummary>()
   const apAmount = order.order.rewardAmount || storePackage.apAmount
   const amount = formatCurrencyFromCents(order.order.amountCents, order.order.currency)
-  const currentStatus = statusOrder?.status ?? order.order.status
-  const isPaid = currentStatus === 'paid' || currentStatus === 'fulfilled'
-  const statusLabel = isPaid ? t.store.orderPaid : t.store.orderWaiting
-  const pixUnavailable = order.pix.unavailableReason && !order.pix.pixCopiaECola && !order.pix.qrCodeImage
-  const canSimulateApprovedPayment = import.meta.env.DEV && !isPaid
-
-  const pixDescription = useMemo(() => {
-    if (isPaid) {
-      return t.store.paidDescription
-    }
-    return t.store.pixWaiting
-  }, [isPaid, t.store.paidDescription, t.store.pixWaiting])
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
-  function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget) {
-      onClose()
-    }
-  }
-
-  async function handleCopyPixCode() {
-    if (!order.pix.pixCopiaECola) {
-      return
-    }
-
-    await navigator.clipboard.writeText(order.pix.pixCopiaECola)
-    setCopyMessage(t.store.pixCopied)
-  }
-
-  async function refreshOrderStatus() {
-    const nextOrder = await getCurrentUserOrderStatus(order.order.orderNumber)
-    setStatusOrder(nextOrder)
-
-    return nextOrder
-  }
-
-  async function handleSimulateApprovedPayment() {
-    setIsSimulatingPayment(true)
-    setSimulationMessage(undefined)
-    setStatusError(undefined)
-
-    try {
-      const result = await simulateApprovedPayment(order.order.orderNumber)
-      await refreshOrderStatus()
-      window.dispatchEvent(
-        new CustomEvent('grand-fantasia-royal:payment-updated', {
-          detail: {
-            orderNumber: order.order.orderNumber,
-          },
-        }),
-      )
-      setSimulationMessage(result.message)
-    } catch {
-      setStatusError(t.store.simulateError)
-    } finally {
-      setIsSimulatingPayment(false)
-    }
-  }
 
   return (
-    <div className="panel-modal-backdrop" onMouseDown={handleBackdropClick} role="presentation">
-      <div
-        aria-labelledby="pending-order-modal-title"
-        aria-modal="true"
-        className="panel-modal store-order-modal"
-        role="dialog"
-      >
-        <button
-          aria-label={t.store.closeOrder}
-          className="panel-modal-close"
-          onClick={onClose}
-          type="button"
-        >
-          <i className="bx bx-x" aria-hidden="true" />
-        </button>
-
-        <p className="panel-card-kicker">{t.store.orderCreated}</p>
-        <h2 id="pending-order-modal-title">{statusLabel}</h2>
-        <p>{t.store.orderCreated} {order.order.orderNumber} {t.store.orderCreatedNote}</p>
-
-        <div className="store-order-summary" aria-label={t.store.orderSummaryLabel}>
-          <div>
-            <span>{t.store.packageLabel}</span>
-            <strong>{order.order.packageName || storePackage.name}</strong>
-          </div>
-          <div>
-            <span>{t.store.royalCoinLabel}</span>
-            <strong>{formatApAmount(apAmount)} Royal Coin</strong>
-          </div>
-          <div>
-            <span>{t.store.valueLabel}</span>
-            <strong>{amount}</strong>
-          </div>
-          <div>
-            <span>{t.store.statusLabel}</span>
-            <strong>{statusLabel}</strong>
-          </div>
-        </div>
-
-        {order.pix.qrCodeImage && (
-          <div className="store-pix-qr">
-            <img alt={t.store.pixQrAlt} src={order.pix.qrCodeImage} />
-          </div>
-        )}
-
-        {order.pix.pixCopiaECola && (
-          <div className="store-pix-copy">
-            <span>{t.store.pixCopiaECola}</span>
-            <textarea readOnly value={order.pix.pixCopiaECola} />
-          </div>
-        )}
-
-        <div className="store-order-warning">
-          {pixUnavailable ? order.pix.unavailableReason : pixDescription}
-        </div>
-
-        {copyMessage && <div className="store-order-status-note">{copyMessage}</div>}
-        {simulationMessage && <div className="store-order-status-note">{simulationMessage}</div>}
-        {statusError && <div className="store-order-status-note store-order-status-error">{statusError}</div>}
-
-        <div className="store-order-actions">
-          {order.pix.pixCopiaECola && (
-            <Button onClick={handleCopyPixCode} variant="secondary">
-              <i className="bx bx-copy text-xl" aria-hidden="true" />
-              {t.store.copyPix}
-            </Button>
-          )}
-          {canSimulateApprovedPayment && (
-            <Button
-              disabled={isSimulatingPayment}
-              onClick={handleSimulateApprovedPayment}
-              variant="secondary"
-            >
-              <i className="bx bx-check-circle text-xl" aria-hidden="true" />
-              {isSimulatingPayment ? t.store.simulating : t.store.simulatePayment}
-            </Button>
-          )}
-          <Button onClick={onClose} variant="primary">
-            {t.store.confirm}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <PixPaymentModal
+      kicker={t.store.orderCreated}
+      onClose={onClose}
+      order={order}
+      summaryRows={[
+        { label: t.store.packageLabel, value: order.order.packageName || storePackage.name },
+        { label: t.store.royalCoinLabel, value: `${formatApAmount(apAmount)} Royal Coin` },
+        { label: t.store.valueLabel, value: amount },
+      ]}
+    />
   )
 }
 

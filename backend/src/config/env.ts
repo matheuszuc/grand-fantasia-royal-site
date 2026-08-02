@@ -98,20 +98,7 @@ const envSchema = z.object({
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
   // true quando NODE_ENV=production. So tem efeito junto com NODE_ENV=development.
   ALLOW_PAYMENT_SIMULATOR: booleanStringSchema.default(false),
-  // O provider e escolhido uma unica vez antes da criacao do Payment. Nunca ha
-  // fallback automatico entre gateways depois de timeout/falha.
-  PAYMENT_PROVIDER: z.preprocess(
-    (value) => typeof value === "string" ? value.toLowerCase() : value,
-    z.enum(["asaas", "inter"]).default("asaas")
-  ),
-  // ASAAS_ACCESS_TOKEN e ASAAS_WEBHOOK_TOKEN sao segredos: NUNCA vao para o git
-  // nem para o frontend (sem prefixo VITE_).
-  ASAAS_ACCESS_TOKEN: z.string().optional(),
-  ASAAS_BASE_URL: z.string().url().default("https://api-sandbox.asaas.com/v3"),
-  ASAAS_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
-  ASAAS_WEBHOOK_TOKEN: z.string().optional(),
-  // Dias de vencimento da cobranca Pix (dueDate = hoje + N dias).
-  ASAAS_PIX_DUE_DAYS: z.coerce.number().int().min(1).max(30).default(1),
+  // Inter Pix e o unico provider de pagamento ativo.
   INTER_CLIENT_ID: z.string().min(1).optional(),
   INTER_CLIENT_SECRET: z.string().min(1).optional(),
   INTER_CERT_PATH: z.string().min(1).optional(),
@@ -230,22 +217,6 @@ if (isProduction) {
     productionErrors.push("RECAPTCHA_SECRET_KEY is required when RECAPTCHA_ENABLED=true");
   }
 
-  // Pagamento Pix via Asaas: segredos presentes e ambiente de producao (sem sandbox).
-  if (env.PAYMENT_PROVIDER === "asaas") {
-    if (!env.ASAAS_ACCESS_TOKEN) {
-      productionErrors.push("ASAAS_ACCESS_TOKEN is required when PAYMENT_PROVIDER=asaas in production");
-    }
-    if (!env.ASAAS_WEBHOOK_TOKEN) {
-      productionErrors.push("ASAAS_WEBHOOK_TOKEN is required when PAYMENT_PROVIDER=asaas in production");
-    }
-    if (env.ASAAS_ENV !== "production") {
-      productionErrors.push('ASAAS_ENV must be "production" in production');
-    }
-    if (/sandbox/i.test(env.ASAAS_BASE_URL)) {
-      productionErrors.push("ASAAS_BASE_URL must not point to the Asaas sandbox in production");
-    }
-  }
-
   // Reset em massa da Escala de Recompensas exige codigo de confirmacao em producao.
   if (!env.ADMIN_RESET_CONFIRMATION_CODE) {
     productionErrors.push("ADMIN_RESET_CONFIRMATION_CODE is required in production");
@@ -257,7 +228,7 @@ if (isProduction) {
     productionErrors.push("BATTLE_PASS_WEBHOOK_SECRET is required in production");
   }
 
-  if (env.PAYMENT_PROVIDER === "inter") {
+  {
     const required = [
       ["INTER_CLIENT_ID", env.INTER_CLIENT_ID],
       ["INTER_CLIENT_SECRET", env.INTER_CLIENT_SECRET],
@@ -266,7 +237,7 @@ if (isProduction) {
       ["INTER_PIX_KEY", env.INTER_PIX_KEY],
       ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]
     ] as const;
-    for (const [name, value] of required) if (!value) productionErrors.push(`${name} is required when PAYMENT_PROVIDER=inter in production`);
+    for (const [name, value] of required) if (!value) productionErrors.push(`${name} is required in production`);
     for (const [name, value] of [["INTER_BASE_URL", env.INTER_BASE_URL], ["INTER_TOKEN_URL", env.INTER_TOKEN_URL], ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]] as const) {
       if (value && !value.startsWith("https://")) productionErrors.push(`${name} must use HTTPS in production`);
     }
