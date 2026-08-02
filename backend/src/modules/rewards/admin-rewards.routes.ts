@@ -4,8 +4,10 @@ import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import { adminWriteRateLimit } from "../security/rate-limit.js";
 import {
+  getAdminActiveRewardUsersController,
   getAdminRewardScaleConfigController,
   postAdminGrantRewardTierController,
+  postAdminResetRewardScaleController,
   postAdminResetRewardScaleUserController,
   postAdminSetRewardProgressController,
   putAdminRewardScaleConfigController
@@ -24,7 +26,9 @@ export async function adminRewardsRoutes(app: FastifyInstance) {
   const readPreHandler = [requireAdminToolAuth("reward_scale")];
 
   app.get("/config", { preHandler: readPreHandler }, getAdminRewardScaleConfigController);
+  app.get("/active-users", { preHandler: readPreHandler }, getAdminActiveRewardUsersController);
   app.put("/config", { preHandler: writePreHandler }, putAdminRewardScaleConfigController);
+  app.post("/reset", { preHandler: writePreHandler }, postAdminResetRewardScaleController);
   app.post("/reset-user", { preHandler: writePreHandler }, postAdminResetRewardScaleUserController);
   app.post("/grant-tier", { preHandler: writePreHandler }, postAdminGrantRewardTierController);
   app.post("/set-progress", { preHandler: writePreHandler }, postAdminSetRewardProgressController);

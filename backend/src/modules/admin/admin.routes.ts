@@ -16,7 +16,6 @@ import {
   getAdminUsersController,
   postAdminCreateApiKeyController,
   postAdminReplaceTierItemsController,
-  postAdminResetRewardScaleController,
   postAdminRevokeApiKeyController,
   postAdminUpdateTierBoxController
 } from "./admin.controller.js";
@@ -45,11 +44,6 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get("/orders", { preHandler }, getAdminOrdersController);
   app.get("/game-deliveries", { preHandler }, getAdminGameDeliveriesController);
   app.get("/audit-logs", { preHandler }, getAdminAuditLogsController);
-  app.post(
-    "/rewards/reset",
-    { preHandler: writePreHandler },
-    postAdminResetRewardScaleController
-  );
   app.post(
     "/rewards/tiers/box",
     { preHandler: writePreHandler },

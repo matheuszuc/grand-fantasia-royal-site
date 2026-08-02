@@ -16,6 +16,10 @@ const paginationFields = {
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(10).max(100).default(20)
 };
+const toolPaginationFields = {
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20)
+};
 
 export const adminUsersQuerySchema = z.object({
   ...paginationFields,
@@ -61,7 +65,9 @@ export const adminAuditLogsQuerySchema = z.object({
 // env.ADMIN_RESET_CONFIRMATION_CODE no controller (falha fechada em 403).
 export const resetRewardScaleBodySchema = z
   .object({
-    confirmationCode: z.string().min(1)
+    confirmationCode: z.string().min(1),
+    confirmationText: z.string().trim().optional(),
+    reason: z.string().trim().min(1).max(500).optional()
   })
   .strict();
 
@@ -71,10 +77,41 @@ export const resetRewardScaleBodySchema = z
 // site — sem tocar no GF). confirmationCode validado contra ADMIN_RESET_CONFIRMATION_CODE.
 export const resetRewardScaleUserBodySchema = z
   .object({
-    gameLogin: z.string().trim().min(1).max(60),
-    confirmationCode: z.string().min(1)
+    userId: z.string().uuid().optional(),
+    gameLogin: z.string().trim().min(1).max(60).optional(),
+    confirmationCode: z.string().min(1),
+    reason: z.string().trim().min(1).max(500).optional()
   })
-  .strict();
+  .strict()
+  .refine((body) => Boolean(body.userId || body.gameLogin), {
+    message: "Informe userId ou gameLogin.",
+    path: ["userId"]
+  });
+
+export const activeRewardUsersQuerySchema = z
+  .object({
+    ...toolPaginationFields,
+    search: optionalText,
+    rank: optionalText,
+    minPoints: z.coerce.number().int().min(0).optional(),
+    maxPoints: z.coerce.number().int().min(0).optional(),
+    pendingReward: optionalBoolean,
+    sortBy: z
+      .enum(["username", "email", "mid", "points", "currentRank", "pendingRewards", "updatedAt"])
+      .default("updatedAt"),
+    sortDirection: z.enum(["asc", "desc"]).default("desc")
+  })
+  .strict()
+  .refine(
+    (query) =>
+      query.minPoints === undefined ||
+      query.maxPoints === undefined ||
+      query.minPoints <= query.maxPoints,
+    {
+      message: "minPoints deve ser menor ou igual a maxPoints.",
+      path: ["minPoints"]
+    }
+  );
 
 // Concessao manual (RECONCILIACAO) de um rank da Escala de Recompensas para UM usuario.
 // Acao unica: marca o tier como JA RESGATADO (cria claim + rewardDelivery marcados como
@@ -284,6 +321,7 @@ export const apiKeyIdParamsSchema = z.object({
 
 export type ResetRewardScaleBody = z.infer<typeof resetRewardScaleBodySchema>;
 export type ResetRewardScaleUserBody = z.infer<typeof resetRewardScaleUserBodySchema>;
+export type ActiveRewardUsersQuery = z.infer<typeof activeRewardUsersQuerySchema>;
 export type GrantRewardTierBody = z.infer<typeof grantRewardTierBodySchema>;
 export type SetRewardProgressBody = z.infer<typeof setRewardProgressBodySchema>;
 export type UpdateTierBoxBody = z.infer<typeof updateTierBoxBodySchema>;
