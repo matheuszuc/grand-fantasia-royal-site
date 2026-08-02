@@ -13,6 +13,7 @@ import {
   adminBattlePassRoutes
 } from "./modules/battle-pass/admin-battle-pass.routes.js";
 import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
+import { missionWebhookRoutes } from "./modules/battle-pass/mission-webhook.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
@@ -93,6 +94,9 @@ export async function buildApp() {
   await app.register(battlePassRoutes, {
     prefix: "/api/battle-pass"
   });
+  await app.register(missionWebhookRoutes, {
+    prefix: "/api/battle-pass"
+  });
   await app.register(discordIntegrationRoutes, {
     prefix: "/api/integrations/discord"
   });
@@ -138,6 +142,11 @@ export async function buildApp() {
   // O fechamento mensal do ranking NAO e mais agendado automaticamente. E disparado
   // manualmente via POST /api/admin/ranking/snapshot (ferramenta externa, API key), que
   // chama runMonthlyRankingJob(). Ver ranking-cron.service.ts (job preservado).
+
+  // O cron de vitorias de Arena (registerArenaWinsCron) NAO e chamado aqui de proposito:
+  // buildApp() roda em praticamente todo teste de rota via app.inject(), e um node-cron
+  // ativo deixaria um timer pendurado impedindo `node --test` de encerrar sozinho.
+  // E registrado apenas no processo real do servidor, em server.ts.
 
   return app;
 }

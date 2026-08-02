@@ -1,5 +1,6 @@
 import { env } from "./config/env.js";
 import { buildApp } from "./app.js";
+import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 
 async function start() {
   const app = await buildApp();
@@ -13,6 +14,11 @@ async function start() {
     app.log.error(error, "Failed to start server");
     process.exit(1);
   }
+
+  // Cron interno de vitorias de Arena: gerencia baseline mensal por usuario e concede
+  // blocos do Passe de Batalha a cada N vitorias novas (configurado via env). So
+  // registrado no processo real do servidor (nunca em buildApp(), usado pelos testes).
+  registerArenaWinsCron();
 }
 
 void start();
