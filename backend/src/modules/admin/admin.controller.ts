@@ -9,7 +9,6 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
 import { recordPaymentAudit } from "../payments/audit.service.js";
-import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
 import { adminApiKeyService } from "./admin-api-key.service.js";
 import {
   adminAuditLogsQuerySchema,
@@ -19,7 +18,6 @@ import {
   apiKeyIdParamsSchema,
   createApiKeyBodySchema,
   replaceTierItemsBodySchema,
-  resetRewardScaleBodySchema,
   updateTierBoxBodySchema
 } from "./admin.schemas.js";
 import {
@@ -443,30 +441,6 @@ export async function getAdminAuditLogsController(
       createdAt: l.createdAt.toISOString()
     })),
     pagination: toPagination(query.page, query.pageSize, total)
-  });
-}
-
-// [2] Reset em massa da Escala de Recompensas. Encerra todos os ciclos ativos e abre
-// um novo ciclo zerado por usuario (sem carry-over). Exige confirmationCode valido.
-export async function postAdminResetRewardScaleController(
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
-  const admin = await authService.getCurrentUser(
-    request.cookies[sessionCookieName],
-    getRequestInfo(request)
-  );
-  const body = resetRewardScaleBodySchema.parse(request.body ?? {});
-  assertResetConfirmationCode(body.confirmationCode);
-
-  const result = await userRewardCycleService.resetAllActiveCycles({
-    adminUserId: admin.id,
-    requestInfo: getRequestInfo(request)
-  });
-
-  reply.send({
-    ok: true,
-    affectedUsers: result.affectedUsers
   });
 }
 

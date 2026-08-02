@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { replaceRewardScaleConfigBodySchema } from "../admin/admin.schemas.js";
+import {
+  activeRewardUsersQuerySchema,
+  replaceRewardScaleConfigBodySchema,
+  resetRewardScaleBodySchema,
+  resetRewardScaleUserBodySchema
+} from "../admin/admin.schemas.js";
 import { resolveRewardScaleOptionForClaim } from "./reward-scale.logic.js";
 
 const optionA = { id: "11111111-1111-4111-8111-111111111111", optionKey: "A", isActive: true };
@@ -93,6 +98,59 @@ test("schema admin exige confirmationCode e aceita config simples por rankKey", 
   assert.equal(parsed.tiers[0]?.rankKey, "rank_1");
   assert.equal(parsed.tiers[0]?.options.length, 1);
   assert.equal(parsed.tiers[1]?.mode, "CHOICE");
+});
+
+test("schema active-users aceita pageSize minimo 1 e filtros da Tool", () => {
+  const parsed = activeRewardUsersQuerySchema.parse({
+    page: "1",
+    pageSize: "1",
+    search: "usuario",
+    rank: "rank_3",
+    minPoints: "3000",
+    maxPoints: "12000",
+    pendingReward: "true",
+    sortBy: "points",
+    sortDirection: "asc"
+  });
+
+  assert.equal(parsed.pageSize, 1);
+  assert.equal(parsed.pendingReward, true);
+  assert.equal(parsed.sortBy, "points");
+});
+
+test("schema active-users rejeita intervalo de pontos invertido", () => {
+  assert.throws(() => activeRewardUsersQuerySchema.parse({
+    minPoints: "12000",
+    maxPoints: "3000"
+  }));
+});
+
+test("schema reset individual aceita userId ou gameLogin, mas exige um identificador", () => {
+  const byUserId = resetRewardScaleUserBodySchema.parse({
+    userId: "11111111-1111-4111-8111-111111111111",
+    confirmationCode: "CONFIRMAR",
+    reason: "Reset administrativo"
+  });
+  const byGameLogin = resetRewardScaleUserBodySchema.parse({
+    gameLogin: "conta-gf",
+    confirmationCode: "CONFIRMAR"
+  });
+
+  assert.equal(byUserId.userId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(byGameLogin.gameLogin, "conta-gf");
+  assert.throws(() => resetRewardScaleUserBodySchema.parse({
+    confirmationCode: "CONFIRMAR"
+  }));
+});
+
+test("schema reset geral aceita confirmationText e reason", () => {
+  const parsed = resetRewardScaleBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    confirmationText: "RESETAR TODAS",
+    reason: "Inicio de novo ciclo"
+  });
+
+  assert.equal(parsed.confirmationText, "RESETAR TODAS");
 });
 
 test("schema admin rejeita optionKey duplicado no mesmo rank", () => {
