@@ -62,18 +62,13 @@ confirmação autoritativa no Inter.
 `npm run payments:inter:reconcile` consulta no máximo 50 pagamentos pendentes das
 últimas 48 horas. O txid é derivado do UUID do Payment por SHA-256, sem PII, e é
 único no banco. Uma falha ambígua de PUT leva à consulta do mesmo txid; nunca à
-criação de outra cobrança nem a fallback automático no Asaas.
+criação de outra cobrança.
 
-Rollout recomendado:
-
-1. publicar mantendo `PAYMENT_PROVIDER=asaas`;
-2. instalar segredos/certificados, registrar webhook e testar no sandbox;
-3. validar cobrança controlada e só então definir `PAYMENT_PROVIDER=inter`;
-4. manter `/webhooks/asaas` para pagamentos históricos pendentes.
-
-Rollback: volte `PAYMENT_PROVIDER=asaas` e reinicie. Isso afeta apenas novas
-cobranças; registros Inter continuam identificados como Inter e os históricos
-Asaas não são reinterpretados.
+Inter Pix é o único provedor de pagamento ativo — o Asaas (provedor original) foi
+removido do código. Pedidos e pagamentos históricos com `provider = "asaas"`
+continuam legíveis nas telas de admin/dashboard/financeiro (leitura apenas),
+mas não podem mais ser re-verificados ao vivo (sem integração ativa) e nenhum
+pedido novo é criado com esse provider.
 
 Nunca compartilhe ClientSecret, token, chave privada, certificado, CPF completo ou
 Pix Copia e Cola em logs/tickets. Testes automatizados devem usar transporte mockado;

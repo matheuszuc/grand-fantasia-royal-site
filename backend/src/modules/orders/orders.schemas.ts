@@ -4,8 +4,9 @@ export const createOrderSchema = z
   .object({
     packageCode: z.string().trim().min(1).max(80).optional(),
     packageId: z.string().trim().min(1).max(80).optional(),
-    // CPF (11 digitos) ou CNPJ (14 digitos), somente numeros. Opcional: usado para
-    // criar o customer no Asaas. NAO e persistido no banco (pendencia futura de LGPD).
+    // CPF (11 digitos) ou CNPJ (14 digitos), somente numeros. Opcional; mantido para
+    // compatibilidade retroativa (nao usado pela criacao de cobranca Pix do Inter).
+    // NAO e persistido no banco (pendencia futura de LGPD).
     cpfCnpj: z
       .string()
       .regex(/^\d{11}$|^\d{14}$/)

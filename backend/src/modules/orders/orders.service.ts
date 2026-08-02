@@ -15,6 +15,7 @@ import {
   hashRequest,
   idempotencyKeySchema
 } from "../idempotency/idempotency.utils.js";
+import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
@@ -57,7 +58,7 @@ const orderNumberMaxAttempts = 5;
 // Non-sequential order number: SU-{timestamp_base36}-{random}.
 // Example: SU-LMK2J1A-A8X3F2. The timestamp keeps rough chronological ordering for
 // support, while the crypto-random suffix prevents enumeration/guessing of other
-// orders. This stays the externalReference used to reconcile Asaas webhooks.
+// orders. This stays the externalReference used to reconcile provider webhooks.
 function buildOrderNumber(now = new Date()) {
   const timestamp = now.getTime().toString(36).toUpperCase();
   const bytes = randomBytes(orderNumberRandomLength);
@@ -106,20 +107,7 @@ function getPackageCode(input: CreateOrderInput) {
   return input.packageCode ?? input.packageId ?? "";
 }
 
-// Asaas requires a customer to create a charge. We persist the customer id in
-// order.metadata (no schema change) and reuse it across orders so we never create a
-// duplicate customer per order.
-function readAsaasCustomerId(metadata: unknown): string | null {
-  if (!metadata || typeof metadata !== "object") {
-    return null;
-  }
-
-  const value = (metadata as Record<string, unknown>).asaasCustomerId;
-
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function buildCreateOrderResponse(
+export function buildCreateOrderResponse(
   order: {
     id: string;
     orderNumber: string;
@@ -225,7 +213,7 @@ type CreateOrderResult = {
 };
 
 // Result of Phase A (the short DB-only transaction): the pending Order + Payment are
-// already committed, along with the idempotency record, before any Asaas call runs.
+// already committed, along with the idempotency record, before any provider call runs.
 // `reused` marks that an earlier attempt's order (which never got a Pix charge) is
 // being retried instead of creating a duplicate (Option B).
 type PendingOrderContext = {
@@ -344,7 +332,7 @@ export class OrdersService {
     // Phase A: a short DB-only transaction that persists the pending Order + Payment
     // (or reuses an earlier order whose Pix charge was never generated) together with
     // the idempotency record. No external call runs inside the transaction, so a slow
-    // Asaas can no longer stall the request or hold a DB connection open.
+    // The provider can no longer stall the request or hold a DB connection open.
     let context: PendingOrderContext;
 
     try {
@@ -392,7 +380,7 @@ export class OrdersService {
     const now = new Date();
     const selectedProvider = getPaymentProvider();
     // Option B: an earlier attempt may have created the order but never obtained a Pix
-    // charge (Asaas failed/timed out), leaving payment.providerPaymentId null. Reuse
+    // charge (provider failed/timed out), leaving payment.providerPaymentId null. Reuse
     // the most recent such order for the same package/price instead of duplicating it.
     const reusableOrder = await prisma.order.findFirst({
       where: {
@@ -568,9 +556,6 @@ export class OrdersService {
     let pixPayment: PixCharge | null;
 
     try {
-      const existingCustomerId = provider.provider === "asaas"
-        ? await this.findReusableAsaasCustomerId(user.id)
-        : null;
       pixPayment = await provider.createPixCharge({
         paymentId: context.payment.id,
         orderId: order.id,
@@ -581,7 +566,7 @@ export class OrdersService {
         payerName: user.name,
         // CPF/CNPJ vem do body da compra (sessao do usuario); nao e armazenado.
         payerCpfCnpj: parsedInput.cpfCnpj ?? null,
-        existingCustomerId,
+        existingCustomerId: null,
         expiresAt: order.expiresAt,
         idempotencyKey
       });
@@ -603,25 +588,6 @@ export class OrdersService {
       pixPayment,
       requestInfo
     });
-  }
-
-  // Most recent Asaas customer id stored for this user, reused so we never create a
-  // duplicate customer per order. Read outside the transaction (Phase B).
-  private async findReusableAsaasCustomerId(userId: string) {
-    const recentOrders = await prisma.order.findMany({
-      where: {
-        userId
-      },
-      orderBy: {
-        createdAt: "desc"
-      },
-      take: 10,
-      select: {
-        metadata: true
-      }
-    });
-
-    return recentOrders.map((entry) => readAsaasCustomerId(entry.metadata)).find(Boolean) ?? null;
   }
 
   private async markPixChargeFailed(params: {
@@ -660,8 +626,8 @@ export class OrdersService {
     });
   }
 
-  // Persists the Asaas charge (when available) and completes the idempotency record.
-  // A null pixPayment means Asaas is not configured (dev/no credentials): the order is
+  // Persists the provider charge (when available) and completes the idempotency record.
+  // A null pixPayment means the provider is not configured (dev/no credentials): the order is
   // still returned as created, with an unavailableReason, exactly as before.
   private async finalizePendingOrder(params: {
     context: PendingOrderContext;
@@ -705,10 +671,7 @@ export class OrdersService {
                 pixProvider: pixPayment.provider,
                 pixProviderPaymentId: pixPayment.providerPaymentId,
                 pixProviderTxid: pixPayment.txid,
-                pixExpiresAt: toIsoDate(pixPayment.expiresAt),
-                ...(pixPayment.metadata?.asaasCustomerId
-                  ? { asaasCustomerId: pixPayment.metadata.asaasCustomerId }
-                  : {})
+                pixExpiresAt: toIsoDate(pixPayment.expiresAt)
               }
             }
           })
@@ -929,6 +892,89 @@ export class OrdersService {
           paymentId: payment.id
         }
       });
+
+      if (payment.order.rewardType === BATTLE_PASS_PREMIUM_REWARD_TYPE) {
+        const metadata = payment.order.metadata;
+        const seasonId = metadata && typeof metadata === "object" && !Array.isArray(metadata)
+          ? (metadata as Record<string, unknown>).battlePassSeasonId
+          : null;
+
+        if (typeof seasonId !== "string" || seasonId.length === 0) {
+          throw new AppError(
+            409,
+            "CONFLICT",
+            "Pedido do Passe Premium sem temporada associada."
+          );
+        }
+
+        // Idempotent by design: a duplicate webhook delivery or a status-poll race
+        // hitting this after the FOR UPDATE lock above simply re-sets ACTIVE, it
+        // never creates a second row (unique constraint on userId+seasonId).
+        const entitlement = await tx.battlePassEntitlement.upsert({
+          where: {
+            userId_seasonId: {
+              userId: payment.userId,
+              seasonId
+            }
+          },
+          update: {
+            status: "ACTIVE",
+            orderId: payment.orderId,
+            activatedAt: now
+          },
+          create: {
+            userId: payment.userId,
+            seasonId,
+            status: "ACTIVE",
+            orderId: payment.orderId,
+            activatedAt: now
+          }
+        });
+
+        await tx.paymentAuditLog.create({
+          data: {
+            actorType: "webhook",
+            eventType: "PAYMENT_APPROVED",
+            entityType: "payment",
+            entityId: payment.id,
+            userId: payment.userId,
+            orderId: payment.orderId,
+            paymentId: payment.id,
+            requestId: input.requestId ?? null,
+            success: true,
+            metadata: input.metadata
+          }
+        });
+        await tx.paymentAuditLog.create({
+          data: {
+            actorType: "system",
+            eventType: "BATTLE_PASS_PREMIUM_ENTITLEMENT_ACTIVATED",
+            entityType: "battle_pass_entitlement",
+            entityId: entitlement.id,
+            userId: payment.userId,
+            orderId: payment.orderId,
+            paymentId: payment.id,
+            requestId: input.requestId ?? null,
+            success: true,
+            metadata: {
+              seasonId,
+              entitlementId: entitlement.id
+            }
+          }
+        });
+
+        return {
+          alreadyApproved: false,
+          order: updatedOrder,
+          payment: updatedPayment,
+          walletTransaction: null,
+          rewardDelivery: null,
+          gameDelivery: null,
+          progressAdded: false,
+          battlePassEntitlement: entitlement
+        };
+      }
+
       const walletTransaction = await tx.walletTransaction.create({
         data: {
           userId: payment.userId,

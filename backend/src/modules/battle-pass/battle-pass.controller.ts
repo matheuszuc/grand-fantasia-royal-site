@@ -348,7 +348,17 @@ export async function postBattlePassPremiumOrderController(
 ) {
   battlePassEmptyBodySchema.parse(request.body ?? {});
   const user = await getVerifiedUser(request);
-  reply.status(202).send(await battlePassService.createPremiumOrder(user.id));
+  const idempotencyKey = idempotencyKeySchema.parse(
+    getHeaderValue(request.headers["idempotency-key"])
+  );
+
+  const result = await battlePassService.createPremiumOrder({
+    userId: user.id,
+    idempotencyKey,
+    requestInfo: getRequestInfo(request)
+  });
+
+  reply.status(result.statusCode).send(result.body);
 }
 
 export async function postBattlePassSiteVisitController(

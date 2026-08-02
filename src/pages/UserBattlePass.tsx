@@ -14,6 +14,9 @@ import type {
   BattlePassStatus,
   BattlePassTrack,
 } from '../features/battle-pass/types/battlePassTypes'
+import PixPaymentModal from '../features/store/components/PixPaymentModal'
+import { formatCurrencyFromCents } from '../data/storePackages'
+import type { CreateOrderResponse } from '../features/store/services/storeApi'
 import { useTranslation } from '../i18n'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError } from '../services/api'
@@ -34,6 +37,7 @@ export default function UserBattlePass() {
   const [isLoading, setIsLoading] = useState(true)
   const [isStarting, setIsStarting] = useState(false)
   const [isBuyingPremium, setIsBuyingPremium] = useState(false)
+  const [premiumOrder, setPremiumOrder] = useState<CreateOrderResponse | null>(null)
   const [claimingKey, setClaimingKey] = useState('')
   const [message, setMessage] = useState('')
   const [loadError, setLoadError] = useState(false)
@@ -102,13 +106,17 @@ export default function UserBattlePass() {
     setMessage('')
 
     try {
-      const response = await createBattlePassPremiumOrder()
-      if (response.status) {
-        setStatus(response.status)
+      const order = await createBattlePassPremiumOrder()
+      setPremiumOrder(order)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'BATTLE_PASS_PREMIUM_ALREADY_ACTIVE') {
+        setMessage(t.battlePass.premiumActive)
+        void loadBattlePass()
+      } else if (error instanceof ApiError && error.code === 'GAME_ACCOUNT_NOT_LINKED') {
+        setMessage(t.battlePass.gameAccountRequired)
+      } else {
+        setMessage(t.battlePass.premiumUnavailable)
       }
-      setMessage(t.battlePass.premiumUnavailable)
-    } catch {
-      setMessage(t.battlePass.premiumUnavailable)
     } finally {
       setIsBuyingPremium(false)
     }
@@ -299,6 +307,25 @@ export default function UserBattlePass() {
             ))}
           </ul>
         </section>
+
+        {premiumOrder && (
+          <PixPaymentModal
+            kicker="Premium"
+            onClose={() => setPremiumOrder(null)}
+            onPaid={() => {
+              setMessage(t.battlePass.premiumActive)
+              void loadBattlePass()
+            }}
+            order={premiumOrder}
+            summaryRows={[
+              { label: t.battlePass.premiumTitle, value: seasonName },
+              {
+                label: t.store.valueLabel,
+                value: formatCurrencyFromCents(premiumOrder.order.amountCents, premiumOrder.order.currency),
+              },
+            ]}
+          />
+        )}
       </main>
     </AuthenticatedLayout>
   )
