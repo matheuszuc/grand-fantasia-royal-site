@@ -248,6 +248,45 @@ function toAdminTierConfig(tier: RewardTierRecord) {
   };
 }
 
+type ActiveRewardUsersQueryInput = {
+  page: number;
+  pageSize: number;
+  search?: string;
+  rank?: string;
+  minPoints?: number;
+  maxPoints?: number;
+  pendingReward?: boolean;
+  sortBy: "username" | "email" | "mid" | "points" | "currentRank" | "pendingRewards" | "updatedAt";
+  sortDirection: "asc" | "desc";
+};
+
+function getRankState(points: number, tiers: Array<{ code: string; requiredUpTotal: number }>) {
+  const reached = tiers.filter((tier) => points >= tier.requiredUpTotal);
+  const current = reached[reached.length - 1] ?? null;
+  const next = tiers.find((tier) => tier.requiredUpTotal > points) ?? null;
+
+  return {
+    currentRank: current ? getFixedRewardRank(current.code)?.rankNumber ?? 0 : 0,
+    currentRankKey: current?.code ?? null,
+    nextRank: next ? getFixedRewardRank(next.code)?.rankNumber ?? null : null,
+    nextRankPoints: next?.requiredUpTotal ?? null,
+    progressPercentage: next
+      ? Math.min(Number(((points / next.requiredUpTotal) * 100).toFixed(2)), 100)
+      : 100
+  };
+}
+
+function normalizeRankFilter(rank: string | undefined) {
+  if (!rank) {
+    return null;
+  }
+
+  const normalized = rank.trim().toLowerCase();
+  const numeric = Number.parseInt(normalized.replace(/^rank_/, ""), 10);
+
+  return Number.isInteger(numeric) && numeric >= 0 ? numeric : null;
+}
+
 function isClaimResponse(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && "claim" in value);
 }
@@ -571,6 +610,193 @@ export class UserRewardCycleService {
 
       return {
         tiers: tiers.map((tier) => toAdminTierConfig(tier))
+      };
+    });
+  }
+
+  async getAdminActiveRewardUsers(query: ActiveRewardUsersQueryInput) {
+    return prisma.$transaction(async (tx) => {
+      await this.ensureFixedRewardScaleTiersTx(tx);
+
+      const tiers = await tx.rewardTier.findMany({
+        where: {
+          isActive: true,
+          code: {
+            in: fixedRewardRankKeys
+          }
+        },
+        orderBy: {
+          requiredUpTotal: "asc"
+        },
+        select: {
+          id: true,
+          code: true,
+          requiredUpTotal: true
+        }
+      });
+
+      const where: Prisma.UserRewardCycleWhereInput = {
+        status: "active",
+        ...(query.minPoints === undefined ? {} : { accumulatedUp: { gte: query.minPoints } }),
+        ...(query.maxPoints === undefined
+          ? {}
+          : {
+              accumulatedUp: {
+                ...(query.minPoints === undefined ? {} : { gte: query.minPoints }),
+                lte: query.maxPoints
+              }
+            }),
+        ...(query.search
+          ? {
+              user: {
+                OR: [
+                  { name: { contains: query.search, mode: "insensitive" } },
+                  { email: { contains: query.search, mode: "insensitive" } },
+                  {
+                    gameAccounts: {
+                      some: { gameLogin: { contains: query.search, mode: "insensitive" } }
+                    }
+                  }
+                ]
+              }
+            }
+          : {})
+      };
+
+      const cycles = await tx.userRewardCycle.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              gameAccounts: {
+                take: 1,
+                orderBy: { createdAt: "asc" },
+                select: { gameLogin: true }
+              }
+            }
+          },
+          claims: {
+            include: {
+              rewardTier: {
+                select: {
+                  code: true
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const rankFilter = normalizeRankFilter(query.rank);
+      const rows = cycles
+        .map((cycle) => {
+          const rankState = getRankState(cycle.accumulatedUp, tiers);
+          const claimedRanks = cycle.claims
+            .flatMap((claim) => {
+              const rankNumber = getFixedRewardRank(claim.rewardTier.code)?.rankNumber;
+
+              return rankNumber ? [rankNumber] : [];
+            })
+            .sort((a, b) => a - b);
+          const eligibleRankCount = tiers.filter(
+            (tier) => cycle.accumulatedUp >= tier.requiredUpTotal
+          ).length;
+          const pendingRewards = Math.max(eligibleRankCount - claimedRanks.length, 0);
+
+          return {
+            userId: cycle.userId,
+            username: cycle.user.name,
+            mid: cycle.user.gameAccounts[0]?.gameLogin ?? null,
+            email: cycle.user.email,
+            characterName: null,
+            points: cycle.accumulatedUp,
+            ...rankState,
+            claimedRanks,
+            pendingRewards,
+            updatedAt: cycle.updatedAt.toISOString(),
+            currentCycle: String(cycle.cycleNumber),
+            cycleStartedAt: cycle.startedAt
+          };
+        })
+        .filter((row) => rankFilter === null || row.currentRank === rankFilter)
+        .filter((row) =>
+          query.pendingReward === undefined
+            ? true
+            : query.pendingReward
+              ? row.pendingRewards > 0
+              : row.pendingRewards === 0
+        );
+
+      const direction = query.sortDirection === "asc" ? 1 : -1;
+      rows.sort((a, b) => {
+        const left = a[query.sortBy];
+        const right = b[query.sortBy];
+
+        if (typeof left === "number" && typeof right === "number") {
+          return (left - right) * direction;
+        }
+
+        return String(left ?? "").localeCompare(String(right ?? "")) * direction;
+      });
+
+      const totalItems = rows.length;
+      const start = (query.page - 1) * query.pageSize;
+      const items = rows.slice(start, start + query.pageSize).map(({ cycleStartedAt, ...row }) => row);
+      const byRank = Object.fromEntries(fixedRewardRankKeys.map((key) => [key, 0])) as Record<
+        FixedRewardRankKey,
+        number
+      >;
+      let totalPoints = 0;
+      let pendingRewards = 0;
+      let earliestCycleStart: Date | null = null;
+
+      for (const row of rows) {
+        totalPoints += row.points;
+        pendingRewards += row.pendingRewards;
+
+        if (row.currentRankKey && row.currentRankKey in byRank) {
+          byRank[row.currentRankKey as FixedRewardRankKey] += 1;
+        }
+
+        if (!earliestCycleStart || row.cycleStartedAt < earliestCycleStart) {
+          earliestCycleStart = row.cycleStartedAt;
+        }
+      }
+
+      const latestReset = await tx.userRewardCycle.findFirst({
+        where: {
+          resetAt: {
+            not: null
+          }
+        },
+        orderBy: {
+          resetAt: "desc"
+        },
+        select: {
+          resetAt: true
+        }
+      });
+
+      return {
+        items,
+        summary: {
+          activeUsers: totalItems,
+          totalPoints,
+          pendingRewards,
+          byRank,
+          currentCycle: rows[0]?.currentCycle ?? null,
+          cycleStartedAt: earliestCycleStart?.toISOString() ?? null,
+          lastResetAt: latestReset?.resetAt?.toISOString() ?? null
+        },
+        pagination: {
+          page: query.page,
+          pageSize: query.pageSize,
+          totalItems,
+          totalPages: Math.ceil(totalItems / query.pageSize)
+        }
       };
     });
   }
@@ -1785,8 +2011,9 @@ export class UserRewardCycleService {
   // novo ciclo mensal do zero, inclusive para quem tinha pontos de sobra. Operacao
   // irreversivel; o guard de confirmationCode fica na camada do controller.
   async resetAllActiveCycles(input: {
-    adminUserId: string;
+    adminUserId: string | null;
     requestInfo: AuditRequestInfo;
+    reason?: string | null;
   }) {
     const now = new Date();
 
@@ -1798,15 +2025,38 @@ export class UserRewardCycleService {
         select: {
           id: true,
           userId: true,
-          cycleNumber: true
+          cycleNumber: true,
+          accumulatedUp: true,
+          claims: {
+            select: {
+              id: true
+            }
+          }
         }
       });
+      const resettableCycles = activeCycles.filter(
+        (cycle) => cycle.accumulatedUp > 0 || cycle.claims.length > 0
+      );
+      const pointsCleared = resettableCycles.reduce(
+        (total, cycle) => total + cycle.accumulatedUp,
+        0
+      );
+      const claimsReset = resettableCycles.reduce(
+        (total, cycle) => total + cycle.claims.length,
+        0
+      );
+      const previousCycle = resettableCycles.length > 0
+        ? String(Math.max(...resettableCycles.map((cycle) => cycle.cycleNumber)))
+        : null;
+      const newCycle = resettableCycles.length > 0
+        ? String(Math.max(...resettableCycles.map((cycle) => cycle.cycleNumber + 1)))
+        : null;
 
-      if (activeCycles.length > 0) {
+      if (resettableCycles.length > 0) {
         await tx.userRewardCycle.updateMany({
           where: {
             id: {
-              in: activeCycles.map((cycle) => cycle.id)
+              in: resettableCycles.map((cycle) => cycle.id)
             }
           },
           data: {
@@ -1817,7 +2067,7 @@ export class UserRewardCycleService {
         });
 
         await tx.userRewardCycle.createMany({
-          data: activeCycles.map((cycle) => ({
+          data: resettableCycles.map((cycle) => ({
             userId: cycle.userId,
             cycleNumber: cycle.cycleNumber + 1,
             status: "active",
@@ -1836,13 +2086,23 @@ export class UserRewardCycleService {
         requestInfo: input.requestInfo,
         success: true,
         metadata: {
-          affectedCycles: activeCycles.length,
-          resetAt: now.toISOString()
+          affectedCycles: resettableCycles.length,
+          pointsCleared,
+          claimsReset,
+          resetAt: now.toISOString(),
+          reason: input.reason ?? null
         }
       });
 
       return {
-        affectedUsers: activeCycles.length
+        affectedUsers: resettableCycles.length,
+        previousCycle,
+        newCycle,
+        resetAt: now.toISOString(),
+        summary: {
+          pointsCleared,
+          claimsReset
+        }
       };
     });
   }
@@ -1875,8 +2135,17 @@ export class UserRewardCycleService {
         return {
           previousCycleNumber: null as number | null,
           nextCycleNumber: created.cycleNumber,
-          accumulatedUp: 0,
-          carryOverUp: 0
+          resetAt: now.toISOString(),
+          previous: {
+            points: 0,
+            rank: 0,
+            claimedRanks: [] as number[]
+          },
+          current: {
+            points: created.accumulatedUp,
+            rank: 0,
+            claimedRanks: [] as number[]
+          }
         };
       }
 
@@ -1884,16 +2153,40 @@ export class UserRewardCycleService {
       await tx.$queryRaw`SELECT "id" FROM "user_reward_cycles" WHERE "id" = ${activeCycle.id}::uuid FOR UPDATE`;
       const cycle = await tx.userRewardCycle.findUniqueOrThrow({ where: { id: activeCycle.id } });
 
-      const lastTier = await tx.rewardTier.findFirst({
+      const activeTiers = await tx.rewardTier.findMany({
         where: {
           isActive: true
         },
         orderBy: {
-          displayOrder: "desc"
+          requiredUpTotal: "asc"
+        },
+        select: {
+          code: true,
+          requiredUpTotal: true
         }
       });
+      const lastTier = activeTiers[activeTiers.length - 1] ?? null;
       const finalThreshold = lastTier?.requiredUpTotal ?? 0;
-      const carryOverUp = calculateRewardCycleCarryOver(cycle.accumulatedUp, finalThreshold);
+      const claims = await tx.userRewardTierClaim.findMany({
+        where: {
+          userRewardCycleId: cycle.id
+        },
+        include: {
+          rewardTier: {
+            select: {
+              code: true
+            }
+          }
+        }
+      });
+      const claimedRanks = claims
+        .flatMap((claim) => {
+          const rankNumber = getFixedRewardRank(claim.rewardTier.code)?.rankNumber;
+
+          return rankNumber ? [rankNumber] : [];
+        })
+        .sort((a, b) => a - b);
+      const previousRankState = getRankState(cycle.accumulatedUp, activeTiers);
 
       await tx.userRewardCycle.update({
         where: {
@@ -1910,7 +2203,7 @@ export class UserRewardCycleService {
           userId: input.userId,
           cycleNumber: cycle.cycleNumber + 1,
           status: "active",
-          accumulatedUp: carryOverUp,
+          accumulatedUp: 0,
           startedAt: now
         }
       });
@@ -1931,16 +2224,25 @@ export class UserRewardCycleService {
           sourceCycleId: cycle.id,
           accumulatedUp: cycle.accumulatedUp,
           finalThreshold,
-          carryOverUp,
-          reason: "cycle_rollover_carry_over"
+          carryOverUp: 0,
+          reason: "admin_single_reset_zero"
         }
       });
 
       return {
         previousCycleNumber: cycle.cycleNumber,
         nextCycleNumber: createdNextCycle.cycleNumber,
-        accumulatedUp: cycle.accumulatedUp,
-        carryOverUp
+        resetAt: now.toISOString(),
+        previous: {
+          points: cycle.accumulatedUp,
+          rank: previousRankState.currentRank,
+          claimedRanks
+        },
+        current: {
+          points: createdNextCycle.accumulatedUp,
+          rank: 0,
+          claimedRanks: [] as number[]
+        }
       };
     });
   }

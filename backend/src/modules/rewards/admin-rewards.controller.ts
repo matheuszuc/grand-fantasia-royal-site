@@ -4,8 +4,10 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import {
+  activeRewardUsersQuerySchema,
   grantRewardTierBodySchema,
   replaceRewardScaleConfigBodySchema,
+  resetRewardScaleBodySchema,
   resetRewardScaleUserBodySchema,
   setRewardProgressBodySchema
 } from "../admin/admin.schemas.js";
@@ -27,6 +29,16 @@ export async function getAdminRewardScaleConfigController(
   const config = await userRewardCycleService.getAdminRewardScaleConfig();
 
   reply.send(config);
+}
+
+export async function getAdminActiveRewardUsersController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const query = activeRewardUsersQuerySchema.parse(request.query ?? {});
+  const result = await userRewardCycleService.getAdminActiveRewardUsers(query);
+
+  reply.send(result);
 }
 
 export async function putAdminRewardScaleConfigController(
@@ -106,19 +118,36 @@ export async function postAdminResetRewardScaleUserController(
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
     assertResetConfirmationCode(body.confirmationCode);
 
-    const gameAccount = await prisma.gameAccount.findUnique({
-      where: { gameLogin: body.gameLogin },
-      select: { userId: true }
-    });
+    if (body.userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: body.userId },
+        select: { id: true }
+      });
 
-    if (!gameAccount) {
-      throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
+      if (!user) {
+        throw new AppError(404, "NOT_FOUND", "Usuario nao encontrado.");
+      }
+
+      resolvedUserId = user.id;
+    } else if (body.gameLogin) {
+      const gameAccount = await prisma.gameAccount.findUnique({
+        where: { gameLogin: body.gameLogin },
+        select: { userId: true }
+      });
+
+      if (!gameAccount) {
+        throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
+      }
+
+      resolvedUserId = gameAccount.userId;
     }
 
-    resolvedUserId = gameAccount.userId;
+    if (!resolvedUserId) {
+      throw new AppError(400, "BAD_REQUEST", "Usuario nao informado.");
+    }
 
     result = await userRewardCycleService.resetUserActiveCycle({
-      userId: gameAccount.userId,
+      userId: resolvedUserId,
       requestInfo
     });
   } catch (error) {
@@ -131,7 +160,11 @@ export async function postAdminResetRewardScaleUserController(
       requestInfo,
       success: false,
       reason: error instanceof AppError ? error.message : "Erro ao resetar escala do usuario.",
-      metadata: { gameLogin: body.gameLogin }
+      metadata: {
+        userId: body.userId ?? null,
+        gameLogin: body.gameLogin ?? null,
+        hasReason: Boolean(body.reason)
+      }
     });
     throw error;
   }
@@ -145,21 +178,71 @@ export async function postAdminResetRewardScaleUserController(
     requestInfo,
     success: true,
     metadata: {
-      gameLogin: body.gameLogin,
+      gameLogin: body.gameLogin ?? null,
+      reason: body.reason ?? null,
       previousCycleNumber: result.previousCycleNumber,
       nextCycleNumber: result.nextCycleNumber,
-      accumulatedUp: result.accumulatedUp,
-      carryOverUp: result.carryOverUp
+      previousPoints: result.previous.points,
+      currentPoints: result.current.points,
+      previousClaimedRanks: result.previous.claimedRanks,
+      currentClaimedRanks: result.current.claimedRanks
     }
   });
 
   reply.send({
     ok: true,
-    gameLogin: body.gameLogin,
+    userId: resolvedUserId,
+    gameLogin: body.gameLogin ?? null,
+    previous: result.previous,
+    current: result.current,
     previousCycleNumber: result.previousCycleNumber,
     nextCycleNumber: result.nextCycleNumber,
-    carryOverUp: result.carryOverUp
+    resetAt: result.resetAt
   });
+}
+
+export async function postAdminResetRewardScaleController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = resetRewardScaleBodySchema.parse(request.body ?? {});
+  const actorId = request.adminActor?.userId ?? null;
+  const requestInfo = getRequestInfo(request);
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+
+    if (body.confirmationText !== "RESETAR TODAS") {
+      throw new AppError(403, "FORBIDDEN", "Texto de confirmacao invalido.");
+    }
+
+    const result = await userRewardCycleService.resetAllActiveCycles({
+      adminUserId: actorId,
+      requestInfo,
+      reason: body.reason ?? null
+    });
+
+    reply.send({
+      ok: true,
+      ...result
+    });
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_MASS_RESET",
+      entityType: "user_reward_cycle",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError ? error.message : "Erro ao resetar escala.",
+      metadata: {
+        hasReason: Boolean(body.reason),
+        confirmationTextMatched: body.confirmationText === "RESETAR TODAS"
+      }
+    });
+    throw error;
+  }
 }
 
 // POST /admin/rewards/grant-tier

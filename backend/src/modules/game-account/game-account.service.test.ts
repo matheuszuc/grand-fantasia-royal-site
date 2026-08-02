@@ -3,11 +3,10 @@ import test from "node:test";
 
 import {
   createGamePasswordHash,
-  createGamePasswordPair,
   GameAccountService
 } from "./game-account.service.js";
 
-const ORIGINAL_PASSWORD_20_CHARS = "Royal2026@PassWord!!";
+const ORIGINAL_PASSWORD = "royal2026senha";
 
 type CapturedQuery = {
   sql: string;
@@ -49,20 +48,17 @@ function createFakePool(captured: CapturedQuery[], database: "game" | "account")
   };
 }
 
-test("createGamePasswordPair preserva senha original e calcula MD5 de 32 caracteres", () => {
-  const original = ORIGINAL_PASSWORD_20_CHARS;
-  const pair = createGamePasswordPair(original);
+test("createGamePasswordHash gera MD5 de 32 caracteres, nunca a senha original", () => {
+  const hash = createGamePasswordHash(ORIGINAL_PASSWORD);
 
-  assert.equal(pair.plainText, original);
-  assert.equal(pair.md5, createGamePasswordHash(original));
-  assert.match(pair.md5, /^[a-f0-9]{32}$/);
+  assert.match(hash, /^[a-f0-9]{32}$/);
+  assert.notEqual(hash, ORIGINAL_PASSWORD);
 });
 
-test("createAccount envia senha original para tb_user.password e MD5 para tb_user.pwd", async () => {
+test("createAccount grava o MESMO hash MD5 em tb_user.password e tb_user.pwd", async () => {
   const captured: CapturedQuery[] = [];
   const service = new GameAccountService();
-  const original = ORIGINAL_PASSWORD_20_CHARS;
-  const pair = createGamePasswordPair(original);
+  const passwordHash = createGamePasswordHash(ORIGINAL_PASSWORD);
 
   Object.assign(service as unknown as { gamePool: unknown; accountPool: unknown }, {
     gamePool: createFakePool(captured, "game"),
@@ -71,22 +67,20 @@ test("createAccount envia senha original para tb_user.password e MD5 para tb_use
 
   await service.createAccount({
     gameLogin: "player1",
-    password: pair
+    passwordHash
   });
 
   const tbUserInsert = captured.find((query) => /INSERT INTO tb_user/i.test(query.sql));
 
   assert.ok(tbUserInsert);
-  assert.equal(tbUserInsert.params[1], original);
-  assert.equal(String(tbUserInsert.params[1]).length <= 20, true);
-  assert.equal(tbUserInsert.params[2], pair.md5);
-  assert.equal(String(tbUserInsert.params[2]).length, 32);
+  assert.equal(tbUserInsert.params[1], passwordHash);
+  assert.equal(String(tbUserInsert.params[1]).length, 32);
 });
 
-test("createAccount envia senha original para accounts.password", async () => {
+test("createAccount grava o hash MD5 (nao a senha original) em accounts.password", async () => {
   const captured: CapturedQuery[] = [];
   const service = new GameAccountService();
-  const original = ORIGINAL_PASSWORD_20_CHARS;
+  const passwordHash = createGamePasswordHash(ORIGINAL_PASSWORD);
 
   Object.assign(service as unknown as { gamePool: unknown; accountPool: unknown }, {
     gamePool: createFakePool(captured, "game"),
@@ -95,38 +89,33 @@ test("createAccount envia senha original para accounts.password", async () => {
 
   await service.createAccount({
     gameLogin: "player1",
-    password: createGamePasswordPair(original)
+    passwordHash
   });
 
   const accountsInsert = captured.find((query) => /INSERT INTO accounts/i.test(query.sql));
 
   assert.ok(accountsInsert);
-  assert.equal(accountsInsert.params[2], original);
-  assert.equal(String(accountsInsert.params[2]).length <= 20, true);
+  assert.equal(accountsInsert.params[2], passwordHash);
+  assert.equal(String(accountsInsert.params[2]).length, 32);
 });
 
-test("createAccount nunca envia hash moderno do site aos bancos do jogo", async () => {
+test("createAccount NUNCA envia a senha em texto puro para os bancos do jogo", async () => {
   const captured: CapturedQuery[] = [];
   const service = new GameAccountService();
-  const original = ORIGINAL_PASSWORD_20_CHARS;
-  const siteHash = "$argon2id$v=19$m=65536,t=3,p=1$site-hash-must-not-leak";
+  const passwordHash = createGamePasswordHash(ORIGINAL_PASSWORD);
 
   Object.assign(service as unknown as { gamePool: unknown; accountPool: unknown }, {
     gamePool: createFakePool(captured, "game"),
     accountPool: createFakePool(captured, "account")
   });
 
-  const legacyLikeInput = {
+  await service.createAccount({
     gameLogin: "player1",
-    password: createGamePasswordPair(original),
-    passwordHash: siteHash
-  };
-
-  await service.createAccount(legacyLikeInput);
+    passwordHash
+  });
 
   const sentParams = captured.flatMap((query) => query.params);
 
-  assert.equal(sentParams.includes(siteHash), false);
-  assert.equal(sentParams.includes(original), true);
-  assert.equal(sentParams.includes(createGamePasswordHash(original)), true);
+  assert.equal(sentParams.includes(ORIGINAL_PASSWORD), false);
+  assert.equal(sentParams.includes(passwordHash), true);
 });
