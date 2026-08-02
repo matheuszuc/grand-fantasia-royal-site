@@ -83,6 +83,16 @@ const envSchema = z.object({
   BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
   BATTLE_PASS_MAX_LEVEL: z.coerce.number().int().positive().default(25),
   BATTLE_PASS_SITE_VISIT_XP: z.coerce.number().int().positive().default(1),
+  // Segredo compartilhado com o watcher externo de missoes (processo separado que roda
+  // na VPS do jogo e faz POST em /api/battle-pass/mission-completed). Comparado com
+  // timing-safe equal contra o header Authorization: Bearer <secret>. Em dev pode ficar
+  // ausente (endpoint responde 503 SERVICE_UNAVAILABLE); em prod e obrigatorio.
+  BATTLE_PASS_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // Cron de vitorias de Arena: intervalo entre execucoes. Expressao node-cron.
+  // Padrao a cada 10 minutos. Se vazio, o cron nao e registrado.
+  BATTLE_PASS_ARENA_CRON_EXPRESSION: z.string().default("*/10 * * * *"),
+  // Vitorias necessarias por bloco de progresso do Passe (repetivel dentro do mes).
+  BATTLE_PASS_ARENA_WINS_PER_BLOCK: z.coerce.number().int().positive().default(5),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   // Habilita o simulador de pagamento (POST /dev/payments/simulate-approved).
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
@@ -239,6 +249,12 @@ if (isProduction) {
   // Reset em massa da Escala de Recompensas exige codigo de confirmacao em producao.
   if (!env.ADMIN_RESET_CONFIRMATION_CODE) {
     productionErrors.push("ADMIN_RESET_CONFIRMATION_CODE is required in production");
+  }
+
+  // Webhook do watcher externo de missoes: se o secret nao estiver definido em prod,
+  // o endpoint fecha para todo mundo (503) e o watcher nunca consegue entregar eventos.
+  if (!env.BATTLE_PASS_WEBHOOK_SECRET) {
+    productionErrors.push("BATTLE_PASS_WEBHOOK_SECRET is required in production");
   }
 
   if (env.PAYMENT_PROVIDER === "inter") {

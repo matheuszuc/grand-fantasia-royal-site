@@ -93,6 +93,27 @@ export class GfDatabaseService {
     return result.rows;
   }
 
+  // Personagens ativos de um conjunto de contas do jogo. Usado pela rotina de vitorias
+  // de Arena para saber quais linhas de battlefield_career pertencem a cada conta
+  // linkada no site (uma conta pode ter varios personagens). Somente SELECT.
+  // Filtra deleted_time = 0 para excluir personagens deletados.
+  async getCharactersByAccountLogins(logins: string[]) {
+    if (logins.length === 0) return [];
+    const result = await this.getStatsPool().query<{
+      account_name: string;
+      given_name: string;
+    }>(
+      `
+        SELECT account_name, given_name
+        FROM player_characters
+        WHERE deleted_time = 0
+          AND account_name = ANY($1::text[])
+      `,
+      [logins]
+    );
+    return result.rows;
+  }
+
   async creditAp(input: CreditApInput) {
     if (input.apAmount <= 0) {
       throw new AppError(409, "CONFLICT", "Quantidade de AP invalida.");

@@ -1,0 +1,106 @@
+import { timingSafeEqual } from "node:crypto";
+
+import { env } from "../../config/env.js";
+import { prisma } from "../../database/prisma.js";
+import { AppError } from "../../utils/safe-error.js";
+import { battlePassService } from "./battle-pass.service.js";
+import type { MissionCompletedWebhookBody } from "./mission-webhook.schemas.js";
+
+export type MissionWebhookResult =
+  | { applied: true; grantedXp: number }
+  | { applied: false; reason: "duplicate" | "unmapped_mission" | "unlinked_account" | "not_started" | "blocked" };
+
+function safeEqual(expected: string, actual: string) {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(actual);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Extrai o Bearer token do header Authorization. Retorna null se ausente/malformado.
+function extractBearer(header: string | undefined) {
+  if (!header) return null;
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1]!.trim() : null;
+}
+
+function parseEligibleMissionIds(): Set<number> {
+  const raw = env.BATTLE_PASS_ELIGIBLE_QUEST_IDS ?? "";
+  const ids = raw
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value >= 0);
+  return new Set(ids);
+}
+
+export class MissionWebhookService {
+  // Chamado pelo controller com o header bruto. Lanca 401 se o secret bater E o header
+  // for invalido; se o secret NAO estiver definido no ambiente, fecha para todo mundo
+  // com 503 (evita expor o endpoint sem autenticacao real por engano).
+  authorize(authorizationHeader: string | undefined) {
+    if (!env.BATTLE_PASS_WEBHOOK_SECRET) {
+      throw new AppError(503, "SERVICE_UNAVAILABLE", "Endpoint indisponivel.");
+    }
+    const token = extractBearer(authorizationHeader);
+    if (!token || !safeEqual(env.BATTLE_PASS_WEBHOOK_SECRET, token)) {
+      throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
+    }
+  }
+
+  async handle(payload: MissionCompletedWebhookBody): Promise<MissionWebhookResult> {
+    const eligible = parseEligibleMissionIds();
+
+    // Missao nao mapeada -> no-op 200 (nao faz o watcher reenviar).
+    if (eligible.size > 0 && !eligible.has(payload.missionId)) {
+      return { applied: false, reason: "unmapped_mission" };
+    }
+
+    // Conta do jogo -> usuario do site. Uma conta pode ter multiplos personagens,
+    // mas o vinculo com o site e sempre por account_name/mid (via gameLogin).
+    const gameAccount = await prisma.gameAccount.findFirst({
+      where: { gameLogin: payload.accountName, status: "linked" },
+      select: { userId: true }
+    });
+
+    if (!gameAccount) {
+      // Conta sem vinculo no site: nao e erro do watcher, so nao ha o que fazer.
+      return { applied: false, reason: "unlinked_account" };
+    }
+
+    // Chave de dedup: composto (season, user, source, sourceReference). O
+    // BattlePassXpEvent ja tem unique constraint, entao reenvio do mesmo evento
+    // retorna duplicate=true sem duplicar XP.
+    const sourceReference = `mission:${payload.missionId}:${payload.accountName}`;
+
+    try {
+      const result = await battlePassService.grantQuestXpForCompletion(
+        gameAccount.userId,
+        sourceReference
+      );
+
+      if (result.duplicate) {
+        return { applied: false, reason: "duplicate" };
+      }
+
+      if (result.grantedXp === 0) {
+        // XP zerado por limite diario/total: nao e erro, mas tambem nao foi progresso.
+        return { applied: false, reason: "blocked" };
+      }
+
+      return { applied: true, grantedXp: result.grantedXp };
+    } catch (error) {
+      // Casos esperados (Discord nao vinculado, Passe nao iniciado): tratamos como
+      // "no-op 200" para nao fazer o watcher ficar reentregando eternamente. Erros
+      // inesperados sobem e viram 500 (o watcher pode reentregar depois).
+      if (error instanceof AppError) {
+        if (error.code === "BATTLE_PASS_NOT_STARTED" || error.code === "DISCORD_NOT_LINKED") {
+          return { applied: false, reason: "not_started" };
+        }
+      }
+      throw error;
+    }
+  }
+}
+
+export const missionWebhookService = new MissionWebhookService();

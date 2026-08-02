@@ -46,6 +46,7 @@ model User {
   battlePassXpEvents        BattlePassXpEvent[]
   battlePassEntitlements    BattlePassEntitlement[]
   battlePassClaims          BattlePassClaim[]
+  arenaWinBaselines         ArenaWinBaseline[]
   gameAccounts              GameAccount[]
   gameDeliveries            GameDelivery[]
   adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
@@ -999,6 +1000,31 @@ model AdminAuditLog {
   @@index([targetType, targetId])
   @@index([createdAt])
   @@map("admin_audit_logs")
+}
+
+// Baseline mensal de vitorias de Arena por usuario, usado pela rotina periodica
+// que concede blocos do Passe de Batalha a cada N vitorias novas dentro do mes.
+// Chave unica (userId, year, month): a primeira execucao do mes cria o registro
+// gravando o win_count total atual das contas linkadas como baseline; execucoes
+// seguintes calculam vitorias_novas = win_count_atual - baseline e concedem
+// blocos ate blocks_granted alcancar floor(vitorias_novas / winsPerBlock).
+// Nao escreve em gf_gs — a fonte de win_count e battlefield_career (somente leitura).
+model ArenaWinBaseline {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  year               Int
+  month              Int
+  baselineWinCount   Int      @map("baseline_win_count")
+  blocksGranted      Int      @default(0) @map("blocks_granted")
+  lastCheckedWinCount Int?    @map("last_checked_win_count")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, year, month])
+  @@index([year, month])
+  @@map("arena_win_baselines")
 }
 
 // Snapshot mensal dos dados brutos do battlefield_career (banco do jogo). Tirado

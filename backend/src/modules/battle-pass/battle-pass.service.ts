@@ -39,7 +39,7 @@ type BattlePassTx = Prisma.TransactionClient;
 
 type GrantBattlePassXpInput = {
   userId: string;
-  source: "SITE_VISIT" | "QUEST" | "ADMIN_ADJUSTMENT";
+  source: "SITE_VISIT" | "QUEST" | "ADMIN_ADJUSTMENT" | "ARENA_WIN";
   sourceReference: string;
   xpAmount: number;
   silentIfBlocked?: boolean;
