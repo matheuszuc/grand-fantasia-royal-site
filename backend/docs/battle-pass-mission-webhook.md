@@ -54,11 +54,17 @@ o vinculo com o usuario do site e sempre pela conta, nunca por personagem.
    estiver vazia, aceita qualquer `missionId`.)
 4. Resolve `accountName` -> `GameAccount(status="linked").userId`. Se nao
    encontrar: **200 no-op** com `reason: "unlinked_account"`.
-5. Chama `battlePassService.grantQuestXpForCompletion(userId, sourceReference)`
-   com `sourceReference = "mission:<missionId>:<accountName>"`. A dedup e
-   natural via `BattlePassXpEvent` unique `(seasonId, userId, source,
+5. Resolve o XP pelo `missionId` via `MISSION_XP_BY_ID`
+   (`battle-pass.logic.ts`): missoes PvE (8011-8014) concedem 25 XP cada
+   (~7min por missao, repetivel sem cooldown); a missao PvP 8010 ("matar 20
+   pessoas") concede 200 XP (~30min, 2-4 partidas de Arena/Battlefield).
+   `missionId` fora dessa tabela -> **200 no-op** com `reason:
+   "unmapped_mission"`, mesmo com a allowlist vazia.
+6. Chama `battlePassService.grantQuestXpForCompletion(userId, sourceReference,
+   xpAmount)` com `sourceReference = "mission:<missionId>:<accountName>"`. A
+   dedup e natural via `BattlePassXpEvent` unique `(seasonId, userId, source,
    sourceReference)`.
-6. Retorna sempre `200 OK` em cenarios esperados. Corpo:
+7. Retorna sempre `200 OK` em cenarios esperados. Corpo:
    - `{ "applied": true, "grantedXp": <n> }` no caminho feliz.
    - `{ "applied": false, "reason": "..." }` para no-ops.
      Reasons: `unmapped_mission`, `unlinked_account`, `duplicate`, `blocked`
@@ -79,7 +85,10 @@ do webhook do Inter (`inter-webhook.service.ts`).
 Rotina periodica (padrao a cada 10 min, configuravel via
 `BATTLE_PASS_ARENA_CRON_EXPRESSION`) que concede **1 bloco de progresso do Passe
 a cada N vitorias novas de Arena dentro do mes** (padrao N=5, configuravel via
-`BATTLE_PASS_ARENA_WINS_PER_BLOCK`).
+`BATTLE_PASS_ARENA_WINS_PER_BLOCK`). Cada bloco concede `ARENA_WIN_BLOCK_XP` =
+125 XP (`battle-pass.logic.ts`) — ~50min de jogo (5 vitorias de ~10min cada),
+propositalmente a rota menos eficiente por minuto entre as fontes de XP (e
+alternativa para classes de suporte que nao contam kills em PvP).
 
 O cron e registrado em `server.ts` (processo real do servidor), nao em
 `buildApp()` — `buildApp()` roda em praticamente todo teste de rota via

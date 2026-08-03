@@ -4,6 +4,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { battlePassService } from "./battle-pass.service.js";
+import { MISSION_XP_BY_ID } from "./battle-pass.logic.js";
 import type { MissionCompletedWebhookBody } from "./mission-webhook.schemas.js";
 
 export type MissionWebhookResult =
@@ -56,6 +57,13 @@ export class MissionWebhookService {
       return { applied: false, reason: "unmapped_mission" };
     }
 
+    // Sem XP configurado para este missionId (fora da tabela PVE/PVP conhecida) ->
+    // mesmo tratamento de no-op, mesmo que a allowlist esteja vazia/desabilitada.
+    const xpAmount = MISSION_XP_BY_ID[payload.missionId];
+    if (xpAmount === undefined) {
+      return { applied: false, reason: "unmapped_mission" };
+    }
+
     // Conta do jogo -> usuario do site. Uma conta pode ter multiplos personagens,
     // mas o vinculo com o site e sempre por account_name/mid (via gameLogin).
     const gameAccount = await prisma.gameAccount.findFirst({
@@ -76,7 +84,8 @@ export class MissionWebhookService {
     try {
       const result = await battlePassService.grantQuestXpForCompletion(
         gameAccount.userId,
-        sourceReference
+        sourceReference,
+        xpAmount
       );
 
       if (result.duplicate) {

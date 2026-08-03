@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 
 import { buildApp } from "../../app.js";
@@ -26,7 +26,7 @@ function withMissionWebhookEnv() {
 }
 
 // Prisma Client v6 model delegates (prisma.gameAccount, etc.) are lazily-bound
-// Proxies, not plain data properties — node:test's mock.method() reads
+// Proxies, not plain data properties â€” node:test's mock.method() reads
 // Object.getOwnPropertyDescriptor() and fails with "methodName must be a
 // method. Received undefined" against them (confirmed: descriptor.value is
 // always undefined even though `typeof prisma.gameAccount.findFirst` is
@@ -128,7 +128,7 @@ test("mission webhook: 200 no-op para missionId nao mapeado", async () => {
     findFirstCalls += 1;
     return null;
   }) as typeof prisma.gameAccount.findFirst);
-  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async () => ({ grantedXp: 34, duplicate: false }) as never);
+  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async () => ({ grantedXp: 25, duplicate: false }) as never);
   const app = await buildApp();
   try {
     const response = await app.inject({
@@ -154,7 +154,7 @@ test("mission webhook: 200 no-op para missionId nao mapeado", async () => {
 test("mission webhook: 200 no-op para accountName sem conta linkada", async () => {
   const restore = withMissionWebhookEnv();
   const restoreFindFirst = stubPrismaMethod(prisma.gameAccount, "findFirst", (async () => null) as typeof prisma.gameAccount.findFirst);
-  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async () => ({ grantedXp: 34, duplicate: false }) as never);
+  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async () => ({ grantedXp: 25, duplicate: false }) as never);
   const app = await buildApp();
   try {
     const response = await app.inject({
@@ -186,7 +186,7 @@ test("mission webhook: caminho feliz aplica progresso", async () => {
   const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async (userId: string, ref: string) => {
     assert.equal(userId, "00000000-0000-0000-0000-000000000042");
     assert.equal(ref, "mission:8011:maybank_login");
-    return { grantedXp: 34, duplicate: false } as never;
+    return { grantedXp: 25, duplicate: false } as never;
   });
   const app = await buildApp();
   try {
@@ -199,7 +199,7 @@ test("mission webhook: caminho feliz aplica progresso", async () => {
     assert.equal(response.statusCode, 200);
     const body = response.json();
     assert.equal(body.applied, true);
-    assert.equal(body.grantedXp, 34);
+    assert.equal(body.grantedXp, 25);
     assert.equal(grant.mock.callCount(), 1);
   } finally {
     await app.close();
@@ -236,3 +236,4 @@ test("mission webhook: evento duplicado retorna no-op sem duplicar", async () =>
     restore();
   }
 });
+

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { gfDatabaseService } from "../game-delivery/gf-database.service.js";
 import { arenaWinsService } from "./arena-wins.service.js";
+import { ARENA_WIN_BLOCK_XP } from "./battle-pass.logic.js";
 import { battlePassService } from "./battle-pass.service.js";
 
 const USER_A = "00000000-0000-0000-0000-000000000001";
@@ -115,7 +115,7 @@ function stubBattlePassGrant() {
   let callCount = 0;
   const restore = stubPrismaMethod(battlePassService, "grantBattlePassXp", (async () => {
     callCount += 1;
-    return { grantedXp: env.BATTLE_PASS_XP_PER_QUEST, duplicate: false, status: {} as never };
+    return { grantedXp: ARENA_WIN_BLOCK_XP, duplicate: false, status: {} as never };
   }) as typeof battlePassService.grantBattlePassXp);
   return { restore, callCount: () => callCount };
 }
