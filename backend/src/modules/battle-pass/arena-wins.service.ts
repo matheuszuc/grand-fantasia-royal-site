@@ -3,7 +3,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { gfDatabaseService } from "../game-delivery/gf-database.service.js";
 import { battlePassService } from "./battle-pass.service.js";
-import { getSaoPauloYearMonth } from "./battle-pass.logic.js";
+import { ARENA_WIN_BLOCK_XP, getSaoPauloYearMonth } from "./battle-pass.logic.js";
 
 // Sumario da execucao de uma checagem de vitorias de Arena. Retornado principalmente
 // para observabilidade em testes/cron logs — a rotina em si nao lanca em cenarios
@@ -190,7 +190,7 @@ export class ArenaWinsService {
           userId: input.userId,
           source: "ARENA_WIN",
           sourceReference,
-          xpAmount: env.BATTLE_PASS_XP_PER_QUEST,
+          xpAmount: ARENA_WIN_BLOCK_XP,
           silentIfBlocked: true
         });
         if (result.grantedXp > 0 || result.duplicate) {

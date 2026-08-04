@@ -4,7 +4,27 @@ export const BATTLE_PASS_TOTAL_LEVELS = env.BATTLE_PASS_MAX_LEVEL;
 export const BATTLE_PASS_XP_PER_LEVEL = env.BATTLE_PASS_XP_PER_LEVEL;
 export const BATTLE_PASS_DAILY_XP_LIMIT = env.BATTLE_PASS_DAILY_XP_LIMIT;
 export const BATTLE_PASS_SITE_VISIT_XP = env.BATTLE_PASS_SITE_VISIT_XP;
-export const BATTLE_PASS_XP_PER_QUEST = env.BATTLE_PASS_XP_PER_QUEST;
+
+// XP por fonte, calibrado para ~7min/missao PvE, ~30min/missao PvP (2-4 partidas
+// de ~10min) e ~10min/vitoria de Arena, visando ~300 XP por sessao tipica (4 PvE +
+// 1 PvP) e temporada completa (2500 XP / 25 niveis) em ~2 semanas jogando 3-4x/semana.
+// Bloco de Arena (5 vitorias = ~50min) e propositalmente a rota menos eficiente por
+// minuto: e alternativa para classes de suporte que nao contam kills em PvP, nao
+// deve ser a forma mais rapida de progredir.
+export const PVE_MISSION_XP = 25;
+export const PVP_MISSION_XP = 200;
+export const ARENA_WIN_BLOCK_XP = 125;
+
+// mission_id (watcher externo) -> XP concedido. 8011-8014 = missoes PvE repetiveis
+// (~7min cada); 8010 = missao PvP "matar 20 pessoas" (~30min).
+export const MISSION_XP_BY_ID: Record<number, number> = {
+  8011: PVE_MISSION_XP,
+  8012: PVE_MISSION_XP,
+  8013: PVE_MISSION_XP,
+  8014: PVE_MISSION_XP,
+  8010: PVP_MISSION_XP
+};
+
 export const BATTLE_PASS_TRACKS = ["FREE", "PREMIUM"] as const;
 export const BATTLE_PASS_REWARD_TYPE_ITEM = "ITEM";
 // Preco fixo do Passe Premium por temporada, em centavos (R$50,00).

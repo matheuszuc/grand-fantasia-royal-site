@@ -17,6 +17,22 @@ type InsertRewardBoxInput = {
   point: number;
 };
 
+type AdjustPrestigeInput = {
+  playerId: number;
+  prestigeId: number;
+  amount: number;
+};
+
+export type AdjustPrestigeResult = {
+  previousExp: number;
+  newExp: number;
+};
+
+// Maior valor de um int4 no Postgres. exp e integer no gf_gs.prestige; um resultado acima
+// disto estouraria a coluna, entao rejeitamos antes de escrever (409, em vez de deixar o
+// pg lancar 22003 como erro generico).
+const INT4_MAX = 2147483647;
+
 export type BattlefieldCareerRow = {
   player_name: string;
   player_class: number;
@@ -130,6 +146,144 @@ export class GfDatabaseService {
 
     if (result.rowCount !== 1) {
       throw new AppError(409, "CONFLICT", "Conta GF nao encontrada.");
+    }
+  }
+
+  // Verifica se uma conta existe no gf_ms (tb_user.mid). Usado pelas acoes administrativas
+  // manuais para devolver 404 ANTES de escrever (credit-ap/send-item). Somente SELECT.
+  async accountExists(accountName: string): Promise<boolean> {
+    const result = await this.getGamePool().query(
+      `
+        SELECT 1
+        FROM tb_user
+        WHERE mid = $1
+        LIMIT 1
+      `,
+      [accountName]
+    );
+
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Le a existencia e o nivel de autoridade (byauthority) de uma conta no gf_ms (tb_user).
+  // Usado pela moderacao (ban/unban) para devolver 404 quando a conta nao existe e para
+  // checar se e uma conta GM (byauthority = 5) antes de banir, alem de expor o estado
+  // anterior na resposta. Somente SELECT. byauthority ausente vira null (exists=true).
+  async getAccountAuthority(
+    mid: string
+  ): Promise<{ exists: boolean; byauthority: number | null }> {
+    const result = await this.getGamePool().query<{ mid: string; byauthority: number | null }>(
+      `
+        SELECT mid, byauthority
+        FROM tb_user
+        WHERE mid = $1
+        LIMIT 1
+      `,
+      [mid]
+    );
+
+    const row = result.rows[0];
+
+    if (!row) {
+      return { exists: false, byauthority: null };
+    }
+
+    return { exists: true, byauthority: row.byauthority };
+  }
+
+  // Escreve o byauthority de uma conta no gf_ms (tb_user). Usado pela moderacao para banir
+  // (255) ou desbanir (0). A existencia da conta e as protecoes (ex.: nao banir GM) sao
+  // verificadas antes, no controller, via getAccountAuthority. rowCount != 1 => 409.
+  async setAccountAuthority(mid: string, value: number): Promise<void> {
+    const result = await this.getGamePool().query(
+      `
+        UPDATE tb_user
+        SET byauthority = $2
+        WHERE mid = $1
+      `,
+      [mid, value]
+    );
+
+    if (result.rowCount !== 1) {
+      throw new AppError(409, "CONFLICT", "Conta GF nao encontrada.");
+    }
+  }
+
+  // Resolve o player_id (player_characters.id) a partir do nome do PERSONAGEM (given_name,
+  // indice UNICO). Diferente das acoes por conta (accountExists via gf_ms), prestige e por
+  // personagem. Somente SELECT no gf_gs. Retorna null se o nick nao existir (404 no controller).
+  async resolvePlayerIdByCharacterName(characterName: string): Promise<number | null> {
+    const result = await this.getStatsPool().query<{ id: number }>(
+      `
+        SELECT id
+        FROM player_characters
+        WHERE given_name = $1
+        LIMIT 1
+      `,
+      [characterName]
+    );
+
+    return result.rows[0]?.id ?? null;
+  }
+
+  // Soma amount ao exp de um (player_id, prestige_id) em gf_gs.prestige, com piso em 0. Tudo
+  // numa transacao com FOR UPDATE para ler o valor anterior e gravar o novo de forma atomica
+  // e serializada (sem race entre requisicoes concorrentes). Para garantir que a linha exista
+  // e possa ser travada (FOR UPDATE nao trava linha inexistente), primeiro um INSERT ... ON
+  // CONFLICT DO NOTHING semeia a linha (level=1, exp=0) quando ausente — o previousExp lido em
+  // seguida e 0 nesse caso, coerente com "criar do zero". O level nunca e alterado num ajuste
+  // de exp existente. PK (player_id, prestige_id) sustenta o ON CONFLICT.
+  async adjustPrestige(input: AdjustPrestigeInput): Promise<AdjustPrestigeResult> {
+    const pool = this.getStatsPool();
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      // Garante a existencia da linha para poder trava-la; se ja existir, nao mexe em nada.
+      await client.query(
+        `
+          INSERT INTO prestige (player_id, prestige_id, level, exp)
+          VALUES ($1, $2, 1, 0)
+          ON CONFLICT (player_id, prestige_id) DO NOTHING
+        `,
+        [input.playerId, input.prestigeId]
+      );
+
+      const current = await client.query<{ exp: number }>(
+        `
+          SELECT exp
+          FROM prestige
+          WHERE player_id = $1 AND prestige_id = $2
+          FOR UPDATE
+        `,
+        [input.playerId, input.prestigeId]
+      );
+
+      const previousExp = current.rows[0]?.exp ?? 0;
+      const newExp = Math.max(previousExp + input.amount, 0);
+
+      if (newExp > INT4_MAX) {
+        throw new AppError(409, "CONFLICT", "Resultado de prestige excede o limite do jogo.");
+      }
+
+      await client.query(
+        `
+          UPDATE prestige
+          SET exp = $3
+          WHERE player_id = $1 AND prestige_id = $2
+        `,
+        [input.playerId, input.prestigeId, newExp]
+      );
+
+      await client.query("COMMIT");
+
+      return { previousExp, newExp };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
     }
   }
 

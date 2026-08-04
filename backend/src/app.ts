@@ -23,11 +23,13 @@ import {
   lifeAdminFinanceRoutes
 } from "./modules/dashboard/dashboard.routes.js";
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
+import { adminGameRoutes } from "./modules/game-delivery/admin-game.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { interWebhookRoutes } from "./modules/payments/inter-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
 import { rewardsRoutes } from "./modules/rewards/rewards.routes.js";
+import { adminSecurityRoutes } from "./modules/security/security-report.routes.js";
 import { storeRoutes } from "./modules/store/store.routes.js";
 import { registerErrorHandler } from "./middlewares/error-handler.js";
 import { requestIdMiddleware } from "./middlewares/request-id.js";
@@ -114,11 +116,17 @@ export async function buildApp() {
   await app.register(adminBattlePassCompatibilityRoutes, {
     prefix: "/admin/battle-pass"
   });
+  await app.register(adminGameRoutes, {
+    prefix: "/admin/game"
+  });
   await app.register(adminRewardsRoutes, {
     prefix: "/admin/rewards"
   });
   await app.register(adminDashboardRoutes, {
     prefix: "/admin/dashboard"
+  });
+  await app.register(adminSecurityRoutes, {
+    prefix: "/admin/security"
   });
   await app.register(lifeAdminFinanceRoutes, {
     prefix: "/internal/life-admin/finance"

@@ -31,7 +31,6 @@ import {
   BATTLE_PASS_TOTAL_LEVELS,
   BATTLE_PASS_TRACKS,
   BATTLE_PASS_XP_PER_LEVEL,
-  BATTLE_PASS_XP_PER_QUEST,
   calculateBattlePassLevel,
   calculateBattlePassProgress,
   getBattlePassClaimBlockedReason,
@@ -693,12 +692,12 @@ export class BattlePassService {
     });
   }
 
-  async grantQuestXpForCompletion(userId: string, sourceReference: string) {
+  async grantQuestXpForCompletion(userId: string, sourceReference: string, xpAmount: number) {
     return this.grantBattlePassXp({
       userId,
       source: "QUEST",
       sourceReference,
-      xpAmount: BATTLE_PASS_XP_PER_QUEST
+      xpAmount
     });
   }
 
