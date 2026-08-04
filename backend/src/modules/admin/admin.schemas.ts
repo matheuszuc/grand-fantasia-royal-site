@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PRESTIGE_ID_SET } from "../game-delivery/prestige-catalog.js";
+
 const optionalText = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
   z.string().trim().min(1).max(120).optional()
@@ -298,13 +300,82 @@ export const replaceRewardScaleConfigBodySchema = z
 // ranking_snapshot: dispara o fechamento mensal do ranking (POST /admin/ranking/snapshot).
 // revenue_dashboard: leitura do faturamento mensal (GET /admin/dashboard/revenue).
 // battle_pass: leitura e edicao do catalogo mensal do Passe de Batalha.
+// game_delivery: acoes manuais de entrega no jogo (POST /admin/game/credit-ap e
+// /admin/game/send-item), escrita no gf_ms/gf_ls.
+// security_audit: leitura do relatorio diario de seguranca interpretado
+// (GET /admin/security/daily-report), agregando a tabela security_events.
+// game_prestige: ajuste de pontos de fama/prestigio de um personagem
+// (POST /admin/game/adjust-prestige, escrita no gf_gs) e leitura do catalogo de
+// tipos (GET /admin/game/prestige-types).
+// game_moderation: moderacao de contas do jogo (POST /admin/game/ban), escrita no
+// gf_ms.tb_user (byauthority) para banir/desbanir.
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_snapshot",
   "revenue_dashboard",
   "battle_pass",
+  "game_delivery",
+  "security_audit",
+  "game_prestige",
+  "game_moderation",
   "*"
 ]);
+
+// Recarga manual de AP numa conta do jogo (POST /admin/game/credit-ap). accountName =
+// mid em gf_ms.tb_user. confirmationCode validado contra ADMIN_RESET_CONFIRMATION_CODE.
+export const creditApBodySchema = z
+  .object({
+    accountName: z.string().trim().min(1).max(60),
+    apAmount: z.number().int().positive(),
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
+// Envio manual de item via Itemmall (POST /admin/game/send-item). Sem allowlist de item:
+// itemId pode ser qualquer inteiro positivo. confirmationCode: mesma protecao acima.
+export const sendItemBodySchema = z
+  .object({
+    accountName: z.string().trim().min(1).max(60),
+    itemId: z.number().int().positive(),
+    quantity: z.number().int().positive(),
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
+// Ajuste manual de pontos de fama/prestigio de um personagem (POST /admin/game/adjust-prestige).
+// characterName = given_name em gf_gs.player_characters (personagem, nao a conta). prestigeId
+// validado contra a whitelist do catalogo (PRESTIGE_ID_SET): rejeita qualquer id fora da lista
+// conhecida (anti-typo/lixo na tabela prestige). amount inteiro, positivo ou negativo (soma ao
+// exp atual); o resultado nunca fica negativo (piso em 0 aplicado no service). Bound de
+// +/- 1 bilhao: guarda anti-typo e evita estouro do int4 do jogo. confirmationCode validado
+// contra ADMIN_RESET_CONFIRMATION_CODE dentro do bloco auditado (codigo invalido tambem gera
+// audit success:false).
+export const adjustPrestigeBodySchema = z
+  .object({
+    characterName: z.string().trim().min(1).max(60),
+    prestigeId: z
+      .number()
+      .int()
+      .refine((value) => PRESTIGE_ID_SET.has(value), {
+        message: "prestigeId invalido (fora da lista de tipos conhecidos)."
+      }),
+    amount: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
+// Ban/unban de uma conta do jogo (POST /admin/game/ban). accountName = mid em gf_ms.tb_user.
+// action "ban" grava byauthority = 255; "unban" grava 0. O controller devolve 404 se a conta
+// nao existir e 409 se for uma conta GM (byauthority = 5) no caso de ban — bloqueio absoluto,
+// sem override. confirmationCode validado contra ADMIN_RESET_CONFIRMATION_CODE dentro do
+// bloco auditado (codigo invalido tambem gera audit success:false).
+export const banAccountBodySchema = z
+  .object({
+    accountName: z.string().trim().min(1).max(60),
+    action: z.enum(["ban", "unban"]),
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
 
 // Criacao de API key. Emitida por um admin da allowlist para um userId (dono da key).
 export const createApiKeyBodySchema = z
@@ -327,4 +398,6 @@ export type SetRewardProgressBody = z.infer<typeof setRewardProgressBodySchema>;
 export type UpdateTierBoxBody = z.infer<typeof updateTierBoxBodySchema>;
 export type ReplaceTierItemsBody = z.infer<typeof replaceTierItemsBodySchema>;
 export type ReplaceRewardScaleConfigBody = z.infer<typeof replaceRewardScaleConfigBodySchema>;
+export type AdjustPrestigeBody = z.infer<typeof adjustPrestigeBodySchema>;
+export type BanAccountBody = z.infer<typeof banAccountBodySchema>;
 export type CreateApiKeyBody = z.infer<typeof createApiKeyBodySchema>;
