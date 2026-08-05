@@ -78,8 +78,19 @@ export class MissionWebhookService {
 
     // Chave de dedup: composto (season, user, source, sourceReference). O
     // BattlePassXpEvent ja tem unique constraint, entao reenvio do mesmo evento
-    // retorna duplicate=true sem duplicar XP.
-    const sourceReference = `mission:${payload.missionId}:${payload.accountName}`;
+    // retorna duplicate=true sem duplicar XP. Missoes PvE (8011-8014) sao
+    // repetiveis sem cooldown, entao a chave precisa distinguir ENTREGAS
+    // distintas da mesma missao (nao so o par missionId+accountName, que seria
+    // identico para toda a temporada e bloquearia XP a partir da 2a entrega).
+    // Usamos serverTimestamp (horario do log do jogo) como discriminador: um
+    // reenvio de rede do MESMO evento carrega o mesmo serverTimestamp (continua
+    // deduplicado), enquanto uma entrega legitima nova tem um serverTimestamp
+    // diferente. Cai para receivedAt se serverTimestamp nao vier, e para o
+    // formato antigo (sem discriminador) se nenhum dos dois vier.
+    const eventDiscriminator = payload.serverTimestamp ?? payload.receivedAt;
+    const sourceReference = eventDiscriminator
+      ? `mission:${payload.missionId}:${payload.accountName}:${eventDiscriminator}`
+      : `mission:${payload.missionId}:${payload.accountName}`;
 
     try {
       const result = await battlePassService.grantQuestXpForCompletion(

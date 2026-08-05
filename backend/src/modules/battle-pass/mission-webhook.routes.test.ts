@@ -185,7 +185,7 @@ test("mission webhook: caminho feliz aplica progresso", async () => {
   );
   const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async (userId: string, ref: string) => {
     assert.equal(userId, "00000000-0000-0000-0000-000000000042");
-    assert.equal(ref, "mission:8011:maybank_login");
+    assert.equal(ref, "mission:8011:maybank_login:2026/07/31 22:14:05");
     return { grantedXp: 25, duplicate: false } as never;
   });
   const app = await buildApp();
@@ -201,6 +201,92 @@ test("mission webhook: caminho feliz aplica progresso", async () => {
     assert.equal(body.applied, true);
     assert.equal(body.grantedXp, 25);
     assert.equal(grant.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+    restoreFindFirst();
+    restore();
+  }
+});
+
+test("mission webhook: missao repetivel concede XP em entregas distintas (timestamps diferentes)", async () => {
+  const restore = withMissionWebhookEnv();
+  const restoreFindFirst = stubPrismaMethod(
+    prisma.gameAccount,
+    "findFirst",
+    (async () => ({ userId: "00000000-0000-0000-0000-000000000042" })) as typeof prisma.gameAccount.findFirst
+  );
+  const seenRefs: string[] = [];
+  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async (_userId: string, ref: string) => {
+    seenRefs.push(ref);
+    return { grantedXp: 25, duplicate: false } as never;
+  });
+  const app = await buildApp();
+  try {
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:14:05", receivedAt: "2026-07-31T22:14:07.123Z" }
+    });
+    const second = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:21:54", receivedAt: "2026-07-31T22:21:56.456Z" }
+    });
+    assert.equal(first.statusCode, 200);
+    assert.equal(second.statusCode, 200);
+    assert.equal(first.json().applied, true);
+    assert.equal(second.json().applied, true);
+    assert.equal(grant.mock.callCount(), 2);
+    assert.notEqual(seenRefs[0], seenRefs[1]);
+    assert.equal(seenRefs[0], "mission:8011:maybank_login:2026/07/31 22:14:05");
+    assert.equal(seenRefs[1], "mission:8011:maybank_login:2026/07/31 22:21:54");
+  } finally {
+    await app.close();
+    mock.restoreAll();
+    restoreFindFirst();
+    restore();
+  }
+});
+
+test("mission webhook: reenvio do MESMO evento (mesmo serverTimestamp) permanece no-op", async () => {
+  const restore = withMissionWebhookEnv();
+  const restoreFindFirst = stubPrismaMethod(
+    prisma.gameAccount,
+    "findFirst",
+    (async () => ({ userId: "00000000-0000-0000-0000-000000000042" })) as typeof prisma.gameAccount.findFirst
+  );
+  const seenRefs: string[] = [];
+  const grant = mock.method(battlePassService, "grantQuestXpForCompletion", async (_userId: string, ref: string) => {
+    seenRefs.push(ref);
+    const isRetry = seenRefs.filter((r) => r === ref).length > 1;
+    return isRetry
+      ? ({ grantedXp: 0, duplicate: true, status: {} } as never)
+      : ({ grantedXp: 25, duplicate: false } as never);
+  });
+  const app = await buildApp();
+  try {
+    const first = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: VALID_PAYLOAD
+    });
+    const retry = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: VALID_PAYLOAD
+    });
+    assert.equal(first.statusCode, 200);
+    assert.equal(retry.statusCode, 200);
+    assert.equal(first.json().applied, true);
+    assert.equal(retry.json().applied, false);
+    assert.equal(retry.json().reason, "duplicate");
+    assert.equal(grant.mock.callCount(), 2);
+    assert.equal(seenRefs[0], seenRefs[1]);
   } finally {
     await app.close();
     mock.restoreAll();

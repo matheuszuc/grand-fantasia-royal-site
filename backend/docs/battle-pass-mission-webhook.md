@@ -61,8 +61,9 @@ o vinculo com o usuario do site e sempre pela conta, nunca por personagem.
    `missionId` fora dessa tabela -> **200 no-op** com `reason:
    "unmapped_mission"`, mesmo com a allowlist vazia.
 6. Chama `battlePassService.grantQuestXpForCompletion(userId, sourceReference,
-   xpAmount)` com `sourceReference = "mission:<missionId>:<accountName>"`. A
-   dedup e natural via `BattlePassXpEvent` unique `(seasonId, userId, source,
+   xpAmount)` com `sourceReference = "mission:<missionId>:<accountName>:<serverTimestamp ou receivedAt>"`
+   (sem discriminador de evento se nenhum dos dois vier no payload). A dedup e
+   natural via `BattlePassXpEvent` unique `(seasonId, userId, source,
    sourceReference)`.
 7. Retorna sempre `200 OK` em cenarios esperados. Corpo:
    - `{ "applied": true, "grantedXp": <n> }` no caminho feliz.
@@ -76,8 +77,12 @@ seja falha real evita retentativas do watcher em cenarios "esperados".
 
 ### Idempotencia
 
-Reenvio do mesmo `(missionId, accountName)` na mesma temporada do Passe e
-sempre no-op (via unique constraint em `battle_pass_xp_events`). Segue o padrao
+A chave de dedup inclui `serverTimestamp` (ou `receivedAt` se o primeiro nao
+vier) como discriminador de evento, alem de `missionId`/`accountName`.
+Reenvio do MESMO evento (mesmo timestamp, tipicamente retry de rede do
+watcher) e sempre no-op via unique constraint em `battle_pass_xp_events`.
+Entregas legitimas repetidas de missoes repetiveis (8011-8014), que tem
+timestamps diferentes, concedem XP normalmente a cada entrega. Segue o padrao
 do webhook do Inter (`inter-webhook.service.ts`).
 
 ## 2. Cron interno de vitorias de Arena
