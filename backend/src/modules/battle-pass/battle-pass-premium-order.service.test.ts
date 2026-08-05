@@ -44,7 +44,8 @@ function buildFakeDb() {
     email: "user@example.com",
     name: "Usuario Teste",
     status: "active",
-    discordUserId: "discord-123"
+    discordUserId: "discord-123",
+    emailVerifiedAt: new Date("2026-01-01T00:00:00.000Z")
   };
   let linkedGfAccount: string | null = "GfAccountTeste";
 
