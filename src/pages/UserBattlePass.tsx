@@ -63,7 +63,6 @@ export default function UserBattlePass() {
   const progress = status?.progress
   const isCatalogIncomplete = status ? !status.catalog.complete : false
   const levelProgress = Math.round(((progress?.currentLevelXp ?? 0) / (progress?.xpPerLevel ?? 100)) * 100)
-  const dailyProgress = Math.round(((progress?.dailyXp ?? 0) / (progress?.dailyXpLimit ?? 100)) * 100)
 
   const loadBattlePass = useCallback(async () => {
     setLoadError(false)
@@ -198,15 +197,6 @@ export default function UserBattlePass() {
               </strong>
               <div className="battle-pass-progress-track" aria-hidden="true">
                 <span style={{ width: `${levelProgress}%` }} />
-              </div>
-            </div>
-            <div>
-              <span>{t.battlePass.dailyXp}</span>
-              <strong>
-                {progress?.dailyXp ?? 0} / {progress?.dailyXpLimit ?? 100} XP
-              </strong>
-              <div className="battle-pass-progress-track battle-pass-progress-track--crystal" aria-hidden="true">
-                <span style={{ width: `${dailyProgress}%` }} />
               </div>
             </div>
           </div>

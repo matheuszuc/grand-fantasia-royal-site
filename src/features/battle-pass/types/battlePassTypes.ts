@@ -48,8 +48,6 @@ export type BattlePassProgress = {
   currentLevelXp: number
   xpPerLevel: number
   xpToNextLevel: number
-  dailyXp: number
-  dailyXpLimit: number
   maxLevel: number
   startedAt: string | null
 }

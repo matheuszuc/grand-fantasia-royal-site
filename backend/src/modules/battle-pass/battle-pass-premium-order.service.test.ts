@@ -35,8 +35,6 @@ function buildFakeDb() {
     seasonId: SEASON_ID,
     currentXp: 500,
     currentLevel: 5,
-    dailyXp: 0,
-    dailyXpDate: null,
     startedAt: new Date()
   };
   let userRow: Row | null = {
@@ -471,8 +469,6 @@ test("apos compra do Premium, resgate retroativo de nivel ja alcancado funciona 
     seasonId: SEASON_ID,
     currentXp: 500,
     currentLevel: 5,
-    dailyXp: 0,
-    dailyXpDate: null,
     startedAt: new Date()
   });
 

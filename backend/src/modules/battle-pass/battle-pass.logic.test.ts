@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BATTLE_PASS_DAILY_XP_LIMIT,
   BATTLE_PASS_TOTAL_LEVELS,
   BATTLE_PASS_XP_PER_LEVEL,
   calculateBattlePassProgress,
@@ -25,9 +24,8 @@ test("2500 XP concluem nivel 25 sem ultrapassar o limite", () => {
   assert.equal(calculateBattlePassProgress(maxXp + 500).currentXp, maxXp);
 });
 
-test("limites do Passe permanecem configurados para 25 niveis e 100 XP diario", () => {
+test("limites do Passe permanecem configurados para 25 niveis, sem teto diario de XP", () => {
   assert.equal(BATTLE_PASS_TOTAL_LEVELS, 25);
-  assert.equal(BATTLE_PASS_DAILY_XP_LIMIT, 100);
   assert.equal(BATTLE_PASS_XP_PER_LEVEL, 100);
 });
 
