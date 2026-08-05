@@ -151,7 +151,7 @@ export type Translations = {
     currentLevel: string; levelXp: string; dailyXp: string; levelLabel: string
     premiumTitle: string; premiumText: string; activatePremium: string
     premiumDemoMessage: string; premiumActive: string; premiumPending: string
-    premiumUnavailable: string; catalogIncomplete: string; tabsLabel: string
+    premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; tabsLabel: string
     freeTab: string; premiumTab: string; claim: string; claimSuccess: string
     claimError: string; loading: string; retry: string
     connectDiscordTitle: string; connectDiscordText: string; connectDiscord: string
@@ -625,8 +625,9 @@ const ptBR: Translations = {
     activatePremium: 'Ativar Passe Premium',
     premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
     premiumActive: 'Passe Premium ativo nesta temporada',
-    premiumPending: 'Compra em preparacao',
+    premiumPending: 'Ative para desbloquear as recompensas Premium desta temporada.',
     premiumUnavailable: 'Compra Premium ainda nao esta configurada.',
+    premiumProviderUnavailable: 'Nao foi possivel processar o pagamento no momento. Tente novamente mais tarde.',
     catalogIncomplete: 'Catalogo do Passe de Batalha incompleto.',
     tabsLabel: 'Trilhas do Passe de Batalha',
     freeTab: 'Gratuito',

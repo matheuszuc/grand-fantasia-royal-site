@@ -21,6 +21,21 @@ import { useTranslation } from '../i18n'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError } from '../services/api'
 
+// Codes the backend throws when the Pix provider (Inter) itself is
+// misconfigured or unreachable — a temporary infrastructure failure, not the
+// purchase feature being unavailable. Kept separate from premiumUnavailable
+// so users aren't told the feature is disabled when it's actually working.
+const PAYMENT_PROVIDER_ERROR_CODES = new Set([
+  'PAYMENT_PROVIDER_UNAVAILABLE',
+  'INTER_NOT_CONFIGURED',
+  'INTER_AUTH_FAILED',
+  'INTER_CERTIFICATE_ERROR',
+  'INTER_TIMEOUT',
+  'INTER_CHARGE_CREATION_FAILED',
+  'INTER_RATE_LIMITED',
+  'SERVICE_UNAVAILABLE',
+])
+
 function getSeasonName(status: BattlePassStatus | null) {
   const date = status?.season.startsAt ? new Date(status.season.startsAt) : new Date()
   return new Intl.DateTimeFormat('pt-BR', {
@@ -114,6 +129,8 @@ export default function UserBattlePass() {
         void loadBattlePass()
       } else if (error instanceof ApiError && error.code === 'GAME_ACCOUNT_NOT_LINKED') {
         setMessage(t.battlePass.gameAccountRequired)
+      } else if (error instanceof ApiError && error.code && PAYMENT_PROVIDER_ERROR_CODES.has(error.code)) {
+        setMessage(t.battlePass.premiumProviderUnavailable)
       } else {
         setMessage(t.battlePass.premiumUnavailable)
       }
