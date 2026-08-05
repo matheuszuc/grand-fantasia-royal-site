@@ -2,7 +2,6 @@ import { env } from "../../config/env.js";
 
 export const BATTLE_PASS_TOTAL_LEVELS = env.BATTLE_PASS_MAX_LEVEL;
 export const BATTLE_PASS_XP_PER_LEVEL = env.BATTLE_PASS_XP_PER_LEVEL;
-export const BATTLE_PASS_DAILY_XP_LIMIT = env.BATTLE_PASS_DAILY_XP_LIMIT;
 export const BATTLE_PASS_SITE_VISIT_XP = env.BATTLE_PASS_SITE_VISIT_XP;
 
 // XP por fonte, calibrado para ~7min/missao PvE, ~30min/missao PvP (2-4 partidas
@@ -93,10 +92,6 @@ export function getSaoPauloDateKey(now = new Date()) {
 
 export function toDatabaseDate(dateKey: string) {
   return new Date(`${dateKey}T00:00:00.000Z`);
-}
-
-export function fromDatabaseDate(date: Date | null | undefined) {
-  return date ? date.toISOString().slice(0, 10) : null;
 }
 
 export function isBattlePassLevel(level: number) {

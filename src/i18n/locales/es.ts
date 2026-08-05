@@ -405,7 +405,6 @@ const es: Translations = {
     subtitle: 'Completa misiones dentro del juego, gana XP y avanza por los 25 niveles de la temporada.',
     currentLevel: 'Nivel actual',
     levelXp: 'Proximo nivel',
-    dailyXp: 'XP diario',
     levelLabel: 'Nivel',
     premiumTitle: 'Desbloquea la Ruta Premium',
     premiumText: 'Activa Premium para liberar retroactivamente recompensas de niveles ya alcanzados.',

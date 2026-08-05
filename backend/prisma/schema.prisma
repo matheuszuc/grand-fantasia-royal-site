@@ -724,8 +724,6 @@ model BattlePassProgress {
   seasonId    String   @map("season_id") @db.Uuid
   currentXp   Int      @default(0) @map("current_xp")
   currentLevel Int     @default(1) @map("current_level")
-  dailyXp     Int      @default(0) @map("daily_xp")
-  dailyXpDate DateTime? @map("daily_xp_date") @db.Date
   startedAt   DateTime @default(now()) @map("started_at")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

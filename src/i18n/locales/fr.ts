@@ -405,7 +405,6 @@ const fr: Translations = {
     subtitle: 'Terminez des missions dans le jeu, gagnez de l XP et progressez dans les 25 niveaux de la saison.',
     currentLevel: 'Niveau actuel',
     levelXp: 'Niveau suivant',
-    dailyXp: 'XP quotidien',
     levelLabel: 'Niveau',
     premiumTitle: 'Debloquez la Piste Premium',
     premiumText: 'Activez Premium pour liberer retroactivement les recompenses des niveaux deja atteints.',

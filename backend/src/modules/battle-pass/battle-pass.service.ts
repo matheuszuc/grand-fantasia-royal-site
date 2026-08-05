@@ -22,7 +22,6 @@ import type {
   UpsertBattlePassRewardSlotBody
 } from "./battle-pass.schemas.js";
 import {
-  BATTLE_PASS_DAILY_XP_LIMIT,
   BATTLE_PASS_PREMIUM_PRICE_CENTS,
   BATTLE_PASS_PREMIUM_REWARD_AMOUNT,
   BATTLE_PASS_PREMIUM_REWARD_TYPE,
@@ -34,7 +33,6 @@ import {
   calculateBattlePassLevel,
   calculateBattlePassProgress,
   getBattlePassClaimBlockedReason,
-  fromDatabaseDate,
   getBattlePassRewardState,
   getSaoPauloDateKey,
   getSaoPauloMonthRange,
@@ -671,7 +669,6 @@ export class BattlePassService {
           seasonId: season.id,
           currentXp: 0,
           currentLevel: 1,
-          dailyXp: 0,
           startedAt: now
         }
       });
@@ -755,11 +752,9 @@ export class BattlePassService {
           };
         }
 
-        const dailyXp = fromDatabaseDate(progress.dailyXpDate) === todayKey ? progress.dailyXp : 0;
-        const availableDailyXp = Math.max(0, BATTLE_PASS_DAILY_XP_LIMIT - dailyXp);
         const maxTotalXp = BATTLE_PASS_TOTAL_LEVELS * BATTLE_PASS_XP_PER_LEVEL;
         const availableTotalXp = Math.max(0, maxTotalXp - progress.currentXp);
-        const grantedXp = Math.min(input.xpAmount, availableDailyXp, availableTotalXp);
+        const grantedXp = Math.min(input.xpAmount, availableTotalXp);
 
         if (grantedXp <= 0) {
           return {
@@ -785,9 +780,7 @@ export class BattlePassService {
           where: { id: progress.id },
           data: {
             currentXp,
-            currentLevel: calculateBattlePassLevel(currentXp),
-            dailyXp: dailyXp + grantedXp,
-            dailyXpDate: toDatabaseDate(todayKey)
+            currentLevel: calculateBattlePassLevel(currentXp)
           }
         });
 
@@ -1550,8 +1543,6 @@ export class BattlePassService {
       id: string;
       currentXp: number;
       currentLevel: number;
-      dailyXp: number;
-      dailyXpDate: Date | null;
       startedAt: Date;
     } | null
   ) {
@@ -1593,8 +1584,6 @@ export class BattlePassService {
     const premiumActive = entitlement?.status === "ACTIVE";
     const gameAccountLinked = Boolean(linkedAccount);
     const progressSummary = calculateBattlePassProgress(progress?.currentXp ?? 0);
-    const dailyDateKey = fromDatabaseDate(progress?.dailyXpDate);
-    const dailyXp = dailyDateKey === getSaoPauloDateKey() ? progress?.dailyXp ?? 0 : 0;
 
     return {
       season: {
@@ -1612,8 +1601,6 @@ export class BattlePassService {
       },
       progress: {
         ...progressSummary,
-        dailyXp,
-        dailyXpLimit: BATTLE_PASS_DAILY_XP_LIMIT,
         startedAt: progress?.startedAt.toISOString() ?? null
       },
       premiumActive,

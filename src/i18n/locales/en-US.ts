@@ -405,7 +405,6 @@ const enUS: Translations = {
     subtitle: 'Complete missions inside the game, earn XP, and advance through the 25 season levels.',
     currentLevel: 'Current level',
     levelXp: 'Next level',
-    dailyXp: 'Daily XP',
     levelLabel: 'Level',
     premiumTitle: 'Unlock the Premium Track',
     premiumText: 'Activate Premium to retroactively unlock rewards from levels already reached.',

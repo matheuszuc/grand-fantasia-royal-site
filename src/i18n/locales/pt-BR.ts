@@ -148,7 +148,7 @@ export type Translations = {
   }
   battlePass: {
     kicker: string; title: string; layoutSubtitle: string; subtitle: string
-    currentLevel: string; levelXp: string; dailyXp: string; levelLabel: string
+    currentLevel: string; levelXp: string; levelLabel: string
     premiumTitle: string; premiumText: string; activatePremium: string
     premiumDemoMessage: string; premiumActive: string; premiumPending: string
     premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; tabsLabel: string
@@ -618,7 +618,6 @@ const ptBR: Translations = {
     subtitle: 'Complete missoes dentro do jogo, conquiste XP e avance pelos 25 niveis da temporada.',
     currentLevel: 'Nivel atual',
     levelXp: 'Proximo nivel',
-    dailyXp: 'XP diario',
     levelLabel: 'Nivel',
     premiumTitle: 'Desbloqueie a Trilha Premium',
     premiumText: 'Ative o Premium para liberar recompensas dos niveis ja alcancados de forma retroativa.',

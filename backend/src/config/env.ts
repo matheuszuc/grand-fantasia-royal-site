@@ -78,7 +78,6 @@ const envSchema = z.object({
   GAME_DELIVERY_ENABLED: booleanStringSchema.default(false),
   BATTLE_PASS_QUEST_SYNC_ENABLED: booleanStringSchema.default(false),
   BATTLE_PASS_ELIGIBLE_QUEST_IDS: z.string().default(""),
-  BATTLE_PASS_DAILY_XP_LIMIT: z.coerce.number().int().positive().default(100),
   BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
   BATTLE_PASS_MAX_LEVEL: z.coerce.number().int().positive().default(25),
   BATTLE_PASS_SITE_VISIT_XP: z.coerce.number().int().positive().default(1),
