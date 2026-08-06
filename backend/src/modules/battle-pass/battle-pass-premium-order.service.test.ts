@@ -528,3 +528,80 @@ test("apos compra do Premium, resgate retroativo de nivel ja alcancado funciona 
     db.restore();
   }
 });
+
+test("claimReward nunca escreve no catalogo administrativo (upsert/create/update de BattlePassReward)", async () => {
+  const db = buildFakeDb();
+
+  const claimedLevel = 2;
+  const reward = {
+    id: "reward-1",
+    seasonId: SEASON_ID,
+    level: claimedLevel,
+    track: "FREE",
+    rewardType: "ITEM",
+    itemId: 42,
+    quantity: 1
+  };
+
+  let claimRow: Row | null = null;
+  const restoreRewardFind = stubMethod(prisma.battlePassReward, "findUnique", (async () => reward) as any);
+  const rewardWriteCalls: unknown[] = [];
+  const restoreRewardUpsert = stubMethod(prisma.battlePassReward, "upsert", (async (args: unknown) => {
+    rewardWriteCalls.push(args);
+    throw new Error("battlePassReward.upsert nao deveria ser chamado a partir de claimReward");
+  }) as any);
+  const restoreRewardCreate = stubMethod(prisma.battlePassReward, "create", (async (args: unknown) => {
+    rewardWriteCalls.push(args);
+    throw new Error("battlePassReward.create nao deveria ser chamado a partir de claimReward");
+  }) as any);
+  const restoreRewardUpdate = stubMethod(prisma.battlePassReward, "update", (async (args: unknown) => {
+    rewardWriteCalls.push(args);
+    throw new Error("battlePassReward.update nao deveria ser chamado a partir de claimReward");
+  }) as any);
+  const restoreClaimFind = stubMethod(prisma.battlePassClaim, "findUnique", (async () => null) as any);
+  const restoreClaimCreate = stubMethod(prisma.battlePassClaim, "create", (async (args: any) => {
+    claimRow = { id: "claim-1", ...args.data };
+    return claimRow;
+  }) as any);
+  const restoreClaimUpdate = stubMethod(prisma.battlePassClaim, "update", (async (args: any) => {
+    if (!claimRow) throw new Error("claim not found");
+    Object.assign(claimRow, args.data);
+    return claimRow;
+  }) as any);
+  const restoreRewardDeliveryCreate = stubMethod(prisma.rewardDelivery, "create", (async (args: any) => ({
+    id: "reward-delivery-1",
+    ...args.data
+  })) as any);
+  const restoreCreateBpItemDelivery = stubMethod(gameDeliveryService, "createBattlePassItemDeliveryTx", (async () => ({
+    id: "game-delivery-1",
+    status: "pending",
+    lastError: null
+  })) as any);
+  const restoreProcessDelivery = stubMethod(gameDeliveryService, "processDeliveryById", (async () => undefined) as any);
+
+  try {
+    const result = await battlePassService.claimReward({
+      userId: USER_ID,
+      level: claimedLevel,
+      track: "FREE",
+      idempotencyKey: `test-claim:${randomUUID()}`,
+      requestInfo: { requestId: randomUUID() }
+    });
+
+    assert.equal(result.claim.level, claimedLevel);
+    assert.equal(result.claim.track, "FREE");
+    assert.equal(rewardWriteCalls.length, 0);
+  } finally {
+    restoreRewardFind();
+    restoreRewardUpsert();
+    restoreRewardCreate();
+    restoreRewardUpdate();
+    restoreClaimFind();
+    restoreClaimCreate();
+    restoreClaimUpdate();
+    restoreRewardDeliveryCreate();
+    restoreCreateBpItemDelivery();
+    restoreProcessDelivery();
+    db.restore();
+  }
+});
