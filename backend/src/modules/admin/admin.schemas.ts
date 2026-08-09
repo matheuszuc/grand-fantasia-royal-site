@@ -179,6 +179,38 @@ export const replaceTierItemsBodySchema = z
   })
   .strict();
 
+// Rotas de gestao de itens (preview no site) de um rank via API key (ferramenta
+// externa, scope "reward_scale") — diferente de replaceTierItemsBodySchema acima,
+// que e usado pela rota cookie-based (painel admin logado) e substitui a lista inteira.
+// Aqui a ferramenta gerencia item a item (listar/criar-ou-atualizar/remover).
+export const tierItemsQuerySchema = z
+  .object({
+    tierCode: z.string().trim().min(1).max(80)
+  })
+  .strict();
+
+export const upsertTierItemBodySchema = z
+  .object({
+    confirmationCode: z.string().min(1),
+    tierCode: z.string().trim().min(1).max(80),
+    id: z.string().uuid().optional(),
+    itemName: z.string().trim().min(1).max(120),
+    itemDescription: z.string().trim().max(500).optional(),
+    // gameItemId e String no schema Prisma (reward_tier_items.game_item_id).
+    gameItemId: z.string().trim().min(1).max(80),
+    quantity: z.number().int().positive().default(1),
+    displayOrder: z.number().int().min(0).default(0)
+  })
+  .strict();
+
+export const deleteTierItemBodySchema = z
+  .object({
+    confirmationCode: z.string().min(1),
+    tierCode: z.string().trim().min(1).max(80),
+    id: z.string().uuid()
+  })
+  .strict();
+
 const rewardRankKeySchema = z.enum([
   "rank_1",
   "rank_2",
@@ -427,3 +459,6 @@ export type BanAccountBody = z.infer<typeof banAccountBodySchema>;
 export type CreateApiKeyBody = z.infer<typeof createApiKeyBodySchema>;
 export type AdminUserDiscordLinkQuery = z.infer<typeof adminUserDiscordLinkQuerySchema>;
 export type AdminUnlinkDiscordBody = z.infer<typeof adminUnlinkDiscordBodySchema>;
+export type TierItemsQuery = z.infer<typeof tierItemsQuerySchema>;
+export type UpsertTierItemBody = z.infer<typeof upsertTierItemBodySchema>;
+export type DeleteTierItemBody = z.infer<typeof deleteTierItemBodySchema>;

@@ -2010,6 +2010,121 @@ export class UserRewardCycleService {
     });
   }
 
+  // Lista os itens de preview (site) configurados para um rank. Retorna array vazio
+  // se nenhum item foi configurado ainda (nao e um erro).
+  async listTierItems(tierCode: string) {
+    const tier = await prisma.rewardTier.findUnique({
+      where: { code: tierCode },
+      select: { id: true, code: true }
+    });
+
+    if (!tier) {
+      throw new AppError(404, "NOT_FOUND", "Rank nao encontrado.");
+    }
+
+    const items = await prisma.rewardTierItem.findMany({
+      where: { rewardTierId: tier.id },
+      orderBy: { displayOrder: "asc" }
+    });
+
+    return {
+      tierCode: tier.code,
+      items: items.map((item) => ({
+        id: item.id,
+        itemName: item.itemName,
+        itemDescription: item.itemDescription,
+        gameItemId: item.gameItemId,
+        quantity: item.quantity,
+        displayOrder: item.displayOrder
+      }))
+    };
+  }
+
+  // Cria (sem id) ou atualiza (com id) UM item de preview de um rank. Usado pela
+  // ferramenta externa para gerenciar item a item (diferente de replaceAdminTierItems,
+  // que substitui a lista inteira via painel admin cookie-based).
+  async upsertTierItem(input: {
+    tierCode: string;
+    id?: string;
+    itemName: string;
+    itemDescription?: string;
+    gameItemId: string;
+    quantity: number;
+    displayOrder: number;
+  }) {
+    const tier = await prisma.rewardTier.findUnique({
+      where: { code: input.tierCode },
+      select: { id: true, code: true }
+    });
+
+    if (!tier) {
+      throw new AppError(404, "NOT_FOUND", "Rank nao encontrado.");
+    }
+
+    if (input.id) {
+      const existing = await prisma.rewardTierItem.findUnique({
+        where: { id: input.id },
+        select: { id: true, rewardTierId: true }
+      });
+
+      if (!existing || existing.rewardTierId !== tier.id) {
+        throw new AppError(404, "NOT_FOUND", "Item nao encontrado neste rank.");
+      }
+
+      const updated = await prisma.rewardTierItem.update({
+        where: { id: input.id },
+        data: {
+          itemName: input.itemName,
+          itemDescription: input.itemDescription ?? null,
+          gameItemId: input.gameItemId,
+          quantity: input.quantity,
+          displayOrder: input.displayOrder
+        }
+      });
+
+      return { tierCode: tier.code, item: updated };
+    }
+
+    const created = await prisma.rewardTierItem.create({
+      data: {
+        rewardTierId: tier.id,
+        itemName: input.itemName,
+        itemDescription: input.itemDescription ?? null,
+        gameItemId: input.gameItemId,
+        quantity: input.quantity,
+        displayOrder: input.displayOrder
+      }
+    });
+
+    return { tierCode: tier.code, item: created };
+  }
+
+  // Remove UM item de preview de um rank. 404 se o item nao existir ou pertencer a
+  // outro rank.
+  async deleteTierItem(input: { tierCode: string; id: string }) {
+    const tier = await prisma.rewardTier.findUnique({
+      where: { code: input.tierCode },
+      select: { id: true, code: true }
+    });
+
+    if (!tier) {
+      throw new AppError(404, "NOT_FOUND", "Rank nao encontrado.");
+    }
+
+    const existing = await prisma.rewardTierItem.findUnique({
+      where: { id: input.id },
+      select: { id: true, rewardTierId: true }
+    });
+
+    if (!existing || existing.rewardTierId !== tier.id) {
+      throw new AppError(404, "NOT_FOUND", "Item nao encontrado neste rank.");
+    }
+
+    await prisma.rewardTierItem.delete({ where: { id: input.id } });
+
+    return { tierCode: tier.code, id: input.id };
+  }
+
   // Reset em massa (ferramenta administrativa): encerra TODOS os ciclos ativos e
   // abre um novo ciclo zerado para cada usuario afetado. SEM carry-over — inicia um
   // novo ciclo mensal do zero, inclusive para quem tinha pontos de sobra. Operacao

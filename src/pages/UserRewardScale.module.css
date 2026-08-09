@@ -337,8 +337,14 @@
   text-align: left;
 }
 
-.rankTab span {
+.rankTabSeal {
+  position: relative;
   grid-row: span 2;
+  width: 36px;
+  height: 36px;
+}
+
+.rankTab span {
   display: grid;
   width: 36px;
   height: 36px;
@@ -349,6 +355,18 @@
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 16px;
   font-weight: 800;
+}
+
+.rankTabBoxIcon {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  background: rgba(10, 14, 31, 0.92);
+  object-fit: contain;
 }
 
 .rankTab strong,

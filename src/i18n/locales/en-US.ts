@@ -328,7 +328,7 @@ const enUS: Translations = {
     selectedOption: 'Selected option',
     rewardOption: 'Option {option}',
     boxItemId: 'Box #{id}',
-    emptyBoxContents: 'Rewards not configured yet.',
+    emptyBoxContents: 'This box\'s items will be revealed soon.',
     cancel: 'Cancel',
     confirmChoice: 'Confirm choice',
     items: {
