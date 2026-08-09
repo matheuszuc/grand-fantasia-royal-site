@@ -387,7 +387,15 @@ export class UserRewardCycleService {
     const itemIds = new Set<number>();
 
     for (const tier of tiers) {
-      for (const option of getAllRewardOptions(tier)) {
+      // Usa getActiveRewardOptions (nao getAllRewardOptions): e a MESMA funcao que
+      // toPublicTier usa para montar option.contents, incluindo o fallback para
+      // reward_tier_items (toLegacyContentItems) quando a option nao tem linhas
+      // proprias em RewardTierOptionContent - que e o caso de todo rank configurado
+      // ate hoje pela ferramenta externa. Sem isso, os itemIds de reward_tier_items
+      // nunca eram coletados aqui, o catalogo ficava sem essas entradas, e
+      // toPublicTier caia no fallback "Item #ID" / icone quebrado mesmo com o item
+      // existindo na tabela items.
+      for (const option of getActiveRewardOptions(tier)) {
         itemIds.add(option.boxItemId);
         for (const content of option.contents) {
           itemIds.add(content.itemId);
