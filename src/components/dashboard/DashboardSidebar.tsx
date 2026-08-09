@@ -100,6 +100,11 @@ export default function DashboardSidebar({
           <span>{isLoggingOut ? t.panel.loggingOut : t.panel.logout}</span>
         </button>
 
+        <Link className={styles.homeLink} to="/hall-da-fama" onClick={onNavigate}>
+          <RoyalIcon name="trophy" />
+          <span>{t.nav.hallOfFame}</span>
+        </Link>
+
         <Link className={styles.homeLink} to="/" onClick={onNavigate}>
           <RoyalIcon name="arrowLeft" />
           <span>{t.panel.homeLink}</span>

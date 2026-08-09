@@ -151,7 +151,9 @@ function RewardOptionCard({
             ))}
           </div>
         ) : (
-          <p>{copy.emptyBoxContents}</p>
+          <div className={styles.rewardItemsPlaceholder}>
+            <p>{copy.emptyBoxContents}</p>
+          </div>
         )}
         {option.contents.length > visibleContents.length && (
           <span className={styles.moreItems}>
@@ -351,11 +353,13 @@ export default function UserRewardScale() {
             <section className={styles.rankPanel} aria-labelledby="reward-rank-title">
               <div className={styles.rankPanelHeader}>
                 <div>
-                  <p>{t.rewards.chooseReward}</p>
-                  <h2 id="reward-rank-title">
+                  <p className={styles.rankPanelKicker}>
                     {getScaleLabel(t.rewards, String(getRewardTierRankNumber(selectedTier)))}
-                  </h2>
-                  <span>{interpolate(t.rewards.requiredPoints, { amount: formatAmount(selectedTier.requiredUpTotal) })}</span>
+                  </p>
+                  <h2 id="reward-rank-title">{t.rewards.chooseReward}</h2>
+                  <span className={styles.rankPanelPoints}>
+                    {interpolate(t.rewards.requiredPoints, { amount: formatAmount(selectedTier.requiredUpTotal) })}
+                  </span>
                 </div>
                 {!isVisitorView && (
                   <span className={`${styles.rankBadge} ${styles[`rankBadge_${getTierState(selectedTier.status)}`]}`}>

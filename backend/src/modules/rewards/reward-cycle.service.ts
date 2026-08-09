@@ -116,7 +116,11 @@ function getActiveRewardOptions(tier: RewardTierRecord): RewardOptionRecord[] {
   const activeOptions = tier.options.filter((option) => option.isActive);
 
   if (activeOptions.length > 0) {
-    return activeOptions;
+    return activeOptions.map((option) =>
+      option.contents.length > 0
+        ? option
+        : { ...option, contents: toLegacyContentItems(tier) }
+    );
   }
 
   if (!tier.boxGameItemId) {

@@ -135,13 +135,18 @@
 
 .userCard {
   display: grid;
-  grid-template-columns: 42px 1fr;
+  grid-template-columns: 42px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
+  overflow: hidden;
   border: 1px solid rgba(237, 227, 203, 0.1);
   border-radius: 14px;
   background: rgba(237, 227, 203, 0.045);
   padding: 10px;
+}
+
+.userMeta {
+  min-width: 0;
 }
 
 .avatar {
