@@ -358,15 +358,24 @@
 }
 
 .rankTabBoxIcon {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  width: 18px;
-  height: 18px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--gold-dim);
-  border-radius: 4px;
-  background: rgba(10, 14, 31, 0.92);
+  border-radius: 50%;
+  background: rgba(10, 14, 31, 0.55);
   object-fit: contain;
+  padding: 4px;
+}
+
+.rankTab span.rankTabSealBadge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  border-width: 1px;
+  background: rgba(10, 14, 31, 0.95);
+  font-size: 9px;
 }
 
 .rankTab strong,

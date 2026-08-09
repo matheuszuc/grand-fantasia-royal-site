@@ -343,8 +343,14 @@ export default function UserRewardScale() {
                   type="button"
                 >
                   <div className={styles.rankTabSeal}>
-                    <span>{getSealContent(tier)}</span>
-                    {boxIconUrl && <img alt="" className={styles.rankTabBoxIcon} src={boxIconUrl} />}
+                    {boxIconUrl ? (
+                      <>
+                        <img alt="" className={styles.rankTabBoxIcon} src={boxIconUrl} />
+                        <span className={styles.rankTabSealBadge}>{getSealContent(tier)}</span>
+                      </>
+                    ) : (
+                      <span>{getSealContent(tier)}</span>
+                    )}
                   </div>
                   <strong>{interpolate(t.rewards.rankLabel, { rank: String(rankNumber) })}</strong>
                   <em>{isVisitorView ? t.rewards.viewRewards : getTierStatusCopy(tier.status, t.rewards)}</em>
