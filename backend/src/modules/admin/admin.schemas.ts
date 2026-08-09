@@ -309,6 +309,10 @@ export const replaceRewardScaleConfigBodySchema = z
 // tipos (GET /admin/game/prestige-types).
 // game_moderation: moderacao de contas do jogo (POST /admin/game/ban), escrita no
 // gf_ms.tb_user (byauthority) para banir/desbanir.
+// discord_link: consulta e desvinculo do Discord de um usuario do site
+// (GET /admin/users/discord-link, POST /admin/users/discord-link/unlink) — resolve o
+// usuario pelo mesmo email/login usado nas demais telas admin, reutiliza a logica de
+// desconexao do fluxo self-service (DiscordIntegrationService.disconnect).
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_snapshot",
@@ -318,6 +322,7 @@ export const adminApiKeyScopeSchema = z.enum([
   "security_audit",
   "game_prestige",
   "game_moderation",
+  "discord_link",
   "*"
 ]);
 
@@ -377,6 +382,25 @@ export const banAccountBodySchema = z
   })
   .strict();
 
+// Consulta do vinculo Discord de um usuario do site (GET /admin/users/discord-link).
+// email = mesmo identificador usado na busca de usuarios do painel admin
+// (User.email, normalizado internamente via usersService.findByEmail).
+export const adminUserDiscordLinkQuerySchema = z
+  .object({
+    email: z.string().trim().min(1).max(255).email()
+  })
+  .strict();
+
+// Desvinculo administrativo do Discord de um usuario do site
+// (POST /admin/users/discord-link/unlink). Sem confirmationCode: decisao explicita —
+// acao considerada de baixo risco o suficiente para nao exigir o codigo de confirmacao
+// usado em ban/ajustes de fama.
+export const adminUnlinkDiscordBodySchema = z
+  .object({
+    email: z.string().trim().min(1).max(255).email()
+  })
+  .strict();
+
 // Criacao de API key. Emitida por um admin da allowlist para um userId (dono da key).
 export const createApiKeyBodySchema = z
   .object({
@@ -401,3 +425,5 @@ export type ReplaceRewardScaleConfigBody = z.infer<typeof replaceRewardScaleConf
 export type AdjustPrestigeBody = z.infer<typeof adjustPrestigeBodySchema>;
 export type BanAccountBody = z.infer<typeof banAccountBodySchema>;
 export type CreateApiKeyBody = z.infer<typeof createApiKeyBodySchema>;
+export type AdminUserDiscordLinkQuery = z.infer<typeof adminUserDiscordLinkQuerySchema>;
+export type AdminUnlinkDiscordBody = z.infer<typeof adminUnlinkDiscordBodySchema>;
