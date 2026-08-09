@@ -8,6 +8,7 @@ const landingLinks = [
   { label: 'Loja', to: '/loja' },
   { label: 'Escala', to: '/escala' },
   { label: 'Hall da Fama', to: '/hall-da-fama' },
+  { label: 'Download', to: '/download' },
   { label: 'Wiki Royal', to: '/wiki' },
 ]
 
