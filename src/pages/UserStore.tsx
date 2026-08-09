@@ -92,7 +92,7 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
           <i className="bx bx-x" aria-hidden="true" />
         </button>
 
-        <p className="panel-card-kicker">{storePackage.name}</p>
+        <p className="panel-card-kicker">{`${formatApAmount(storePackage.apAmount)} Royal Coin`}</p>
         <h2 id="cpf-modal-title">{t.store.cpfTitle}</h2>
         <p>{t.store.cpfDescription}</p>
 
