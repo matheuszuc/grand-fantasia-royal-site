@@ -97,8 +97,7 @@ function RewardItemPreview({ item }: { item: RewardItem }) {
   const itemBody = (
     <>
       <img src={item.imageUrl ?? royalAssets.rewards.item} alt="" />
-      <span>{displayName}</span>
-      <strong>{`x${item.quantity}`}</strong>
+      <span>{`${displayName} (x${item.quantity})`}</span>
     </>
   )
 
@@ -114,62 +113,11 @@ function RewardItemPreview({ item }: { item: RewardItem }) {
   )
 }
 
-type RewardOptionCardProps = {
-  copy: RewardCopy
-  isClaiming: boolean
-  isPublicView: boolean
-  isSelected: boolean
-  onClaim: (option: RewardOption) => void
-  option: RewardOption
-  tier: RewardTier
-}
-
-function RewardOptionCard({
-  copy,
-  isClaiming,
-  isPublicView,
-  isSelected,
-  onClaim,
-  option,
-  tier,
-}: RewardOptionCardProps) {
-  const canClaim = !isPublicView && tier.status === 'eligible'
-  const visibleContents = option.contents.slice(0, 8)
-
+function isOptionSelected(tier: RewardTier, option: RewardOption) {
   return (
-    <article className={`${styles.optionCard} ${isSelected ? styles.optionCardSelected : ''}`}>
-      <div className={styles.optionHead}>
-        <p>{getOptionLabel(option, copy)}</p>
-      </div>
-
-      <div className={styles.optionContent}>
-        <h4>{copy.possibleRewards}</h4>
-        {visibleContents.length > 0 ? (
-          <div className={styles.rewardItems}>
-            {visibleContents.map((item) => (
-              <RewardItemPreview item={item} key={`${option.optionKey}-${item.itemId ?? item.name}-${item.quantity}`} />
-            ))}
-          </div>
-        ) : (
-          <div className={styles.rewardItemsPlaceholder}>
-            <p>{copy.emptyBoxContents}</p>
-          </div>
-        )}
-        {option.contents.length > visibleContents.length && (
-          <span className={styles.moreItems}>
-            {copy.viewAll} ({option.contents.length})
-          </span>
-        )}
-      </div>
-
-      {isSelected && <span className={styles.selectedBadge}>{copy.selectedOption}</span>}
-
-      {!isPublicView && (
-        <button className={styles.claimButton} disabled={!canClaim || isClaiming} onClick={() => onClaim(option)} type="button">
-          {isClaiming ? copy.claimingShort : canClaim ? copy.claim : getTierStatusCopy(tier.status, copy)}
-        </button>
-      )}
-    </article>
+    tier.selectedRewardOptionId === option.id ||
+    tier.selectedOptionKey === option.optionKey ||
+    tier.selectedBoxItemId === option.boxItemId
   )
 }
 
@@ -181,6 +129,7 @@ export default function UserRewardScale() {
   const [confirmingClaim, setConfirmingClaim] = useState<{ option: RewardOption; tier: RewardTier }>()
   const [errorMessage, setErrorMessage] = useState<string>()
   const [isLoading, setIsLoading] = useState(true)
+  const [optionIndex, setOptionIndex] = useState(0)
   const [publicTiers, setPublicTiers] = useState<RewardTier[]>([])
   const [scale, setScale] = useState<RewardScale>()
   const [selectedTierCode, setSelectedTierCode] = useState<string>()
@@ -230,6 +179,15 @@ export default function UserRewardScale() {
       setSelectedTierCode(visibleTiers[0]?.code)
     }
   }, [selectedTierCode, visibleTiers])
+
+  useEffect(() => {
+    if (!selectedTier) return
+    const preselected = selectedTier.options.findIndex((option) => isOptionSelected(selectedTier, option))
+    setOptionIndex(preselected >= 0 ? preselected : 0)
+    // Reagir apenas a troca de rank (nao a cada atualizacao dos dados do mesmo tier,
+    // ex: apos um resgate), para nao "pular" a opcao que o usuario esta navegando.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTier?.code])
 
   useEffect(() => {
     function refreshScaleAfterPayment() {
@@ -334,6 +292,8 @@ export default function UserRewardScale() {
               const rankNumber = getRewardTierRankNumber(tier)
               const state = isVisitorView ? 'public' : getTierState(tier.status)
               const boxIconUrl = tier.options.find((option) => option.boxIconUrl)?.boxIconUrl
+              const showStatusBadge =
+                !isVisitorView && (tier.status === 'claimed' || tier.status === 'delivered' || tier.status === 'delivery_pending')
 
               return (
                 <button
@@ -342,16 +302,14 @@ export default function UserRewardScale() {
                   onClick={() => setSelectedTierCode(tier.code)}
                   type="button"
                 >
-                  <div className={styles.rankTabSeal}>
+                  <span className={styles.rankTabIconWrap}>
                     {boxIconUrl ? (
-                      <>
-                        <img alt="" className={styles.rankTabBoxIcon} src={boxIconUrl} />
-                        <span className={styles.rankTabSealBadge}>{getSealContent(tier)}</span>
-                      </>
+                      <img alt="" className={styles.rankTabIcon} src={boxIconUrl} />
                     ) : (
-                      <span>{getSealContent(tier)}</span>
+                      <span className={styles.rankTabIconFallback}>{rankNumber}</span>
                     )}
-                  </div>
+                    {showStatusBadge && <span className={styles.rankTabStatusBadge}>{getSealContent(tier)}</span>}
+                  </span>
                   <strong>{interpolate(t.rewards.rankLabel, { rank: String(rankNumber) })}</strong>
                   <em>{isVisitorView ? t.rewards.viewRewards : getTierStatusCopy(tier.status, t.rewards)}</em>
                 </button>
@@ -359,53 +317,111 @@ export default function UserRewardScale() {
             })}
           </nav>
 
-          {selectedTier && (
-            <section className={styles.rankPanel} aria-labelledby="reward-rank-title">
-              <div className={styles.rankPanelHeader}>
-                <div>
+          {selectedTier && (() => {
+            const options = selectedTier.options
+            const hasMultipleOptions = options.length > 1
+            const currentOption = options[optionIndex] ?? options[0]
+            const canClaim = !isVisitorView && selectedTier.status === 'eligible'
+            const isClaimingTier = claimingTierCode === selectedTier.code
+
+            return (
+              <section className={styles.rankPanel} aria-labelledby="reward-rank-title">
+                <div className={styles.rankPanelHeader}>
                   <p className={styles.rankPanelKicker}>
                     {getScaleLabel(t.rewards, String(getRewardTierRankNumber(selectedTier)))}
                   </p>
-                  <h2 id="reward-rank-title">{t.rewards.chooseReward}</h2>
+                  <h2 id="reward-rank-title">
+                    {interpolate(t.rewards.rankLabel, { rank: String(getRewardTierRankNumber(selectedTier)) })}
+                  </h2>
                   <span className={styles.rankPanelPoints}>
                     {interpolate(t.rewards.requiredPoints, { amount: formatAmount(selectedTier.requiredUpTotal) })}
                   </span>
+                  {!isVisitorView && (
+                    <span className={`${styles.rankBadge} ${styles[`rankBadge_${getTierState(selectedTier.status)}`]}`}>
+                      {getTierStatusCopy(selectedTier.status, t.rewards)}
+                    </span>
+                  )}
                 </div>
-                {!isVisitorView && (
-                  <span className={`${styles.rankBadge} ${styles[`rankBadge_${getTierState(selectedTier.status)}`]}`}>
-                    {getTierStatusCopy(selectedTier.status, t.rewards)}
-                  </span>
+
+                {!isVisitorView && selectedTier.status === 'locked' && (
+                  <div className={styles.lockedNotice}>
+                    {interpolate(t.rewards.missingToUnlock, {
+                      amount: formatAmount(Math.max(0, selectedTier.requiredUpTotal - currentAp)),
+                    })}
+                  </div>
                 )}
-              </div>
 
-              {!isVisitorView && selectedTier.status === 'locked' && (
-                <div className={styles.lockedNotice}>
-                  {interpolate(t.rewards.missingToUnlock, {
-                    amount: formatAmount(Math.max(0, selectedTier.requiredUpTotal - currentAp)),
-                  })}
-                </div>
-              )}
+                {currentOption && (
+                  <div className={styles.rewardViewer}>
+                    {hasMultipleOptions && (
+                      <button
+                        aria-label={t.rewards.previousOption}
+                        className={styles.rewardNavArrow}
+                        onClick={() => setOptionIndex((index) => (index - 1 + options.length) % options.length)}
+                        type="button"
+                      >
+                        &#8249;
+                      </button>
+                    )}
 
-              <div className={selectedTier.options.length > 1 ? styles.optionGrid : styles.optionSingle}>
-                {selectedTier.options.map((option) => (
-                  <RewardOptionCard
-                    copy={t.rewards}
-                    isClaiming={claimingTierCode === selectedTier.code}
-                    isPublicView={isVisitorView}
-                    isSelected={
-                      selectedTier.selectedRewardOptionId === option.id ||
-                      selectedTier.selectedOptionKey === option.optionKey ||
-                      selectedTier.selectedBoxItemId === option.boxItemId
-                    }
-                    key={`${selectedTier.code}-${option.optionKey}`}
-                    onClaim={(nextOption) => handleClaim(selectedTier, nextOption)}
-                    option={option}
-                    tier={selectedTier}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
+                    <div className={styles.rewardViewerBody}>
+                      {hasMultipleOptions && (
+                        <p className={styles.rewardViewerOptionLabel}>{getOptionLabel(currentOption, t.rewards)}</p>
+                      )}
+                      {isOptionSelected(selectedTier, currentOption) && (
+                        <span className={styles.selectedBadge}>{t.rewards.selectedOption}</span>
+                      )}
+
+                      {currentOption.contents.length > 0 ? (
+                        <div className={styles.rewardItemList}>
+                          {currentOption.contents.map((item) => (
+                            <RewardItemPreview
+                              item={item}
+                              key={`${currentOption.optionKey}-${item.itemId ?? item.name}-${item.quantity}`}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className={styles.rewardItemsPlaceholder}>
+                          <p>{t.rewards.emptyBoxContents}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {hasMultipleOptions && (
+                      <button
+                        aria-label={t.rewards.nextOption}
+                        className={styles.rewardNavArrow}
+                        onClick={() => setOptionIndex((index) => (index + 1) % options.length)}
+                        type="button"
+                      >
+                        &#8250;
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {!isVisitorView && currentOption && (
+                  <div className={styles.rewardClaimBar}>
+                    <button
+                      className={styles.claimButton}
+                      disabled={!canClaim || isClaimingTier}
+                      onClick={() => handleClaim(selectedTier, currentOption)}
+                      type="button"
+                    >
+                      {isClaimingTier
+                        ? t.rewards.claimingShort
+                        : canClaim
+                          ? hasMultipleOptions
+                            ? `${t.rewards.claim} ${getOptionLabel(currentOption, t.rewards)}`
+                            : t.rewards.claim
+                          : getTierStatusCopy(selectedTier.status, t.rewards)}
+                    </button>
+                  </div>
+                )}
+              </section>
+            )
+          })()}
         </>
       ) : (
         <section className={styles.state}>{t.rewards.noScaleData}</section>

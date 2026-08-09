@@ -455,7 +455,11 @@ export class UserRewardCycleService {
         },
         orderBy: {
           displayOrder: "asc"
-        }
+        },
+        // Beta: expoe apenas os N primeiros ranks (ver REWARD_SCALE_VISIBLE_TIERS_LIMIT).
+        // Ranks 4-6 continuam intactos no banco, apenas ocultos da API ate a variavel
+        // ser aumentada no lancamento oficial.
+        take: env.REWARD_SCALE_VISIBLE_TIERS_LIMIT
       });
       const itemsById = await this.getCatalogItemsForTiers(tx, tiers);
 
@@ -510,7 +514,9 @@ export class UserRewardCycleService {
           },
           orderBy: {
             displayOrder: "asc"
-          }
+          },
+          // Beta: mesma limitacao de getPublicTiers (REWARD_SCALE_VISIBLE_TIERS_LIMIT).
+          take: env.REWARD_SCALE_VISIBLE_TIERS_LIMIT
         }),
         tx.userRewardTierClaim.findMany({
           where: {
