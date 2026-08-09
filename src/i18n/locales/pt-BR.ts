@@ -125,6 +125,7 @@ export type Translations = {
     viewAll: string; confirmReward: string; definitiveChoice: string
     cannotChangeChoice: string; boxContents: string; itemNotFound: string
     selectedOption: string; rewardOption: string; boxItemId: string
+    previousOption: string; nextOption: string
     emptyBoxContents: string; cancel: string; confirmChoice: string
     items: Record<string, string>
   }
@@ -556,6 +557,8 @@ const ptBR: Translations = {
     itemNotFound: 'Item nao encontrado',
     selectedOption: 'Opcao selecionada',
     rewardOption: 'Opcao {option}',
+    previousOption: 'Opcao anterior',
+    nextOption: 'Proxima opcao',
     boxItemId: 'Caixa #{id}',
     emptyBoxContents: 'Os itens desta caixa serao revelados em breve.',
     cancel: 'Cancelar',

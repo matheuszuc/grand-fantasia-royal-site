@@ -316,71 +316,79 @@
 
 .rankTabs {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   padding: 2px 2px 10px;
 }
 
 .rankTab {
-  display: grid;
-  min-width: 138px;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 4px 9px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  min-width: 112px;
+  gap: 8px;
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: 10px;
   background: rgba(10, 14, 31, 0.58);
   color: var(--parchment);
   cursor: pointer;
-  padding: 10px;
-  text-align: left;
+  padding: 14px 12px;
+  text-align: center;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.rankTabSeal {
+.rankTabIconWrap {
   position: relative;
-  grid-row: span 2;
-  width: 36px;
-  height: 36px;
+  display: grid;
+  width: 60px;
+  height: 60px;
+  place-items: center;
 }
 
-.rankTab span {
+.rankTabIcon {
+  width: 60px;
+  height: 60px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 10px;
+  background: rgba(10, 14, 31, 0.55);
+  object-fit: contain;
+  padding: 6px;
+}
+
+.rankTabIconFallback {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 60px;
+  height: 60px;
   place-items: center;
   border: 1px solid var(--gold-dim);
-  border-radius: 50%;
+  border-radius: 10px;
   color: var(--gold-bright);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 800;
 }
 
-.rankTabBoxIcon {
-  width: 36px;
-  height: 36px;
+.rankTabStatusBadge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
   border: 1px solid var(--gold-dim);
   border-radius: 50%;
-  background: rgba(10, 14, 31, 0.55);
-  object-fit: contain;
-  padding: 4px;
-}
-
-.rankTab span.rankTabSealBadge {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 17px;
-  height: 17px;
-  border-width: 1px;
   background: rgba(10, 14, 31, 0.95);
-  font-size: 9px;
+  color: var(--gold-bright);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 800;
 }
 
 .rankTab strong,
 .rankTab em {
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -388,7 +396,7 @@
 
 .rankTab strong {
   font-family: Cinzel, Georgia, serif;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -404,8 +412,8 @@
   box-shadow: 0 0 18px rgba(201, 162, 39, 0.22);
 }
 
-.rankTab_claimed span,
-.rankTab_delivered span {
+.rankTab_claimed .rankTabStatusBadge,
+.rankTab_delivered .rankTabStatusBadge {
   border-color: rgba(64, 168, 96, 0.62);
   color: #6fd89a;
 }
@@ -429,20 +437,14 @@
 
 .rankPanelHeader {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
 }
 
-.optionHead p {
-  margin: 0;
-  color: var(--crystal);
-  font-family: Cinzel, Georgia, serif;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  text-transform: uppercase;
+.rankPanelHeader .rankBadge {
+  margin-top: 4px;
 }
 
 .rankPanelKicker {
@@ -482,60 +484,63 @@
   padding: 12px 14px;
 }
 
-.optionGrid {
+.rewardViewer {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
 }
 
-.optionSingle {
-  display: grid;
-  max-width: 680px;
-}
-
-.optionCard {
-  position: relative;
-  display: grid;
-  gap: 16px;
-  border: 1px solid rgba(201, 162, 39, 0.28);
-  border-radius: 8px;
-  background: rgba(3, 8, 18, 0.42);
-  padding: 16px;
-}
-
-.optionCardSelected {
-  border-color: var(--gold);
-  box-shadow: 0 0 24px rgba(201, 162, 39, 0.2);
-}
-
-.optionHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  gap: 12px;
-}
-
-.rewardItem:hover {
-  color: var(--gold-bright);
-}
-
-.optionContent {
+.rewardViewerBody {
   display: grid;
   gap: 10px;
+  min-width: 0;
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
 }
 
-.optionContent h4 {
+.rewardViewerOptionLabel {
   margin: 0;
-  color: var(--parchment);
+  color: var(--crystal);
   font-family: Cinzel, Georgia, serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
+  text-align: center;
   text-transform: uppercase;
 }
 
-.optionContent p,
+.rewardNavArrow {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--gold-dim);
+  border-radius: 50%;
+  background: rgba(10, 14, 31, 0.6);
+  color: var(--gold-bright);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.rewardNavArrow:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(201, 162, 39, 0.28);
+}
+
+.rewardClaimBar {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.rewardClaimBar .claimButton {
+  min-width: 220px;
+}
+
 .moreItems {
   margin: 0;
   color: var(--parchment-dim);
@@ -558,25 +563,31 @@
   margin: 0;
 }
 
-.rewardItems,
 .confirmContents {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
+.rewardItemList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
 .rewardItem {
   min-width: 0;
   min-height: 42px;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 30px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   border: 1px solid rgba(244, 247, 251, 0.08);
   border-radius: 6px;
   background: rgba(244, 247, 251, 0.04);
   color: var(--parchment);
-  padding: 6px 8px;
+  padding: 6px 10px;
   text-decoration: none;
 }
 
@@ -593,12 +604,6 @@
   font-family: Spectral, Georgia, serif;
   font-size: 13px;
   line-height: 1.15;
-}
-
-.rewardItem strong {
-  color: var(--gold-bright);
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
 }
 
 .rewardItem em {
@@ -710,14 +715,17 @@
 }
 
 @media (max-width: 860px) {
-  .optionGrid,
-  .rewardItems,
   .confirmContents {
     grid-template-columns: 1fr;
   }
 
-  .rankPanelHeader {
-    flex-direction: column;
+  .rewardViewer {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .rewardNavArrow {
+    justify-self: center;
   }
 
   .rankCard {

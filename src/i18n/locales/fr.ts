@@ -327,6 +327,8 @@ const fr: Translations = {
     itemNotFound: 'Item introuvable',
     selectedOption: 'Option selectionnee',
     rewardOption: 'Option {option}',
+    previousOption: 'Option precedente',
+    nextOption: 'Option suivante',
     boxItemId: 'Boite #{id}',
     emptyBoxContents: 'Le contenu de cette boite sera revele bientot.',
     cancel: 'Annuler',
