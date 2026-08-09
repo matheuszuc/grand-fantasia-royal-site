@@ -333,6 +333,7 @@ export default function UserRewardScale() {
             {visibleTiers.map((tier) => {
               const rankNumber = getRewardTierRankNumber(tier)
               const state = isVisitorView ? 'public' : getTierState(tier.status)
+              const boxIconUrl = tier.options.find((option) => option.boxIconUrl)?.boxIconUrl
 
               return (
                 <button
@@ -341,7 +342,16 @@ export default function UserRewardScale() {
                   onClick={() => setSelectedTierCode(tier.code)}
                   type="button"
                 >
-                  <span>{getSealContent(tier)}</span>
+                  <div className={styles.rankTabSeal}>
+                    {boxIconUrl ? (
+                      <>
+                        <img alt="" className={styles.rankTabBoxIcon} src={boxIconUrl} />
+                        <span className={styles.rankTabSealBadge}>{getSealContent(tier)}</span>
+                      </>
+                    ) : (
+                      <span>{getSealContent(tier)}</span>
+                    )}
+                  </div>
                   <strong>{interpolate(t.rewards.rankLabel, { rank: String(rankNumber) })}</strong>
                   <em>{isVisitorView ? t.rewards.viewRewards : getTierStatusCopy(tier.status, t.rewards)}</em>
                 </button>

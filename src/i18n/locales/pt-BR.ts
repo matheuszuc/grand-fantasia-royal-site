@@ -557,7 +557,7 @@ const ptBR: Translations = {
     selectedOption: 'Opcao selecionada',
     rewardOption: 'Opcao {option}',
     boxItemId: 'Caixa #{id}',
-    emptyBoxContents: 'Recompensas ainda nao configuradas.',
+    emptyBoxContents: 'Os itens desta caixa serao revelados em breve.',
     cancel: 'Cancelar',
     confirmChoice: 'Confirmar escolha',
     items: {},

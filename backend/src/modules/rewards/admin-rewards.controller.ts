@@ -5,11 +5,14 @@ import { AppError } from "../../utils/safe-error.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import {
   activeRewardUsersQuerySchema,
+  deleteTierItemBodySchema,
   grantRewardTierBodySchema,
   replaceRewardScaleConfigBodySchema,
   resetRewardScaleBodySchema,
   resetRewardScaleUserBodySchema,
-  setRewardProgressBodySchema
+  setRewardProgressBodySchema,
+  tierItemsQuerySchema,
+  upsertTierItemBodySchema
 } from "../admin/admin.schemas.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { userRewardCycleService } from "./reward-cycle.service.js";
@@ -39,6 +42,128 @@ export async function getAdminActiveRewardUsersController(
   const result = await userRewardCycleService.getAdminActiveRewardUsers(query);
 
   reply.send(result);
+}
+
+// GET /admin/rewards/tier-items?tierCode=rank_1
+// Lista os itens de preview (site) configurados para um rank. Retorna array vazio
+// se nenhum item foi configurado ainda (nao e um erro) — usada pela ferramenta
+// externa para exibir a lista atual antes de adicionar/remover itens.
+export async function getAdminTierItemsController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const query = tierItemsQuerySchema.parse(request.query ?? {});
+  const result = await userRewardCycleService.listTierItems(query.tierCode);
+
+  reply.send(result);
+}
+
+// POST /admin/rewards/tier-items
+// Cria (sem id) ou atualiza (com id) UM item de preview de um rank — diferente da
+// rota cookie-based /admin/rewards/tiers/items, que substitui a lista inteira.
+// Auditado em sucesso E falha (PaymentAuditLog, actorType admin_future).
+export async function postAdminUpsertTierItemController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = upsertTierItemBodySchema.parse(request.body ?? {});
+  const actorId = request.adminActor?.userId ?? null;
+  const requestInfo = getRequestInfo(request);
+  const metadata = {
+    tierCode: body.tierCode,
+    itemId: body.id ?? null,
+    gameItemId: body.gameItemId,
+    quantity: body.quantity,
+    displayOrder: body.displayOrder
+  };
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+
+    const result = await userRewardCycleService.upsertTierItem({
+      tierCode: body.tierCode,
+      id: body.id,
+      itemName: body.itemName,
+      itemDescription: body.itemDescription,
+      gameItemId: body.gameItemId,
+      quantity: body.quantity,
+      displayOrder: body.displayOrder
+    });
+
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_TIER_ITEM_UPSERTED",
+      entityType: "reward_tier_item",
+      userId: null,
+      requestInfo,
+      success: true,
+      metadata
+    });
+
+    reply.send({ ok: true, ...result });
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_TIER_ITEM_UPSERTED",
+      entityType: "reward_tier_item",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError ? error.message : "Erro ao salvar item do rank.",
+      metadata
+    });
+    throw error;
+  }
+}
+
+// POST /admin/rewards/tier-items/delete
+// Remove UM item de preview de um rank. 404 se o item nao existir ou pertencer a
+// outro rank. Auditado em sucesso E falha (PaymentAuditLog, actorType admin_future).
+export async function postAdminDeleteTierItemController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = deleteTierItemBodySchema.parse(request.body ?? {});
+  const actorId = request.adminActor?.userId ?? null;
+  const requestInfo = getRequestInfo(request);
+  const metadata = { tierCode: body.tierCode, itemId: body.id };
+
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+
+    const result = await userRewardCycleService.deleteTierItem({
+      tierCode: body.tierCode,
+      id: body.id
+    });
+
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_TIER_ITEM_DELETED",
+      entityType: "reward_tier_item",
+      userId: null,
+      requestInfo,
+      success: true,
+      metadata
+    });
+
+    reply.send({ ok: true, ...result });
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_REWARD_TIER_ITEM_DELETED",
+      entityType: "reward_tier_item",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError ? error.message : "Erro ao remover item do rank.",
+      metadata
+    });
+    throw error;
+  }
 }
 
 export async function putAdminRewardScaleConfigController(

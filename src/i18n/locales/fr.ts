@@ -328,7 +328,7 @@ const fr: Translations = {
     selectedOption: 'Option selectionnee',
     rewardOption: 'Option {option}',
     boxItemId: 'Boite #{id}',
-    emptyBoxContents: 'Recompenses pas encore configurees.',
+    emptyBoxContents: 'Le contenu de cette boite sera revele bientot.',
     cancel: 'Annuler',
     confirmChoice: 'Confirmer le choix',
     items: {

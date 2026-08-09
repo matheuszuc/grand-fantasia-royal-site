@@ -6,10 +6,13 @@ import { adminWriteRateLimit } from "../security/rate-limit.js";
 import {
   getAdminActiveRewardUsersController,
   getAdminRewardScaleConfigController,
+  getAdminTierItemsController,
+  postAdminDeleteTierItemController,
   postAdminGrantRewardTierController,
   postAdminResetRewardScaleController,
   postAdminResetRewardScaleUserController,
   postAdminSetRewardProgressController,
+  postAdminUpsertTierItemController,
   putAdminRewardScaleConfigController
 } from "./admin-rewards.controller.js";
 
@@ -27,9 +30,16 @@ export async function adminRewardsRoutes(app: FastifyInstance) {
 
   app.get("/config", { preHandler: readPreHandler }, getAdminRewardScaleConfigController);
   app.get("/active-users", { preHandler: readPreHandler }, getAdminActiveRewardUsersController);
+  app.get("/tier-items", { preHandler: readPreHandler }, getAdminTierItemsController);
   app.put("/config", { preHandler: writePreHandler }, putAdminRewardScaleConfigController);
   app.post("/reset", { preHandler: writePreHandler }, postAdminResetRewardScaleController);
   app.post("/reset-user", { preHandler: writePreHandler }, postAdminResetRewardScaleUserController);
   app.post("/grant-tier", { preHandler: writePreHandler }, postAdminGrantRewardTierController);
   app.post("/set-progress", { preHandler: writePreHandler }, postAdminSetRewardProgressController);
+  app.post("/tier-items", { preHandler: writePreHandler }, postAdminUpsertTierItemController);
+  app.post(
+    "/tier-items/delete",
+    { preHandler: writePreHandler },
+    postAdminDeleteTierItemController
+  );
 }
