@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
+import { paymentCreationRateLimit } from "../security/rate-limit.js";
 import {
   getBattlePassStatusController,
   postBattlePassClaimController,
@@ -36,7 +37,7 @@ export async function battlePassRoutes(app: FastifyInstance) {
   app.post(
     "/premium/order",
     {
-      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, paymentCreationRateLimit]
     },
     postBattlePassPremiumOrderController
   );

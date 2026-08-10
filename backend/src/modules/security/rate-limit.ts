@@ -1,8 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { sessionCookieName } from "../../config/cookies.js";
 import { env } from "../../config/env.js";
 import { normalizeEmail } from "../../utils/normalize-email.js";
 import { AppError } from "../../utils/safe-error.js";
+import { sessionsService } from "../sessions/sessions.service.js";
 import { securityEventsService } from "./security-events.service.js";
 
 type RateLimitBucket = {
@@ -14,6 +16,7 @@ type ConsumeRateLimitInput = {
   key: string;
   max: number;
   window: string;
+  now?: number;
 };
 
 const buckets = new Map<string, RateLimitBucket>();
@@ -45,7 +48,7 @@ function parseWindowToMs(window: string) {
 }
 
 export function consumeRateLimit(input: ConsumeRateLimitInput) {
-  const now = Date.now();
+  const now = input.now ?? Date.now();
   const windowMs = parseWindowToMs(input.window);
   const currentBucket = buckets.get(input.key);
 
@@ -63,6 +66,10 @@ export function consumeRateLimit(input: ConsumeRateLimitInput) {
 
   currentBucket.count += 1;
   return true;
+}
+
+export function resetRateLimitsForTests() {
+  buckets.clear();
 }
 
 function getEmailFromBody(body: unknown) {
@@ -190,6 +197,34 @@ export async function passwordResetRateLimit(request: FastifyRequest, _reply: Fa
 
   if (!allowed) {
     throw buildRateLimitError("Muitas tentativas. Tente novamente em instantes.");
+  }
+}
+
+export function consumePaymentCreationRateLimit(input: {
+  userId: string;
+  ip: string;
+  now?: number;
+}) {
+  return [`payment-create:user:${input.userId}`, `payment-create:ip:${input.ip}`].every((key) =>
+    consumeRateLimit({
+      key,
+      max: env.PAYMENT_CREATION_RATE_LIMIT_MAX,
+      window: env.PAYMENT_CREATION_RATE_LIMIT_WINDOW,
+      now: input.now
+    })
+  );
+}
+
+export async function paymentCreationRateLimit(request: FastifyRequest, _reply: FastifyReply) {
+  const sessionToken = request.cookies[sessionCookieName];
+  const session = sessionToken ? await sessionsService.findValidSession(sessionToken) : null;
+
+  if (!session) {
+    throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
+  }
+
+  if (!consumePaymentCreationRateLimit({ userId: session.userId, ip: request.ip })) {
+    throw buildRateLimitError("Muitas tentativas de criar pagamento. Tente novamente em instantes.");
   }
 }
 

@@ -13,6 +13,14 @@ function getAllowedOrigins() {
 
   origins.add(getOrigin(env.FRONTEND_URL));
 
+  for (const configuredOrigin of env.CORS_ORIGIN.split(",")) {
+    const value = configuredOrigin.trim();
+
+    if (value) {
+      origins.add(getOrigin(value));
+    }
+  }
+
   if (isDevelopment) {
     for (const origin of developmentOrigins) {
       origins.add(origin);
@@ -22,7 +30,7 @@ function getAllowedOrigins() {
   return origins;
 }
 
-function isAllowedOrigin(origin: string) {
+export function isAllowedOrigin(origin: string) {
   try {
     return getAllowedOrigins().has(getOrigin(origin));
   } catch {
