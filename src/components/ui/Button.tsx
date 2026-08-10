@@ -7,9 +7,9 @@ import { renderIcon, type IconSlot } from '../icons'
 type ButtonVariant = ComponentVariant | 'primary' | 'secondary'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode; variant?: ButtonVariant; size?: ComponentSize; loading?: boolean; icon?: IconSlot; iconPosition?: 'left' | 'right'; fullWidth?: boolean }
 const variants: Record<ButtonVariant, string> = {
-  primary: 'border-[rgba(232,197,110,.76)] bg-[var(--gfr-gradient-gold)] text-[var(--gfr-color-ink)] shadow-[var(--gfr-shadow-gold)] hover:brightness-110',
+  primary: 'border-[rgba(232,197,110,.76)] bg-[image:var(--gfr-gradient-gold)] text-[var(--gfr-color-ink)] shadow-[var(--gfr-shadow-gold)] hover:brightness-110',
   secondary: 'border-[rgba(141,219,255,.42)] bg-[rgba(53,185,255,.12)] text-[var(--gfr-color-white-soft)] hover:border-[var(--gfr-color-crystal-500)] hover:bg-[rgba(53,185,255,.18)]',
-  solid: 'border-[rgba(232,197,110,.76)] bg-[var(--gfr-gradient-gold)] text-[var(--gfr-color-ink)] shadow-[var(--gfr-shadow-gold)] hover:brightness-110',
+  solid: 'border-[rgba(232,197,110,.76)] bg-[image:var(--gfr-gradient-gold)] text-[var(--gfr-color-ink)] shadow-[var(--gfr-shadow-gold)] hover:brightness-110',
   soft: 'border-[rgba(141,219,255,.34)] bg-[rgba(53,185,255,.12)] text-[var(--gfr-color-white-soft)] hover:bg-[rgba(53,185,255,.18)]',
   outline: 'border-[rgba(201,211,223,.38)] bg-transparent text-[var(--gfr-color-white-soft)] hover:border-[var(--gfr-color-gold-500)] hover:bg-[rgba(215,168,74,.1)]',
   ghost: 'border-transparent bg-transparent text-[var(--gfr-color-silver-300)] hover:bg-[rgba(244,247,251,.08)] hover:text-[var(--gfr-color-white-soft)]',
