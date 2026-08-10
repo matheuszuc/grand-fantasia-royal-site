@@ -48,6 +48,45 @@ function createFakePool(captured: CapturedQuery[], database: "game" | "account")
   };
 }
 
+test("getPasswordSnapshot encontra a conta pelo mid/username mesmo com gameAccountId desatualizado", async () => {
+  const service = new GameAccountService();
+
+  const gamePool = {
+    async query(sql: string, params: unknown[] = []) {
+      if (/SELECT password, pwd, idnum FROM tb_user WHERE mid = \$1/i.test(sql)) {
+        assert.equal(params.length, 1);
+        assert.equal(params[0], "life");
+        return { rows: [{ password: "gamehash", pwd: "gamehash", idnum: 1 }], rowCount: 1 };
+      }
+      throw new Error(`unexpected game query: ${sql}`);
+    }
+  };
+
+  const accountPool = {
+    async query(sql: string, params: unknown[] = []) {
+      if (/SELECT password, id FROM accounts WHERE username = \$1/i.test(sql)) {
+        assert.equal(params.length, 1);
+        assert.equal(params[0], "life");
+        return { rows: [{ password: "sitehash", id: 1 }], rowCount: 1 };
+      }
+      throw new Error(`unexpected account query: ${sql}`);
+    }
+  };
+
+  Object.assign(service as unknown as { gamePool: unknown; accountPool: unknown }, {
+    gamePool,
+    accountPool
+  });
+
+  // Simula uma conta de jogo pre-existente cujo gameAccountId salvo no site (10)
+  // esta desatualizado em relacao ao idnum real no banco do jogo (1).
+  const snapshot = await service.getPasswordSnapshot({ gameLogin: "life", gameAccountId: "10" });
+
+  assert.equal(snapshot.gameAccountId, "1");
+  assert.equal(snapshot.userPasswordHash, "gamehash");
+  assert.equal(snapshot.accountPasswordHash, "sitehash");
+});
+
 test("createGamePasswordHash gera MD5 de 32 caracteres, nunca a senha original", () => {
   const hash = createGamePasswordHash(ORIGINAL_PASSWORD);
 
