@@ -79,6 +79,12 @@ export type UserOrderSummary = {
 
 type ListOrdersResponse = {
   orders: UserOrderSummary[]
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
 }
 
 type OrderStatusResponse = {
@@ -141,8 +147,9 @@ export function createPendingOrder(packageCode: string, cpfCnpj?: string) {
   })
 }
 
-export async function listCurrentUserOrders() {
-  const response = await apiRequest<ListOrdersResponse>('/orders')
+export async function listCurrentUserOrders(page = 1, limit = 20) {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) })
+  const response = await apiRequest<ListOrdersResponse>(`/orders?${query.toString()}`)
 
   return response.orders
 }

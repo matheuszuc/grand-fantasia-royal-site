@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { ordersService } from "./orders.service.js";
+import { listOrdersQuerySchema } from "./orders.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
   return {
@@ -24,10 +25,15 @@ export async function createOrderController(request: FastifyRequest, reply: Fast
 }
 
 export async function listCurrentUserOrdersController(
-  request: FastifyRequest,
+  request: FastifyRequest<{ Querystring: { page?: string; limit?: string } }>,
   reply: FastifyReply
 ) {
-  const result = await ordersService.listCurrentUserOrders(request.cookies, getRequestInfo(request));
+  const pagination = listOrdersQuerySchema.parse(request.query ?? {});
+  const result = await ordersService.listCurrentUserOrders(
+    request.cookies,
+    pagination,
+    getRequestInfo(request)
+  );
 
   reply.send(result);
 }

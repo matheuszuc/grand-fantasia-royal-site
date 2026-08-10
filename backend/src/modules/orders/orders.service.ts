@@ -1180,40 +1180,50 @@ export class OrdersService {
 
   async listCurrentUserOrders(
     cookies: Record<string, string | undefined>,
+    pagination: { page: number; limit: number } = { page: 1, limit: 20 },
     requestInfo: RequestInfo = {}
   ) {
     const user = await authService.getCurrentUser(cookies[sessionCookieName], requestInfo);
     await authService.requireVerifiedUser(user, requestInfo);
-    const orders = await prisma.order.findMany({
-      where: {
-        userId: user.id
-      },
-      orderBy: {
-        createdAt: "desc"
-      },
-      take: 20,
-      select: {
-        id: true,
-        orderNumber: true,
-        status: true,
-        packageCode: true,
-        packageName: true,
-        amountCents: true,
-        currency: true,
-        rewardAmount: true,
-        createdAt: true,
-        paidAt: true,
-        payment: {
-          select: {
-            status: true,
-            provider: true
+    const where = { userId: user.id };
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        orderBy: {
+          createdAt: "desc"
+        },
+        skip: (pagination.page - 1) * pagination.limit,
+        take: pagination.limit,
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          packageCode: true,
+          packageName: true,
+          amountCents: true,
+          currency: true,
+          rewardAmount: true,
+          createdAt: true,
+          paidAt: true,
+          payment: {
+            select: {
+              status: true,
+              provider: true
+            }
           }
         }
-      }
-    });
+      }),
+      prisma.order.count({ where })
+    ]);
 
     return {
-      orders: orders.map(buildOrderSummary)
+      orders: orders.map(buildOrderSummary),
+      pagination: {
+        page: pagination.page,
+        limit: pagination.limit,
+        total,
+        totalPages: Math.ceil(total / pagination.limit)
+      }
     };
   }
 

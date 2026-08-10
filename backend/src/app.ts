@@ -48,6 +48,7 @@ export async function buildApp() {
     contentSecurityPolicy: {
       // API-only backend: responses are JSON, not HTML documents.
       // Strict CSP prevents any accidental HTML rendering and clickjacking.
+      useDefaults: false,
       directives: {
         defaultSrc: ["'none'"],
         frameAncestors: ["'none'"]

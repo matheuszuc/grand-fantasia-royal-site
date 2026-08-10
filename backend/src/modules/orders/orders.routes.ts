@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
+import { paymentCreationRateLimit } from "../security/rate-limit.js";
 import {
   createOrderController,
   getCurrentUserOrderStatusController,
@@ -10,7 +11,11 @@ import {
 } from "./orders.controller.js";
 
 export async function ordersRoutes(app: FastifyInstance) {
-  app.get("/", { preHandler: [requireAllowedOrigin] }, listCurrentUserOrdersController);
+  app.get<{ Querystring: { page?: string; limit?: string } }>(
+    "/",
+    { preHandler: [requireAllowedOrigin] },
+    listCurrentUserOrdersController
+  );
   app.get<{ Params: { orderNumber: string } }>(
     "/:orderNumber/status",
     { preHandler: [requireAllowedOrigin] },
@@ -20,7 +25,7 @@ export async function ordersRoutes(app: FastifyInstance) {
   app.post(
     "/",
     {
-      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, paymentCreationRateLimit]
     },
     createOrderController
   );
