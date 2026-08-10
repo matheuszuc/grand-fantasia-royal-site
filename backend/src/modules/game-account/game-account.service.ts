@@ -135,13 +135,13 @@ export class GameAccountService {
   async getPasswordSnapshot(identity: GameAccountIdentity): Promise<GamePasswordSnapshot> {
     try {
       const [userResult, accountResult] = await Promise.all([
-        this.getGamePool().query<{ password: string | null; pwd: string | null }>(
-          `SELECT password, pwd FROM tb_user WHERE mid = $1 AND idnum = $2 LIMIT 1`,
-          [identity.gameLogin, identity.gameAccountId]
+        this.getGamePool().query<{ password: string | null; pwd: string | null; idnum: number }>(
+          `SELECT password, pwd, idnum FROM tb_user WHERE mid = $1 LIMIT 1`,
+          [identity.gameLogin]
         ),
-        this.getAccountPool().query<{ password: string | null }>(
-          `SELECT password FROM accounts WHERE username = $1 AND id = $2 LIMIT 1`,
-          [identity.gameLogin, identity.gameAccountId]
+        this.getAccountPool().query<{ password: string | null; id: number }>(
+          `SELECT password, id FROM accounts WHERE username = $1 LIMIT 1`,
+          [identity.gameLogin]
         )
       ]);
 
@@ -151,8 +151,23 @@ export class GameAccountService {
         throw new AppError(409, "GAME_ACCOUNT_NOT_FOUND", "A conta vinculada nao foi encontrada no jogo.");
       }
 
+      // mid/username is the real primary key in the game databases; idnum/id is only a
+      // secondary check. A stale gameAccountId cached on the site side must not block access
+      // to an account that genuinely exists in the game, so we trust the id found by login
+      // and reconcile the identity instead of failing the lookup.
+      const resolvedGameAccountId = String(user.idnum);
+      if (resolvedGameAccountId !== identity.gameAccountId || String(account.id) !== identity.gameAccountId) {
+        console.warn("GF gameAccountId mismatch reconciled", {
+          gameLogin: identity.gameLogin,
+          cachedGameAccountId: identity.gameAccountId,
+          gameIdnum: user.idnum,
+          accountId: account.id
+        });
+      }
+
       return {
-        ...identity,
+        gameLogin: identity.gameLogin,
+        gameAccountId: resolvedGameAccountId,
         userPasswordHash: user.password,
         userPwdHash: user.pwd,
         accountPasswordHash: account.password

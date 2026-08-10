@@ -156,6 +156,12 @@ export class PasswordSynchronizationService {
           gameLogin: link.gameLogin,
           gameAccountId: link.gameAccountId
         });
+        if (snapshot.gameAccountId !== link.gameAccountId) {
+          await tx.gameAccount.updateMany({
+            where: { userId: input.userId, gameLogin: link.gameLogin },
+            data: { gameAccountId: snapshot.gameAccountId }
+          });
+        }
         const now = new Date();
 
         const mutationResult = await runCompensatedUpdate({
