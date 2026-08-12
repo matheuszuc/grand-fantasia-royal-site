@@ -92,7 +92,7 @@ export type Translations = {
     noPackages: string; retry: string; createError: string
     emailNotVerified: string; resendVerification: string
     orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string
-    packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string
+    packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string; bonusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
     confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string
@@ -471,6 +471,7 @@ const ptBR: Translations = {
     orderCreatedNote: 'criado com sucesso.',
     packageLabel: 'Pacote',
     royalCoinLabel: 'Royal Coin',
+    bonusLabel: 'Bonus',
     valueLabel: 'Valor',
     statusLabel: 'Status',
     pixCopiaECola: 'Pix copia e cola',

@@ -1,7 +1,7 @@
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
 import { useTranslation } from '../../../i18n'
-import { formatApAmount } from '../../../data/storePackages'
+import { describeStorePackageAmount } from '../../../data/storePackages'
 import type { StorePackage } from '../../store/services/storeApi'
 
 type StorePackageCardProps = {
@@ -18,6 +18,11 @@ export default function StorePackageCard({
   onSelect,
 }: StorePackageCardProps) {
   const { t } = useTranslation()
+  const amount = describeStorePackageAmount(
+    storePackage.apAmount,
+    storePackage.bonusAmount,
+    t.store.bonusLabel,
+  )
 
   return (
     <Card className="store-package-card relative overflow-hidden p-5">
@@ -33,7 +38,14 @@ export default function StorePackageCard({
 
       <p className="panel-card-kicker">{t.store.kicker}</p>
       <h2 className="mt-3 text-3xl font-black text-white">
-        {formatApAmount(storePackage.apAmount)} Royal Coin
+        {amount.hasBonus ? (
+          <>
+            {amount.baseText}
+            <span className="store-package-bonus"> {amount.bonusText}</span>
+          </>
+        ) : (
+          amount.text
+        )}
       </h2>
       <p className="mt-2 text-lg font-black text-cyan-100">{storePackage.formattedPrice}</p>
 
