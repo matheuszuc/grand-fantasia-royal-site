@@ -9,6 +9,7 @@ type BackendStorePackage = {
   code: string
   name: string
   upAmount: number
+  bonusAmount: number
   priceCents: number
   currency: string
   displayOrder: number
@@ -23,6 +24,8 @@ export type StorePackage = {
   code: string
   name: string
   apAmount: number
+  bonusAmount: number
+  baseAmount: number
   priceCents: number
   currency: string
   displayOrder: number
@@ -111,6 +114,8 @@ function normalizeStorePackage(storePackage: BackendStorePackage): StorePackage 
     code: storePackage.code,
     name: storePackage.name,
     apAmount: storePackage.upAmount,
+    bonusAmount: storePackage.bonusAmount,
+    baseAmount: storePackage.upAmount - storePackage.bonusAmount,
     priceCents: storePackage.priceCents,
     currency: storePackage.currency,
     displayOrder: storePackage.displayOrder,

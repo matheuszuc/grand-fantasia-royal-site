@@ -240,6 +240,7 @@ const es: Translations = {
     orderCreatedNote: 'creado con ÃƒÂ©xito.',
     packageLabel: 'Paquete',
     royalCoinLabel: 'Royal Coin',
+    bonusLabel: 'Bono',
     valueLabel: 'Valor',
     statusLabel: 'Estado',
     pixCopiaECola: 'Pix copia y pega',

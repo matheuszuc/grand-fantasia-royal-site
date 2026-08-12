@@ -240,6 +240,7 @@ const fr: Translations = {
     orderCreatedNote: 'crÃƒÂ©ÃƒÂ©e avec succÃƒÂ¨s.',
     packageLabel: 'Pack',
     royalCoinLabel: 'Royal Coin',
+    bonusLabel: 'Bonus',
     valueLabel: 'Montant',
     statusLabel: 'Statut',
     pixCopiaECola: 'Pix copier-coller',

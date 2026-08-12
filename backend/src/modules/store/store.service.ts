@@ -4,6 +4,7 @@ function toPublicPackage(storePackage: {
   code: string;
   name: string;
   upAmount: number;
+  bonusAmount: number;
   priceCents: number;
   currency: string;
   displayOrder: number;
@@ -13,6 +14,7 @@ function toPublicPackage(storePackage: {
     code: storePackage.code,
     name: storePackage.name,
     upAmount: storePackage.upAmount,
+    bonusAmount: storePackage.bonusAmount,
     priceCents: storePackage.priceCents,
     currency: storePackage.currency,
     displayOrder: storePackage.displayOrder,

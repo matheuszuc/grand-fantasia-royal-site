@@ -157,6 +157,7 @@ model StorePackage {
   code         String   @unique
   name         String
   upAmount     Int      @map("up_amount")
+  bonusAmount  Int      @default(0) @map("bonus_amount")
   priceCents   Int      @map("price_cents")
   currency     String   @default("BRL")
   isActive     Boolean  @default(true) @map("is_active")

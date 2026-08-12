@@ -1018,6 +1018,13 @@ button {
   text-transform: uppercase;
 }
 
+.store-package-bonus {
+  display: inline;
+  color: var(--gold-bright);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
 .store-package-card {
   border-color: var(--hairline) !important;
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
