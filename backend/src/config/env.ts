@@ -12,6 +12,7 @@ const booleanStringSchema = z
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
+  HOST: z.string().min(1).optional(),
   PORT: z.coerce.number().int().positive().default(3333),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   CORS_ORIGIN: z.string().default(""),
@@ -79,6 +80,7 @@ const envSchema = z.object({
   // conta com poder de GM tem a flag tecnica marcada no banco do jogo.
   STAFF_EXCLUDED_ACCOUNTS: z.string().default(""),
   GAME_DELIVERY_ENABLED: booleanStringSchema.default(false),
+  GAME_DELIVERY_LEASE_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
   BATTLE_PASS_QUEST_SYNC_ENABLED: booleanStringSchema.default(false),
   BATTLE_PASS_ELIGIBLE_QUEST_IDS: z.string().default(""),
   BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
@@ -95,6 +97,7 @@ const envSchema = z.object({
   // Vitorias necessarias por bloco de progresso do Passe (repetivel dentro do mes).
   BATTLE_PASS_ARENA_WINS_PER_BLOCK: z.coerce.number().int().positive().default(5),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
+  PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: z.string().min(43).optional(),
   // Habilita o simulador de pagamento (POST /dev/payments/simulate-approved).
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
   // true quando NODE_ENV=production. So tem efeito junto com NODE_ENV=development.
@@ -185,6 +188,7 @@ export const isProduction = env.NODE_ENV === "production";
 // Gate unico do simulador de pagamento. Exige ambiente de desenvolvimento E a flag
 // dedicada. Em producao e sempre false (o boot abaixo proibe a flag em prod).
 export const isPaymentSimulatorEnabled = isDevelopment && env.ALLOW_PAYMENT_SIMULATOR;
+export const serverHost = env.HOST ?? (isDevelopment ? "127.0.0.1" : "0.0.0.0");
 
 // Em producao, configuracao insegura/incompleta deve impedir o boot. Evita rodar
 // com pagamento mock/sandbox, e-mail mock, reCAPTCHA desligado por engano, CORS
@@ -242,6 +246,9 @@ if (isProduction) {
   // o endpoint fecha para todo mundo (503) e o watcher nunca consegue entregar eventos.
   if (!env.BATTLE_PASS_WEBHOOK_SECRET) {
     productionErrors.push("BATTLE_PASS_WEBHOOK_SECRET is required in production");
+  }
+  if (!env.PENDING_GAME_ACCOUNT_ENCRYPTION_KEY) {
+    productionErrors.push("PENDING_GAME_ACCOUNT_ENCRYPTION_KEY is required in production");
   }
 
   {

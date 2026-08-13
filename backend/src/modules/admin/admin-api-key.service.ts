@@ -1,4 +1,5 @@
 import { prisma } from "../../database/prisma.js";
+import { AppError } from "../../utils/safe-error.js";
 import { tokenService } from "../security/token.service.js";
 
 // Prefixo identificavel do segredo (ajuda a reconhecer a key em logs/leaks e permite
@@ -15,6 +16,14 @@ export class AdminApiKeyService {
     scope: string;
     createdByUserId: string;
   }) {
+    const owner = await prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { role: true, status: true }
+    });
+    if (!owner || owner.role !== "ADMIN" || owner.status !== "active") {
+      throw new AppError(409, "CONFLICT", "API key so pode ser emitida para um ADMIN ativo.");
+    }
+
     const secret = `${KEY_SECRET_PREFIX}${tokenService.generateOpaqueToken(32)}`;
     const record = await prisma.adminApiKey.create({
       data: {
@@ -28,6 +37,13 @@ export class AdminApiKeyService {
     });
 
     return { record, secret };
+  }
+
+  revokeAllForUser(userId: string, reason: string) {
+    return prisma.adminApiKey.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: reason }
+    });
   }
 
   // Busca a key ativa (nao revogada) pelo segredo, hasheando via tokenService. Inclui o

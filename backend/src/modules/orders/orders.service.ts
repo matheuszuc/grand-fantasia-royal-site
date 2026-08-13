@@ -16,6 +16,7 @@ import {
   idempotencyKeySchema
 } from "../idempotency/idempotency.utils.js";
 import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import { normalizeFinanceRevenueSource } from "../dashboard/finance.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
@@ -28,6 +29,59 @@ type RequestInfo = AuditRequestInfo & {
   method?: string;
   path?: string;
 };
+
+type RoyalCoinPurchaseOrder = {
+  userId: string;
+  packageCode: string;
+  packageName: string;
+  rewardType: string;
+  rewardAmount: number;
+  metadata: unknown;
+  payment: { amountCents: number } | null;
+  user: { email: string; gameAccounts: { gameLogin: string }[] };
+};
+
+export type RoyalCoinPurchaseTotal = {
+  userId: string;
+  userEmail: string;
+  gameLogin: string | null;
+  totalRoyalCoin: number;
+  totalAmountCentsPaid: number;
+};
+
+// Funcao pura: agrega uma lista de pedidos (ja filtrados por status pago +
+// pagamento aprovado) em totais por usuario, mantendo apenas os que sao de
+// Royal Coin. Separada da consulta ao banco para ser testavel sem mockar o Prisma.
+export function aggregateRoyalCoinPurchaseTotals(
+  orders: RoyalCoinPurchaseOrder[]
+): RoyalCoinPurchaseTotal[] {
+  const totalsByUser = new Map<
+    string,
+    { userEmail: string; gameLogin: string | null; totalRoyalCoin: number; totalAmountCentsPaid: number }
+  >();
+
+  for (const order of orders) {
+    if (normalizeFinanceRevenueSource(order) !== "ROYAL_COIN") {
+      continue;
+    }
+
+    const existing = totalsByUser.get(order.userId) ?? {
+      userEmail: order.user.email,
+      gameLogin: order.user.gameAccounts[0]?.gameLogin ?? null,
+      totalRoyalCoin: 0,
+      totalAmountCentsPaid: 0
+    };
+
+    existing.totalRoyalCoin += order.rewardAmount;
+    existing.totalAmountCentsPaid += order.payment?.amountCents ?? 0;
+
+    totalsByUser.set(order.userId, existing);
+  }
+
+  return Array.from(totalsByUser.entries())
+    .map(([userId, totals]) => ({ userId, ...totals }))
+    .sort((a, b) => b.totalRoyalCoin - a.totalRoyalCoin);
+}
 
 type ApprovePaymentInput = {
   paymentId: string;
@@ -1321,6 +1375,40 @@ export class OrdersService {
     return {
       order: buildOrderSummary(refreshedOrder)
     };
+  }
+
+  // [Reembolso 40% do beta] Consulta agregada, somente leitura: total de Royal Coin
+  // comprado (rewardAmount) e total em reais efetivamente pago (payment.amountCents)
+  // por usuario, considerando apenas pedidos com pagamento aprovado. Nao calcula
+  // percentual de reembolso nem credita nada — e so base para o calculo manual do admin.
+  async getRoyalCoinPurchaseTotals() {
+    const orders = await prisma.order.findMany({
+      where: {
+        status: { in: ["paid", "fulfilled"] },
+        payment: { is: { status: "approved" } }
+      },
+      select: {
+        userId: true,
+        packageCode: true,
+        packageName: true,
+        rewardType: true,
+        rewardAmount: true,
+        metadata: true,
+        payment: { select: { amountCents: true } },
+        user: {
+          select: {
+            email: true,
+            gameAccounts: {
+              take: 1,
+              orderBy: { createdAt: "asc" },
+              select: { gameLogin: true }
+            }
+          }
+        }
+      }
+    });
+
+    return aggregateRoyalCoinPurchaseTotals(orders);
   }
 }
 

@@ -274,11 +274,12 @@ export class AuthService {
     }
 
     // Reject if this game login is already linked to a site account.
-    const existingGameAccount = await prisma.gameAccount.findUnique({
-      where: { gameLogin }
-    });
+    const [existingGameAccount, existingPendingGameAccount] = await Promise.all([
+      prisma.gameAccount.findUnique({ where: { gameLogin } }),
+      prisma.pendingGameAccount.findUnique({ where: { gameLogin } })
+    ]);
 
-    if (existingGameAccount) {
+    if (existingGameAccount || existingPendingGameAccount) {
       throw new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
     }
 
@@ -424,23 +425,11 @@ export class AuthService {
       throw invalidOrExpiredTokenError;
     }
 
-    const now = new Date();
-    await prisma.$transaction([
-      prisma.emailVerificationToken.update({
-        where: { id: verificationToken.id },
-        data: { usedAt: now }
-      }),
-      prisma.user.update({
-        where: { id: verificationToken.userId },
-        data: {
-          emailVerifiedAt: now,
-          status:
-            verificationToken.user.status === "pending_verification"
-              ? "active"
-              : verificationToken.user.status
-        }
-      })
-    ]);
+    await passwordSynchronizationService.activatePendingGameAccount({
+      userId: verificationToken.userId,
+      verificationTokenId: verificationToken.id,
+      requestInfo
+    });
 
     await securityEventsService.record({
       userId: verificationToken.userId,
@@ -524,20 +513,11 @@ export class AuthService {
       throw invalidVerificationCodeError;
     }
 
-    const verifiedAt = new Date();
-    await prisma.$transaction([
-      prisma.emailVerificationToken.update({
-        where: { id: verificationToken.id },
-        data: { usedAt: verifiedAt }
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: {
-          emailVerifiedAt: verifiedAt,
-          status: user.status === "pending_verification" ? "active" : user.status
-        }
-      })
-    ]);
+    await passwordSynchronizationService.activatePendingGameAccount({
+      userId: user.id,
+      verificationTokenId: verificationToken.id,
+      requestInfo
+    });
 
     await securityEventsService.record({
       userId: user.id,

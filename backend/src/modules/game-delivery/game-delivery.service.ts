@@ -508,6 +508,23 @@ export class GameDeliveryService {
   }
 
   async processPendingDeliveries(limit = 20) {
+    // Nao sabemos se uma escrita no banco GF terminou quando o processo caiu depois
+    // de adquirir o lock. Sem uma constraint idempotente controlada no banco legado,
+    // retentar automaticamente poderia duplicar AP/item. O lease expirado vai para um
+    // estado explicito de reconciliacao manual, visivel no painel administrativo.
+    const staleBefore = new Date(Date.now() - env.GAME_DELIVERY_LEASE_MINUTES * 60 * 1000);
+    await prisma.gameDelivery.updateMany({
+      where: {
+        status: "processing",
+        lockedAt: { lte: staleBefore }
+      },
+      data: {
+        status: "unknown_external_outcome",
+        lockedAt: null,
+        lastError: "Lease expirou durante escrita no banco GF; reconciliacao manual obrigatoria."
+      }
+    });
+
     const deliveries = await prisma.gameDelivery.findMany({
       where: {
         status: {

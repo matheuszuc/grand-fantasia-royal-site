@@ -355,6 +355,7 @@ export const adminApiKeyScopeSchema = z.enum([
   "game_prestige",
   "game_moderation",
   "discord_link",
+  "orders_read",
   "*"
 ]);
 

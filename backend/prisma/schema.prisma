@@ -48,6 +48,7 @@ model User {
   battlePassClaims          BattlePassClaim[]
   arenaWinBaselines         ArenaWinBaseline[]
   gameAccounts              GameAccount[]
+  pendingGameAccount        PendingGameAccount?
   gameDeliveries            GameDelivery[]
   adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
   adminApiKeys              AdminApiKey[]                  @relation("AdminApiKeyOwner")
@@ -955,6 +956,18 @@ model GameAccount {
   @@index([userId])
   @@index([status])
   @@map("game_accounts")
+}
+
+model PendingGameAccount {
+  userId                String   @id @map("user_id") @db.Uuid
+  gameLogin             String   @unique @map("game_login")
+  encryptedPasswordHash String   @map("encrypted_password_hash")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("pending_game_accounts")
 }
 
 // Temporary challenge for the reCAPTCHA e-mail fallback (intermediate score).
