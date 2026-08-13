@@ -248,13 +248,15 @@ export default function UserDashboard() {
               label={t.panel.dashboard.verification}
               value={panelData.user.emailVerified ? t.panel.verified : t.panel.pending}
             />
-            <SummaryCard
-              accent="gold"
-              helper={`${formatAmount(accumulated)} / ${formatAmount(SCALE_CAP)} ${t.panel.dashboard.points}`}
-              label={t.panel.dashboard.scale}
-              mono
-              value={`${scalePercent}%`}
-            />
+            {panelData.features.rewardsEnabled && (
+              <SummaryCard
+                accent="gold"
+                helper={`${formatAmount(accumulated)} / ${formatAmount(SCALE_CAP)} ${t.panel.dashboard.points}`}
+                label={t.panel.dashboard.scale}
+                mono
+                value={`${scalePercent}%`}
+              />
+            )}
           </section>
 
           {panelData.features.rewardsEnabled && (

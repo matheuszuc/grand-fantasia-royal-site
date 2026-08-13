@@ -112,6 +112,14 @@ const envSchema = z.object({
   INTER_PIX_EXPIRATION_SECONDS: z.coerce.number().int().min(60).max(86400).default(1800),
   INTER_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   INTER_SCOPES: z.string().min(1).default("cob.write cob.read pix.read webhook.write webhook.read"),
+  // Liga/desliga a Escala de Recompensas inteira (menu, rotas do frontend e endpoints
+  // publicos ficam indisponiveis quando false). Usado para manter a feature totalmente
+  // fora do beta (ainda nao existe no lancamento beta, so no lancamento oficial) sem
+  // remover dados de reward_tiers/reward_tier_items - basta voltar para true (ou remover
+  // a variavel, ja que o default e true) quando o lancamento oficial acontecer, sem
+  // deploy de codigo. Independente de REWARD_SCALE_VISIBLE_TIERS_LIMIT: esta flag decide
+  // SE a Escala existe; aquela decide QUANTOS ranks aparecem quando ela existe.
+  REWARD_SCALE_ENABLED: booleanStringSchema.default(true),
   // Quantidade de ranks da Escala de Recompensas exibidos ao jogador (GET tiers publico
   // e progresso do usuario), ordenados por display_order. Usado para lancar em beta so
   // com os primeiros ranks (ex: 3) sem remover/alterar os ranks 4-6 no banco - basta subir

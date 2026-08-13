@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { DashboardLayout, type DashboardNavItem } from '../components/dashboard'
 import { BRAND } from '../config/brand'
 import { useAuth } from '../contexts/AuthContext'
+import { useRewardScale } from '../contexts/RewardScaleContext'
 import { useTranslation } from '../i18n'
+import { withOptionalItem } from '../utils/navItems'
 import { registerDailyLoginVisitOnce } from '../features/daily-login/dailyLoginApi'
 import { getApiErrorMessage } from '../services/api'
 
@@ -17,6 +19,7 @@ type AuthenticatedLayoutProps = {
 
 export default function AuthenticatedLayout({ children, hideHeader = false, subtitle, title }: AuthenticatedLayoutProps) {
   const { logout, user } = useAuth()
+  const { isEnabled: isRewardScaleEnabled } = useRewardScale()
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
@@ -27,13 +30,17 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
     () => [
       { label: t.panel.nav.panel, to: '/painel', icon: 'dashboard', end: true },
       { label: t.panel.nav.store, to: '/painel/loja', icon: 'store' },
-      { label: t.panel.nav.rewards, to: '/painel/recompensas', icon: 'gift' },
+      ...withOptionalItem(isRewardScaleEnabled, {
+        label: t.panel.nav.rewards,
+        to: '/painel/recompensas',
+        icon: 'gift' as const,
+      }),
       { label: t.panel.nav.dailyLogin, to: '/painel/login-diario', iconText: '\u25f7' },
       { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
       { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' },
       { label: t.panel.nav.support, href: BRAND.discord, icon: 'discord' },
     ],
-    [t],
+    [isRewardScaleEnabled, t],
   )
 
   const routeCopy = useMemo<Record<string, { title: string; subtitle: string }>>(

@@ -4,6 +4,7 @@ import { Loading } from '../components/ui'
 import AdminRoute from './AdminRoute'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
+import RewardScaleRoute from './RewardScaleRoute'
 
 const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs'))
 const AdminDashboard = lazy(() => import('../pages/AdminDashboard'))
@@ -45,7 +46,7 @@ export default function AppRoutes() {
         <Route path="/wiki/:id" element={<WikiRoyalItem />} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
-        <Route path="/escala" element={<UserRewardScale />} />
+        <Route path="/escala" element={<RewardScaleRoute><UserRewardScale /></RewardScaleRoute>} />
         <Route path="/loja" element={<UserStore />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
@@ -70,11 +71,11 @@ export default function AppRoutes() {
         <Route path="/painel/integracoes" element={<ProtectedRoute><UserIntegrations /></ProtectedRoute>} />
         <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
-        <Route path="/painel/recompensas" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
-        <Route path="/painel/escala" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
+        <Route path="/painel/recompensas" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
+        <Route path="/painel/escala" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
         <Route path="/dashboard/store" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
-        <Route path="/dashboard/rewards" element={<ProtectedRoute><UserRewardScale /></ProtectedRoute>} />
+        <Route path="/dashboard/rewards" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

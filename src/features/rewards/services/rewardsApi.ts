@@ -244,6 +244,10 @@ function createIdempotencyKey(prefix: string) {
   return `${prefix}:${randomId}`
 }
 
+export async function getRewardScaleStatus() {
+  return apiRequest<{ enabled: boolean }>('/api/rewards/status')
+}
+
 export async function getRewardScale() {
   const response = await apiRequest<BackendRewardScaleResponse>('/api/rewards/scale')
 
