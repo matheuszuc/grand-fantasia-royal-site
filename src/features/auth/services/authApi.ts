@@ -93,7 +93,7 @@ export const authApi = {
   },
 
   async getCsrfToken() {
-    const response = await apiRequest<CsrfResponse>('/auth/csrf')
+    const response = await apiRequest<CsrfResponse>('/auth/csrf', { method: 'POST' })
     return response.csrfToken
   },
 
@@ -118,9 +118,10 @@ export const authApi = {
   },
 
   async verifyEmail(token: string) {
-    const response = await apiRequest<SuccessResponse>(
-      `/auth/verify-email?token=${encodeURIComponent(token)}`,
-    )
+    const response = await apiRequest<SuccessResponse>('/auth/verify-email', {
+      body: { token },
+      method: 'POST',
+    })
 
     return toResult(response, 'E-mail verificado com sucesso.')
   },

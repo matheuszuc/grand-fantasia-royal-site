@@ -11,7 +11,11 @@ import {
 
 export async function discordIntegrationRoutes(app: FastifyInstance) {
   app.get("/", { preHandler: [requireAllowedOrigin] }, getDiscordStatusController);
-  app.get("/connect", getDiscordConnectController);
+  app.post(
+    "/connect",
+    { preHandler: [requireAllowedOrigin, requireCsrf] },
+    getDiscordConnectController
+  );
   app.get("/callback", getDiscordCallbackController);
   app.delete(
     "/disconnect",

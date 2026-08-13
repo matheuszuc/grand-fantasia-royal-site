@@ -10,7 +10,7 @@ function getSingleHeaderValue(value: string | string[] | undefined) {
 }
 
 // Protege mutações autenticadas baseadas em cookie de sessão contra CSRF.
-// Mesmo padrão já usado no logout: o cliente obtém o token em GET /auth/csrf e
+// Mesmo padrão já usado no logout: o cliente obtém o token em POST /auth/csrf e
 // o reenvia no header X-CSRF-Token. Webhooks externos NÃO usam este middleware.
 export async function requireCsrf(request: FastifyRequest, _reply: FastifyReply) {
   const sessionToken = request.cookies[sessionCookieName];

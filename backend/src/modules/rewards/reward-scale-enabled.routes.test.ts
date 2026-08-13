@@ -35,7 +35,12 @@ test("com REWARD_SCALE_ENABLED=false, os endpoints da Escala retornam 404 (sem e
     const publicTiers = await app.inject({ method: "GET", url: "/api/rewards/tiers/public" });
     assert.equal(publicTiers.statusCode, 404);
 
-    const scale = await app.inject({ method: "GET", url: "/api/rewards/scale" });
+    const scale = await app.inject({
+      method: "POST",
+      url: "/api/rewards/scale",
+      headers: { "content-type": "application/json" },
+      payload: {}
+    });
     assert.equal(scale.statusCode, 404);
 
     const claim = await app.inject({

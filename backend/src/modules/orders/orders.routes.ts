@@ -16,9 +16,9 @@ export async function ordersRoutes(app: FastifyInstance) {
     { preHandler: [requireAllowedOrigin] },
     listCurrentUserOrdersController
   );
-  app.get<{ Params: { orderNumber: string } }>(
+  app.post<{ Params: { orderNumber: string } }>(
     "/:orderNumber/status",
-    { preHandler: [requireAllowedOrigin] },
+    { preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf] },
     getCurrentUserOrderStatusController
   );
 

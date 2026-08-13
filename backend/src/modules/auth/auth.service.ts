@@ -647,6 +647,10 @@ export class AuthService {
     }
     const emailNormalized = normalizeEmail(parsedInput.email);
     const user = await usersService.findByEmail(emailNormalized);
+    const passwordMatches = await passwordService.verifyLoginPassword(
+      user?.passwordHash,
+      parsedInput.password
+    );
 
     if (!user) {
       await securityEventsService.record({
@@ -683,11 +687,6 @@ export class AuthService {
       });
       throw invalidCredentialsError;
     }
-
-    const passwordMatches = await passwordService.verifyPassword(
-      user.passwordHash,
-      parsedInput.password
-    );
 
     if (!passwordMatches) {
       const updatedUser = await usersRepository.incrementLoginFailureAtomic(

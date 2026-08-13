@@ -1,5 +1,6 @@
 import { env } from "../../config/env.js";
 import { AppError, RecaptchaError } from "../../utils/safe-error.js";
+import { createExternalRequestSignal } from "../../utils/external-http.js";
 
 type RecaptchaVerifyResponse = {
   success: boolean;
@@ -38,6 +39,11 @@ const passthroughVerdict: RecaptchaVerdict = {
 };
 
 export class RecaptchaService {
+  constructor(
+    private readonly fetchImplementation: typeof fetch = fetch,
+    private readonly timeoutProvider: () => number = () => env.EXTERNAL_HTTP_TIMEOUT_MS
+  ) {}
+
   isEnabled() {
     return env.RECAPTCHA_ENABLED;
   }
@@ -63,10 +69,11 @@ export class RecaptchaService {
     let data: RecaptchaVerifyResponse;
 
     try {
-      const response = await fetch(recaptchaVerifyUrl, {
+      const response = await this.fetchImplementation(recaptchaVerifyUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString()
+        body: body.toString(),
+        signal: createExternalRequestSignal(this.timeoutProvider())
       });
       data = (await response.json()) as RecaptchaVerifyResponse;
     } catch {

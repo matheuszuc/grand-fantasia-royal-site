@@ -1,4 +1,4 @@
-import { apiRequest, getApiBaseUrl } from '../../services/api'
+import { apiRequest } from '../../services/api'
 
 export type DiscordIntegrationStatus = {
   provider: 'discord'
@@ -26,11 +26,14 @@ export function disconnectDiscord() {
 
 type DiscordReturnTarget = 'integrations' | 'daily-login' | 'battle-pass'
 
-export function getDiscordConnectUrl(returnTo: DiscordReturnTarget = 'integrations') {
+export async function connectDiscord(returnTo: DiscordReturnTarget = 'integrations') {
   const query = new URLSearchParams({ returnTo })
-  return `${getApiBaseUrl()}/api/integrations/discord/connect?${query.toString()}`
-}
-
-export function connectDiscord(returnTo: DiscordReturnTarget = 'integrations') {
-  window.location.assign(getDiscordConnectUrl(returnTo))
+  const response = await apiRequest<{ authorizationUrl: string }>(
+    `/api/integrations/discord/connect?${query.toString()}`,
+    {
+      csrf: true,
+      method: 'POST',
+    },
+  )
+  window.location.assign(response.authorizationUrl)
 }

@@ -82,7 +82,11 @@ function normalizeStatus(status: BackendBattlePassStatus): BattlePassStatus {
 }
 
 export async function getBattlePassStatus() {
-  return normalizeStatus(await apiRequest<BackendBattlePassStatus>('/api/battle-pass/status'))
+  return normalizeStatus(await apiRequest<BackendBattlePassStatus>('/api/battle-pass/status', {
+    body: {},
+    csrf: true,
+    method: 'POST',
+  }))
 }
 
 export async function startBattlePass() {

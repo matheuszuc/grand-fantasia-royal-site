@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
+import { createExternalRequestSignal } from "../../utils/external-http.js";
 import { discordTokenResponseSchema, discordUserSchema, type DiscordProfile } from "./discord.schemas.js";
 
 const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
@@ -135,7 +136,8 @@ export class DiscordIntegrationService {
   constructor(
     private readonly repository: DiscordIntegrationRepository = prismaDiscordIntegrationRepository,
     private readonly fetchImplementation: typeof fetch = fetch,
-    private readonly configProvider: () => DiscordOAuthConfig = getDiscordConfig
+    private readonly configProvider: () => DiscordOAuthConfig = getDiscordConfig,
+    private readonly timeoutProvider: () => number = () => env.EXTERNAL_HTTP_TIMEOUT_MS
   ) {}
 
   getStateSecret() {
@@ -166,43 +168,53 @@ export class DiscordIntegrationService {
 
   async exchangeCode(code: string) {
     const config = this.configProvider();
-    const tokenResponse = await this.fetchImplementation(DISCORD_TOKEN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: config.clientId,
-        client_secret: config.clientSecret,
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: config.redirectUri
-      })
-    });
+    try {
+      const tokenResponse = await this.fetchImplementation(DISCORD_TOKEN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: config.clientId,
+          client_secret: config.clientSecret,
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: config.redirectUri
+        }),
+        signal: createExternalRequestSignal(this.timeoutProvider())
+      });
 
-    if (!tokenResponse.ok) {
-      throw new AppError(502, "DISCORD_OAUTH_FAILED", "Erro ao conectar Discord.");
+      if (!tokenResponse.ok) {
+        throw new AppError(502, "DISCORD_OAUTH_FAILED", "Erro ao conectar Discord.");
+      }
+
+      const token = discordTokenResponseSchema.safeParse(await tokenResponse.json());
+
+      if (!token.success) {
+        throw new AppError(502, "DISCORD_OAUTH_FAILED", "Resposta invalida do Discord.");
+      }
+
+      const userResponse = await this.fetchImplementation(DISCORD_USER_URL, {
+        headers: { Authorization: `${token.data.token_type} ${token.data.access_token}` },
+        signal: createExternalRequestSignal(this.timeoutProvider())
+      });
+
+      if (!userResponse.ok) {
+        throw new AppError(502, "DISCORD_OAUTH_FAILED", "Erro ao consultar conta Discord.");
+      }
+
+      const profile = discordUserSchema.safeParse(await userResponse.json());
+
+      if (!profile.success) {
+        throw new AppError(502, "DISCORD_OAUTH_FAILED", "Resposta invalida do Discord.");
+      }
+
+      return profile.data;
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+
+      throw new AppError(503, "DISCORD_OAUTH_FAILED", "Discord indisponivel no momento.");
     }
-
-    const token = discordTokenResponseSchema.safeParse(await tokenResponse.json());
-
-    if (!token.success) {
-      throw new AppError(502, "DISCORD_OAUTH_FAILED", "Resposta invalida do Discord.");
-    }
-
-    const userResponse = await this.fetchImplementation(DISCORD_USER_URL, {
-      headers: { Authorization: `${token.data.token_type} ${token.data.access_token}` }
-    });
-
-    if (!userResponse.ok) {
-      throw new AppError(502, "DISCORD_OAUTH_FAILED", "Erro ao consultar conta Discord.");
-    }
-
-    const profile = discordUserSchema.safeParse(await userResponse.json());
-
-    if (!profile.success) {
-      throw new AppError(502, "DISCORD_OAUTH_FAILED", "Resposta invalida do Discord.");
-    }
-
-    return profile.data;
   }
 
   async link(userId: string, profile: DiscordProfile) {

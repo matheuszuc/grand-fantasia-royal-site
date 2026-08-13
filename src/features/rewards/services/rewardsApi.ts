@@ -249,7 +249,11 @@ export async function getRewardScaleStatus() {
 }
 
 export async function getRewardScale() {
-  const response = await apiRequest<BackendRewardScaleResponse>('/api/rewards/scale')
+  const response = await apiRequest<BackendRewardScaleResponse>('/api/rewards/scale', {
+    body: {},
+    csrf: true,
+    method: 'POST',
+  })
 
   return normalizeScale(response)
 }

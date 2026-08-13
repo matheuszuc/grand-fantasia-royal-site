@@ -2,6 +2,20 @@ import { Resend } from "resend";
 
 import { env, isDevelopment, isProduction } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { createExternalRequestSignal } from "../../utils/external-http.js";
+
+export class TimeoutResend extends Resend {
+  constructor(key: string, private readonly timeoutMs: number) {
+    super(key);
+  }
+
+  override fetchRequest<T>(path: string, options: {} = {}) {
+    return super.fetchRequest<T>(path, {
+      ...(options as RequestInit),
+      signal: createExternalRequestSignal(this.timeoutMs)
+    });
+  }
+}
 
 type VerificationEmailInput = {
   email: string;
@@ -139,7 +153,7 @@ export class EmailService {
       throw new Error("RESEND_API_KEY is required when EMAIL_PROVIDER=resend.");
     }
 
-    return new Resend(env.RESEND_API_KEY);
+    return new TimeoutResend(env.RESEND_API_KEY, env.EXTERNAL_HTTP_TIMEOUT_MS);
   }
 
   async sendVerificationEmail(input: VerificationEmailInput) {

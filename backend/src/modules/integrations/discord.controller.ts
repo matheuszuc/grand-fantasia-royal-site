@@ -59,7 +59,7 @@ export async function getDiscordConnectController(request: FastifyRequest, reply
   );
 
   reply.setCookie(discordOauthStateCookieName, cookieValue, getDiscordOauthStateCookieOptions());
-  reply.redirect(discordIntegrationService.buildAuthorizationUrl(state));
+  reply.send({ authorizationUrl: discordIntegrationService.buildAuthorizationUrl(state) });
 }
 
 export async function getDiscordCallbackController(request: FastifyRequest, reply: FastifyReply) {

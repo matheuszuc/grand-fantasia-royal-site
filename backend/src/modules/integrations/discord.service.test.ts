@@ -103,7 +103,29 @@ test("code exchange fetches the Discord profile without persisting the token", a
 
   assert.deepEqual(await service.exchangeCode("oauth-code"), profile);
   assert.equal(calls.length, 2);
+  assert.ok(calls[0]?.init?.signal instanceof AbortSignal);
+  assert.ok(calls[1]?.init?.signal instanceof AbortSignal);
   assert.equal(new Headers(calls[1]?.init?.headers).get("Authorization"), "Bearer temporary-token");
+});
+
+test("timeout do Discord vira erro seguro sem detalhes tecnicos", async () => {
+  const fetchMock: typeof fetch = async (_input, init) => {
+    await new Promise<void>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    });
+    throw new Error("unreachable");
+  };
+  const { repository } = createRepository();
+  const service = new DiscordIntegrationService(repository, fetchMock, () => config, () => 5);
+
+  await assert.rejects(
+    service.exchangeCode("oauth-code"),
+    (error) =>
+      error instanceof AppError &&
+      error.statusCode === 503 &&
+      error.code === "DISCORD_OAUTH_FAILED" &&
+      !error.message.toLowerCase().includes("timeout")
+  );
 });
 
 test("link, reconnect and disconnect keep one Discord per site user", async () => {

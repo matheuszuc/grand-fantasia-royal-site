@@ -10,7 +10,7 @@ type BackendErrorPayload = {
 
 type ApiRequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown
-  // Quando true, busca um token CSRF em GET /auth/csrf e o envia no header
+  // Quando true, busca um token CSRF em POST /auth/csrf e o envia no header
   // X-CSRF-Token. Use em mutações autenticadas (criar pedido, resgatar escala).
   csrf?: boolean
   // Cancela a requisição após N ms via AbortController. Use em chamadas que podem
@@ -133,7 +133,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (csrf) {
-    const { csrfToken } = await apiRequest<{ csrfToken: string }>('/auth/csrf')
+    const { csrfToken } = await apiRequest<{ csrfToken: string }>('/auth/csrf', {
+      method: 'POST',
+    })
     headers.set('X-CSRF-Token', csrfToken)
   }
 

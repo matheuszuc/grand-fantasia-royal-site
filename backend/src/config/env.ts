@@ -14,6 +14,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
   HOST: z.string().min(1).optional(),
   PORT: z.coerce.number().int().positive().default(3333),
+  EXTERNAL_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   CORS_ORIGIN: z.string().default(""),
   APP_PUBLIC_URL: z.string().url().default("http://localhost:5173"),
