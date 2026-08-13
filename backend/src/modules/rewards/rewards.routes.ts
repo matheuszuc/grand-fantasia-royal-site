@@ -3,31 +3,42 @@ import type { FastifyInstance } from "fastify";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
+import { requireRewardScaleEnabled } from "../../middlewares/require-reward-scale-enabled.js";
 import {
   claimRewardTierController,
   getPublicRewardTiersController,
-  getRewardScaleController
+  getRewardScaleController,
+  getRewardScaleStatusController
 } from "./rewards.controller.js";
 
 export async function rewardsRoutes(app: FastifyInstance) {
+  // Publico e sempre disponivel (mesmo com REWARD_SCALE_ENABLED=false) - e o proprio
+  // meio do frontend saber se deve mostrar o menu "Escala" e as rotas da pagina.
+  app.get(
+    "/status",
+    {
+      preHandler: [requireAllowedOrigin]
+    },
+    getRewardScaleStatusController
+  );
   app.get(
     "/scale",
     {
-      preHandler: [requireAllowedOrigin]
+      preHandler: [requireAllowedOrigin, requireRewardScaleEnabled]
     },
     getRewardScaleController
   );
   app.get(
     "/tiers/public",
     {
-      preHandler: [requireAllowedOrigin]
+      preHandler: [requireAllowedOrigin, requireRewardScaleEnabled]
     },
     getPublicRewardTiersController
   );
   app.post(
     "/tiers/:tierCode/claim",
     {
-      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
+      preHandler: [requireAllowedOrigin, requireRewardScaleEnabled, requireJsonContentType, requireCsrf]
     },
     claimRewardTierController
   );

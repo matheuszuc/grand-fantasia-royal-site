@@ -5,6 +5,8 @@ import { buildApp } from "../../app.js";
 import { env } from "../../config/env.js";
 
 test("GET /api/rewards/tiers/public reflete os required_up_total atualizados dos ranks 1-6", async () => {
+  const previousEnabled = env.REWARD_SCALE_ENABLED;
+  env.REWARD_SCALE_ENABLED = true;
   const previousLimit = env.REWARD_SCALE_VISIBLE_TIERS_LIMIT;
   env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = 6;
   const app = await buildApp();
@@ -33,11 +35,14 @@ test("GET /api/rewards/tiers/public reflete os required_up_total atualizados dos
     assert.equal(byCode.get("rank_6"), 30000);
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
+    env.REWARD_SCALE_ENABLED = previousEnabled;
     await app.close();
   }
 });
 
 test("GET /api/rewards/tiers/public nao expoe o Rank 7 enquanto REWARD_SCALE_VISIBLE_TIERS_LIMIT=3", async () => {
+  const previousEnabled = env.REWARD_SCALE_ENABLED;
+  env.REWARD_SCALE_ENABLED = true;
   const previousLimit = env.REWARD_SCALE_VISIBLE_TIERS_LIMIT;
   env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = 3;
   const app = await buildApp();
@@ -58,11 +63,14 @@ test("GET /api/rewards/tiers/public nao expoe o Rank 7 enquanto REWARD_SCALE_VIS
     assert.ok(!codes.includes("rank_7"));
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
+    env.REWARD_SCALE_ENABLED = previousEnabled;
     await app.close();
   }
 });
 
 test("GET /api/rewards/tiers/public passa a expor o Rank 7 quando REWARD_SCALE_VISIBLE_TIERS_LIMIT sobe para 7", async () => {
+  const previousEnabled = env.REWARD_SCALE_ENABLED;
+  env.REWARD_SCALE_ENABLED = true;
   const previousLimit = env.REWARD_SCALE_VISIBLE_TIERS_LIMIT;
   env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = 7;
   const app = await buildApp();
@@ -86,6 +94,7 @@ test("GET /api/rewards/tiers/public passa a expor o Rank 7 quando REWARD_SCALE_V
     assert.equal(rank7?.displayOrder, 7);
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
+    env.REWARD_SCALE_ENABLED = previousEnabled;
     await app.close();
   }
 });

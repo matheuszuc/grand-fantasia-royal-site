@@ -146,7 +146,7 @@ export class DashboardService {
       },
       features: {
         shopEnabled: true,
-        rewardsEnabled: true,
+        rewardsEnabled: env.REWARD_SCALE_ENABLED,
         gameIntegrationEnabled: false,
         paymentsEnabled: interPixService.isEnabled()
       },
