@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 
+import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
-import { createGamePasswordHash } from "../game-account/game-account.service.js";
+import { createGamePasswordHash, gameAccountService } from "../game-account/game-account.service.js";
 import { changePasswordSchema, registerSchema, resetPasswordSchema } from "../auth/auth.schemas.js";
-import { runCompensatedUpdate } from "./password-synchronization.service.js";
+import { securityEventsService } from "./security-events.service.js";
+import {
+  passwordSynchronizationService,
+  runCompensatedUpdate
+} from "./password-synchronization.service.js";
 
 test("MD5 do jogo usa hexadecimal de 32 caracteres", () => {
   assert.equal(createGamePasswordHash("password"), "5f4dcc3b5aa765d61d8327deb882cf99");
@@ -73,4 +78,83 @@ test("falha fechada quando a compensacao tambem falha", async () => {
     }),
     (error: unknown) => error instanceof AppError && error.code === "PASSWORD_SYNC_FAILED"
   );
+});
+
+test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depois", async () => {
+  const user = {
+    id: "00000000-0000-0000-0000-000000000101",
+    name: "player1",
+    email: "player@example.org",
+    emailNormalized: "player@example.org",
+    passwordHash: "argon",
+    role: "USER",
+    status: "pending_verification",
+    emailVerifiedAt: null
+  };
+  let encryptedPasswordHash = "";
+  let phase: "register" | "verify" = "register";
+  const originalTransaction = prisma.$transaction;
+  let transactionCalls = 0;
+  prisma.$transaction = (async (callback: (tx: unknown) => unknown) => {
+    transactionCalls += 1;
+    if (phase === "register") {
+      return callback({
+        user: { create: async () => user },
+        pendingGameAccount: {
+          create: async (args: { data: { encryptedPasswordHash: string } }) => {
+            encryptedPasswordHash = args.data.encryptedPasswordHash;
+            return args.data;
+          }
+        }
+      });
+    }
+    return callback({
+      $executeRaw: async () => [],
+      emailVerificationToken: {
+        findFirst: async () => ({ id: "token-1", userId: user.id, user }),
+        update: async () => ({})
+      },
+      gameAccount: {
+        findFirst: async () => null,
+        create: async () => ({})
+      },
+      pendingGameAccount: {
+        findUnique: async () => ({ userId: user.id, gameLogin: "player1", encryptedPasswordHash }),
+        delete: async () => ({})
+      },
+      user: {
+        update: async () => ({ ...user, status: "active", emailVerifiedAt: new Date() })
+      }
+    });
+  }) as unknown as typeof prisma.$transaction;
+  const createGameAccount = mock.method(gameAccountService, "createAccount", async () => ({
+    gameLogin: "player1",
+    gameAccountId: "42"
+  }));
+  mock.method(securityEventsService, "record", async () => undefined);
+
+  try {
+    const pendingUser = await passwordSynchronizationService.createSynchronizedAccount({
+      gameLogin: "player1",
+      email: "player@example.org",
+      password: "Royal@2026",
+      requestInfo: {}
+    });
+    assert.equal(pendingUser.status, "pending_verification");
+    assert.equal(createGameAccount.mock.callCount(), 0);
+    assert.ok(encryptedPasswordHash);
+
+    phase = "verify";
+    const activeUser = await passwordSynchronizationService.activatePendingGameAccount({
+      userId: user.id,
+      verificationTokenId: "token-1",
+      requestInfo: {}
+    });
+    assert.equal(activeUser.status, "active");
+    assert.equal(createGameAccount.mock.callCount(), 1);
+    assert.equal(transactionCalls, 2);
+  } finally {
+    prisma.$transaction = originalTransaction;
+    mock.restoreAll();
+  }
 });

@@ -559,15 +559,15 @@ export async function postAdminCreateApiKeyController(
 
   const targetUser = await prisma.user.findUnique({
     where: { id: body.userId },
-    select: { id: true, role: true }
+    select: { id: true, role: true, status: true }
   });
 
   if (!targetUser) {
     throw new AppError(404, "NOT_FOUND", "Usuario alvo nao encontrado.");
   }
 
-  if (targetUser.role !== "ADMIN") {
-    throw new AppError(409, "CONFLICT", "API key so pode ser emitida para um usuario ADMIN.");
+  if (targetUser.role !== "ADMIN" || targetUser.status !== "active") {
+    throw new AppError(409, "CONFLICT", "API key so pode ser emitida para um usuario ADMIN ativo.");
   }
 
   const { record, secret } = await adminApiKeyService.createKey({

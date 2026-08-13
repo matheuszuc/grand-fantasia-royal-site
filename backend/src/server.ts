@@ -1,4 +1,4 @@
-import { env } from "./config/env.js";
+import { env, serverHost } from "./config/env.js";
 import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 
@@ -7,7 +7,7 @@ async function start() {
 
   try {
     await app.listen({
-      host: "0.0.0.0",
+      host: serverHost,
       port: env.PORT
     });
   } catch (error) {

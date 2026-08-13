@@ -28,6 +28,7 @@ import { adminGameRoutes } from "./modules/game-delivery/admin-game.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { interWebhookRoutes } from "./modules/payments/inter-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
+import { adminOrdersRoutes } from "./modules/orders/admin-orders.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
 import { rewardsRoutes } from "./modules/rewards/rewards.routes.js";
 import { adminSecurityRoutes } from "./modules/security/security-report.routes.js";
@@ -123,6 +124,9 @@ export async function buildApp() {
   });
   await app.register(adminRewardsRoutes, {
     prefix: "/admin/rewards"
+  });
+  await app.register(adminOrdersRoutes, {
+    prefix: "/admin/orders"
   });
   await app.register(adminDiscordRoutes, {
     prefix: "/admin/users"

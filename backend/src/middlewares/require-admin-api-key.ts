@@ -28,7 +28,7 @@ export function requireAdminApiKey(requiredScope: string) {
       throw new AppError(403, "FORBIDDEN", "Escopo insuficiente para esta operacao.");
     }
 
-    if (key.user.role !== "ADMIN") {
+    if (key.user.role !== "ADMIN" || key.user.status !== "active") {
       throw new AppError(403, "FORBIDDEN", "Acesso negado.");
     }
 

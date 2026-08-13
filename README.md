@@ -198,6 +198,7 @@ Backend (`backend/.env`):
 ```env
 DATABASE_URL=
 NODE_ENV=development
+HOST=127.0.0.1
 PORT=3333
 FRONTEND_URL=http://localhost:5173
 APP_PUBLIC_URL=http://localhost:5173
@@ -237,16 +238,18 @@ GF_DB_NAME=gf_ms
 GF_ACCOUNT_DB_NAME=gf_ls
 GF_DB_SSL=false
 GAME_DELIVERY_ENABLED=false
+GAME_DELIVERY_LEASE_MINUTES=10
+PENDING_GAME_ACCOUNT_ENCRYPTION_KEY=
 ```
 
-As variáveis do provider Pix (Asaas) ficam documentadas apenas em `backend/.env.example`, sem valores reais — `PAYMENT_PROVIDER`, `ASAAS_ACCESS_TOKEN`, `ASAAS_BASE_URL`, `ASAAS_ENV`, `ASAAS_WEBHOOK_TOKEN` e `ASAAS_PIX_DUE_DAYS`. Não coloque valores reais de segredo no repositório e nunca exponha o `ASAAS_ACCESS_TOKEN`/`ASAAS_WEBHOOK_TOKEN` no frontend (sem prefixo `VITE_`). O sistema aceita **somente Pix**.
+As variáveis do Banco Inter Pix ficam documentadas em `backend/.env.example`, sem valores reais. Certificados, chaves e secrets existem somente no backend. O sistema aceita **somente Pix via Banco Inter**.
 
-#### Webhook e teste de Pix (Asaas)
+#### Webhook e teste de Pix (Banco Inter)
 
-- Configure no painel do Asaas o webhook para `POST {APP_PUBLIC_API}/webhooks/asaas` e defina o mesmo token em `ASAAS_WEBHOOK_TOKEN`. O Asaas envia esse token no header `asaas-access-token`; sem token correto o webhook é recusado (403).
-- A autenticação das chamadas à API usa o header `access_token` (não `Authorization: Bearer`).
-- Teste de Pix em sandbox: defina `ASAAS_ENV=sandbox`, `ASAAS_BASE_URL=https://api-sandbox.asaas.com/v3` e um `ASAAS_ACCESS_TOKEN` de teste; crie um pedido na loja, pague o QR Code/copia e cola de sandbox e confirme que o webhook credita o Unicoin uma única vez.
-- **Pendência de produção:** o Asaas exige `cpfCnpj` para criar o customer. O site ainda não coleta CPF/CNPJ — o fluxo envia o customer sem esse campo e o Asaas rejeitará em produção até que o CPF/CNPJ passe a ser coletado no cadastro/checkout.
+- Configure certificado e chave mTLS por arquivo montado, nunca em variável exposta ao frontend.
+- O webhook ativo é `POST {APP_PUBLIC_API}/webhooks/inter/pix`; cada evento é confirmado por consulta autenticada ao Inter antes de aprovar o pedido.
+- O simulador exige `NODE_ENV=development`, `ALLOW_PAYMENT_SIMULATOR=true`, bind local e origem de rede loopback. Um ambiente de desenvolvimento nunca deve ser publicado por proxy ou porta externa.
+- Em desenvolvimento, `HOST` assume `127.0.0.1`; produção assume `0.0.0.0` para uso atrás da infraestrutura configurada.
 
 ### Resend em desenvolvimento
 
