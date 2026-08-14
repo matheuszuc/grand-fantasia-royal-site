@@ -235,14 +235,22 @@ export class DiscordIntegrationService {
     const owner = await this.repository.findOwnerByDiscordUserId(profile.id);
 
     if (owner && owner.id !== userId) {
-      throw new AppError(409, "DISCORD_ALREADY_LINKED", "Esta conta Discord ja esta vinculada.");
+      throw new AppError(
+        409,
+        "DISCORD_ALREADY_LINKED",
+        "Este Discord ja esta conectado a outra conta do site."
+      );
     }
 
     try {
       return publicStatus(await this.repository.link(userId, profile));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new AppError(409, "DISCORD_ALREADY_LINKED", "Esta conta Discord ja esta vinculada.");
+        throw new AppError(
+          409,
+          "DISCORD_ALREADY_LINKED",
+          "Este Discord ja esta conectado a outra conta do site."
+        );
       }
 
       throw error;

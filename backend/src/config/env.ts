@@ -87,6 +87,9 @@ const envSchema = z.object({
   BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
   BATTLE_PASS_MAX_LEVEL: z.coerce.number().int().positive().default(25),
   BATTLE_PASS_SITE_VISIT_XP: z.coerce.number().int().positive().default(1),
+  // Controla somente novas compras/visibilidade da trilha Premium. Entitlements
+  // ACTIVE continuam visiveis e resgataveis mesmo quando a venda esta desligada.
+  BATTLE_PASS_PREMIUM_ENABLED: booleanStringSchema.default(true),
   // Segredo compartilhado com o watcher externo de missoes (processo separado que roda
   // na VPS do jogo e faz POST em /api/battle-pass/mission-completed). Comparado com
   // timing-safe equal contra o header Authorization: Bearer <secret>. Em dev pode ficar

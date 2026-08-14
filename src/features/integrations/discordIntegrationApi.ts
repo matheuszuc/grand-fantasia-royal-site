@@ -26,6 +26,21 @@ export function disconnectDiscord() {
 
 type DiscordReturnTarget = 'integrations' | 'daily-login' | 'battle-pass'
 
+type DiscordConnectionMessages = {
+  connectedSuccess: string
+  connectError: string
+  discordAlreadyLinked: string
+}
+
+export function getDiscordConnectionResultMessage(
+  result: string,
+  messages: DiscordConnectionMessages,
+) {
+  if (result === 'connected') return messages.connectedSuccess
+  if (result === 'DISCORD_ALREADY_LINKED') return messages.discordAlreadyLinked
+  return messages.connectError
+}
+
 export async function connectDiscord(returnTo: DiscordReturnTarget = 'integrations') {
   const query = new URLSearchParams({ returnTo })
   const response = await apiRequest<{ authorizationUrl: string }>(

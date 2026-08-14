@@ -4,6 +4,7 @@ import { RoyalIcon } from '../components/icons/RoyalIcon'
 import {
   connectDiscord,
   disconnectDiscord,
+  getDiscordConnectionResultMessage,
   getDiscordIntegrationStatus,
   type DiscordIntegrationStatus,
 } from '../features/integrations/discordIntegrationApi'
@@ -25,7 +26,7 @@ export default function UserIntegrations() {
     const result = searchParams.get('discord')
 
     if (result) {
-      setMessage(result === 'connected' ? t.integrations.connectedSuccess : t.integrations.connectError)
+      setMessage(getDiscordConnectionResultMessage(result, t.integrations))
       navigate('/painel/integracoes', { replace: true })
     }
 

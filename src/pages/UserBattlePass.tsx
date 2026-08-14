@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { royalAssets } from '../assets/royalAssets'
 import BattlePassRewardCard from '../features/battle-pass/components/BattlePassRewardCard'
 import {
@@ -7,7 +8,10 @@ import {
   getBattlePassStatus,
   startBattlePass,
 } from '../features/battle-pass/battlePassApi'
-import { connectDiscord } from '../features/integrations/discordIntegrationApi'
+import {
+  connectDiscord,
+  getDiscordConnectionResultMessage,
+} from '../features/integrations/discordIntegrationApi'
 import type {
   BattlePassReward,
   BattlePassRewardState,
@@ -47,6 +51,8 @@ function getSeasonName(status: BattlePassStatus | null) {
 
 export default function UserBattlePass() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [activeTrack, setActiveTrack] = useState<BattlePassTrack>('free')
   const [status, setStatus] = useState<BattlePassStatus | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -59,6 +65,7 @@ export default function UserBattlePass() {
   const seasonName = useMemo(() => getSeasonName(status), [status])
   const displayRewardsFree = status?.rewardsFree ?? []
   const displayRewardsPremium = status?.rewardsPremium ?? []
+  const premiumVisible = Boolean(status?.premiumActive || status?.premiumPurchaseEnabled)
   const currentRewards = activeTrack === 'free' ? displayRewardsFree : displayRewardsPremium
   const progress = status?.progress
   const isCatalogIncomplete = status ? !status.catalog.complete : false
@@ -70,7 +77,6 @@ export default function UserBattlePass() {
     try {
       const nextStatus = await getBattlePassStatus()
       setStatus(nextStatus)
-      setMessage('')
     } catch (error) {
       setLoadError(true)
       if (
@@ -87,6 +93,19 @@ export default function UserBattlePass() {
   useEffect(() => {
     void loadBattlePass()
   }, [loadBattlePass])
+
+  useEffect(() => {
+    const result = searchParams.get('discord')
+
+    if (!result) return
+
+    setMessage(getDiscordConnectionResultMessage(result, t.integrations))
+    navigate('/painel/passe-de-batalha', { replace: true })
+  }, [navigate, searchParams, t])
+
+  useEffect(() => {
+    if (!premiumVisible && activeTrack === 'premium') setActiveTrack('free')
+  }, [activeTrack, premiumVisible])
 
   function getStateLabel(state: BattlePassRewardState) {
     return t.battlePass.states[state]
@@ -241,7 +260,7 @@ export default function UserBattlePass() {
           </section>
         )}
 
-        {!status?.premiumActive ? (
+        {status && premiumVisible && !status.premiumActive ? (
           <section className="battle-pass-premium-banner" aria-labelledby="premium-banner-title">
             <img src={royalAssets.rewards.chest} alt="" />
             <div>
@@ -270,7 +289,7 @@ export default function UserBattlePass() {
 
         <section className="battle-pass-tabs" aria-label={t.battlePass.tabsLabel}>
           <div role="tablist" aria-label={t.battlePass.tabsLabel}>
-            {(['free', 'premium'] as const).map((track) => (
+            {(['free', ...(premiumVisible ? ['premium'] : [])] as BattlePassTrack[]).map((track) => (
               <button
                 aria-selected={activeTrack === track}
                 className={activeTrack === track ? 'battle-pass-tab battle-pass-tab--active' : 'battle-pass-tab'}

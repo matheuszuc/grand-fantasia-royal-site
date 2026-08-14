@@ -85,7 +85,7 @@ export type Translations = {
     status: string; connected: string; notConnected: string
     connect: string; reconnect: string; disconnect: string; disconnecting: string
     unlockDailyLogin: string; connectedSuccess: string; disconnectedSuccess: string
-    connectError: string; disconnectConfirm: string; loading: string
+    connectError: string; discordAlreadyLinked: string; disconnectConfirm: string; loading: string
   }
   store: {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
@@ -451,6 +451,7 @@ const ptBR: Translations = {
     connectedSuccess: 'Conta Discord conectada com sucesso.',
     disconnectedSuccess: 'Conta Discord desconectada.',
     connectError: 'Erro ao conectar Discord.',
+    discordAlreadyLinked: 'Este Discord ja esta conectado a outra conta do site.',
     disconnectConfirm: 'Deseja desconectar sua conta Discord?',
     loading: 'Carregando integracoes...',
   },
