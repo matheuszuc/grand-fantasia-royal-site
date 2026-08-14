@@ -20,6 +20,7 @@ const Login = lazy(() => import('../pages/Login'))
 const NotFound = lazy(() => import('../pages/NotFound'))
 const PrivacyPolicy = lazy(() => import('../pages/PrivacyPolicy'))
 const Register = lazy(() => import('../pages/Register'))
+const RegisterDiscord = lazy(() => import('../pages/RegisterDiscord'))
 const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
 const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
@@ -51,6 +52,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
         <Route path="/registro" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
+        <Route path="/register/discord" element={<PublicOnlyRoute><RegisterDiscord /></PublicOnlyRoute>} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/verificar-email" element={<VerifyEmail />} />
         <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} />

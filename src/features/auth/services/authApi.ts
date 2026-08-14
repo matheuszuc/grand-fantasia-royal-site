@@ -15,6 +15,10 @@ type AuthUserResponse = {
   user: AuthUser
 }
 
+export type RegisterSuccessResponse = AuthUserResponse & {
+  discordRegistrationRequired: boolean
+}
+
 // Login/register can either complete (returning the user) or, when reCAPTCHA
 // lands in the intermediate band, return a challenge to be finished via
 // submitRecaptchaFallback. The two shapes are discriminated by isChallenge().
@@ -23,7 +27,7 @@ type ChallengeResponse = {
 }
 
 export type LoginOutcome = AuthUserResponse | ChallengeResponse
-export type RegisterOutcome = AuthUserResponse | ChallengeResponse
+export type RegisterOutcome = RegisterSuccessResponse | ChallengeResponse
 
 export function isChallenge(
   outcome: LoginOutcome | RegisterOutcome,
@@ -68,6 +72,17 @@ export const authApi = {
         password: payload.password,
         recaptchaToken: payload.recaptchaToken,
       },
+    })
+  },
+
+  async completeRegisterFallback(
+    challengeToken: string,
+    code: string,
+    password: string,
+  ) {
+    return apiRequest<RegisterSuccessResponse>('/auth/recaptcha-fallback', {
+      method: 'POST',
+      body: { challengeToken, code, purpose: 'register', password },
     })
   },
 

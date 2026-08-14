@@ -52,3 +52,21 @@ export async function connectDiscord(returnTo: DiscordReturnTarget = 'integratio
   )
   window.location.assign(response.authorizationUrl)
 }
+
+export function getRegistrationDiscordStatus() {
+  return apiRequest<{ email: string; linked: boolean }>('/api/integrations/discord/register/status')
+}
+
+export async function connectRegistrationDiscord() {
+  const response = await apiRequest<{ authorizationUrl: string }>(
+    '/api/integrations/discord/register/connect',
+    { method: 'POST' },
+  )
+  window.location.assign(response.authorizationUrl)
+}
+
+export function completeRegistrationDiscord() {
+  return apiRequest<{ success: true }>('/api/integrations/discord/register/complete', {
+    method: 'POST',
+  })
+}

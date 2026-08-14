@@ -19,7 +19,7 @@ function safeEqual(left: string, right: string) {
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
 }
 
-export type OauthReturnTarget = "integrations" | "daily-login" | "battle-pass";
+export type OauthReturnTarget = "integrations" | "daily-login" | "battle-pass" | "register";
 
 export function createOauthState(
   userId: string,
@@ -52,7 +52,7 @@ export function verifyOauthState(input: {
     !input.state ||
     !cookieUserId ||
     !expiresAtValue ||
-    (returnTo !== "integrations" && returnTo !== "daily-login" && returnTo !== "battle-pass") ||
+    (returnTo !== "integrations" && returnTo !== "daily-login" && returnTo !== "battle-pass" && returnTo !== "register") ||
     !stateDigest ||
     !signature ||
     cookieUserId !== input.userId ||
