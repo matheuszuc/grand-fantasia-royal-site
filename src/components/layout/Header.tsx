@@ -40,7 +40,7 @@ export default function Header() {
               <button aria-expanded={isUserOpen} className="gfr-user-button" onClick={() => setIsUserOpen((value) => !value)} type="button">
                 <RoyalIcon name="user" /><span>{user?.name || t.nav.dashboard}</span><RoyalIcon name="chevronDown" size="sm" />
               </button>
-              {isUserOpen && <div className="gfr-user-dropdown"><NavLink onClick={() => setIsUserOpen(false)} to="/painel">{t.nav.dashboard}</NavLink>{user?.role === 'ADMIN' && <NavLink onClick={() => setIsUserOpen(false)} to="/admin">Admin</NavLink>}</div>}
+              {isUserOpen && <div className="gfr-user-dropdown"><NavLink onClick={() => setIsUserOpen(false)} to="/painel">{t.nav.dashboard}</NavLink></div>}
             </div>
           )}
           <IconButton className="gfr-menu-button" icon="menu" label="Abrir menu" onClick={() => setIsDrawerOpen(true)} />
