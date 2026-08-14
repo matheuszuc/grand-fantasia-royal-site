@@ -22,6 +22,7 @@ import { securityEventsService } from "../security/security-events.service.js";
 import { tokenService } from "../security/token.service.js";
 import { usersService } from "../users/users.service.js";
 import { usersRepository } from "../users/users.repository.js";
+import { invitationsService } from "../invitations/invitations.service.js";
 import { AppError, RecaptchaError } from "../../utils/safe-error.js";
 import {
   authCookieSchema,
@@ -259,6 +260,7 @@ export class AuthService {
       throw error;
     }
     const emailNormalized = normalizeEmail(parsedInput.email);
+    const invitation = await invitationsService.resolveCode(parsedInput.invitationCode);
 
     const emailDomain = emailNormalized.split("@")[1];
 
@@ -305,7 +307,9 @@ export class AuthService {
           purpose: "register",
           gameLogin,
           emailNormalized,
-          passwordHash
+          passwordHash,
+          invitationCodeId: invitation?.id,
+          inviterUserId: invitation?.inviterUserId
         },
         requestInfo
       });
@@ -313,7 +317,7 @@ export class AuthService {
       return toChallengeResult(challenge);
     }
 
-    const user = await this.finalizeRegistration(gameLogin, emailNormalized, parsedInput.password, requestInfo);
+    const user = await this.finalizeRegistration(gameLogin, emailNormalized, parsedInput.password, requestInfo, invitation);
 
     return getSafeUser(user);
   }
@@ -322,13 +326,15 @@ export class AuthService {
     gameLogin: string,
     emailNormalized: string,
     password: string,
-    requestInfo: RequestInfo
+    requestInfo: RequestInfo,
+    invitation: { id: string; inviterUserId: string } | null = null
   ): Promise<User> {
     const user = await passwordSynchronizationService.createSynchronizedAccount({
       gameLogin,
       email: emailNormalized,
       password,
-      requestInfo
+      requestInfo,
+      invitation: invitation ? { invitationCodeId: invitation.id, inviterUserId: invitation.inviterUserId } : null
     });
     await this.requestEmailVerificationForUser(user, requestInfo);
     return user;
@@ -356,7 +362,10 @@ export class AuthService {
       throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Solicitacao invalida ou expirada.");
     }
 
-    const user = await this.finalizeRegistration(payload.gameLogin, payload.emailNormalized, password, requestInfo);
+    const invitation = payload.invitationCodeId && payload.inviterUserId
+      ? { id: payload.invitationCodeId, inviterUserId: payload.inviterUserId }
+      : null;
+    const user = await this.finalizeRegistration(payload.gameLogin, payload.emailNormalized, password, requestInfo, invitation);
 
     return getSafeUser(user);
   }

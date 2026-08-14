@@ -1,6 +1,7 @@
 import { env, serverHost } from "./config/env.js";
 import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
+import { registerInvitationActivityCron } from "./modules/invitations/invitation-activity-cron.service.js";
 
 async function start() {
   const app = await buildApp();
@@ -19,6 +20,7 @@ async function start() {
   // blocos do Passe de Batalha a cada N vitorias novas (configurado via env). So
   // registrado no processo real do servidor (nunca em buildApp(), usado pelos testes).
   registerArenaWinsCron();
+  registerInvitationActivityCron();
 }
 
 void start();

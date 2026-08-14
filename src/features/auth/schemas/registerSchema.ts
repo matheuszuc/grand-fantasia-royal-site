@@ -18,6 +18,7 @@ export const registerSchema = z
     confirmPassword: z.string().min(1, 'Confirme sua senha.'),
     terms: z.boolean().refine((value) => value, 'Você precisa aceitar os termos.'),
     recaptchaToken: z.string().optional(),
+    invitationCode: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: formMessages.passwordConfirmation,

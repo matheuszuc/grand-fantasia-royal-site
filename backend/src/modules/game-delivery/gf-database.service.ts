@@ -52,6 +52,13 @@ export type BattlefieldCareerSnapshotRow = {
   mvp_count: number;
 };
 
+export type CharacterActivityRow = {
+  accountName: string;
+  characterName: string | null;
+  totalXp: bigint;
+  totalGold: bigint;
+};
+
 function isGfDatabaseConfigured() {
   return Boolean(env.GF_DB_HOST && env.GF_DB_USER && env.GF_DB_PASSWORD);
 }
@@ -128,6 +135,38 @@ export class GfDatabaseService {
       [logins]
     );
     return result.rows;
+  }
+
+  // Snapshot agregado por conta para o rastreamento de atividade dos convites.
+  // Soma todos os personagens ativos: trocar de personagem nao perde progresso e
+  // qualquer aumento real de XP/Gold na conta conta como atividade.
+  async getCharacterActivityByAccountLogins(logins: string[]): Promise<CharacterActivityRow[]> {
+    if (logins.length === 0) return [];
+    const result = await this.getStatsPool().query<{
+      account_name: string;
+      character_name: string | null;
+      total_xp: string;
+      total_gold: string;
+    }>(
+      `
+        SELECT
+          account_name,
+          (array_agg(given_name ORDER BY exp DESC, id ASC))[1] AS character_name,
+          COALESCE(SUM(exp), 0)::text AS total_xp,
+          COALESCE(SUM(gold), 0)::text AS total_gold
+        FROM player_characters
+        WHERE deleted_time = 0
+          AND account_name = ANY($1::text[])
+        GROUP BY account_name
+      `,
+      [logins]
+    );
+    return result.rows.map((row) => ({
+      accountName: row.account_name,
+      characterName: row.character_name,
+      totalXp: BigInt(row.total_xp),
+      totalGold: BigInt(row.total_gold)
+    }));
   }
 
   async creditAp(input: CreditApInput) {

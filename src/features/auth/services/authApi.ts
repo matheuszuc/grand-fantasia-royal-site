@@ -71,6 +71,7 @@ export const authApi = {
         email: payload.email,
         password: payload.password,
         recaptchaToken: payload.recaptchaToken,
+        invitationCode: payload.invitationCode || undefined,
       },
     })
   },
