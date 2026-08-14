@@ -53,9 +53,78 @@ model User {
   adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
   adminApiKeys              AdminApiKey[]                  @relation("AdminApiKeyOwner")
   issuedAdminApiKeys        AdminApiKey[]                  @relation("AdminApiKeyIssuer")
+  invitationCode            InvitationCode?                @relation("InvitationCodeOwner")
+  invitationsSent           Invitation[]                   @relation("InvitationInviter")
+  invitationReceived        Invitation?                    @relation("InvitationInvitee")
 
   @@index([emailNormalized])
   @@map("users")
+}
+
+model InvitationCode {
+  id            String   @id @default(uuid()) @db.Uuid
+  inviterUserId String   @unique @map("inviter_user_id") @db.Uuid
+  code          String   @unique @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  inviter    User         @relation("InvitationCodeOwner", fields: [inviterUserId], references: [id], onDelete: Restrict)
+  invitations Invitation[]
+
+  @@map("invitation_codes")
+}
+
+model Invitation {
+  id               String    @id @default(uuid()) @db.Uuid
+  invitationCodeId String    @map("invitation_code_id") @db.Uuid
+  inviterUserId    String    @map("inviter_user_id") @db.Uuid
+  invitedUserId    String    @unique @map("invited_user_id") @db.Uuid
+  currentStreak    Int       @default(0) @map("current_streak")
+  lastActivityDate DateTime? @map("last_activity_date") @db.Date
+  validatedAt      DateTime? @map("validated_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  invitationCode InvitationCode               @relation(fields: [invitationCodeId], references: [id], onDelete: Restrict)
+  inviter       User                           @relation("InvitationInviter", fields: [inviterUserId], references: [id], onDelete: Restrict)
+  invited       User                           @relation("InvitationInvitee", fields: [invitedUserId], references: [id], onDelete: Restrict)
+  snapshots     InvitationActivitySnapshot[]
+  missionEvents InvitationMissionEvent[]
+
+  @@index([inviterUserId, createdAt])
+  @@index([validatedAt])
+  @@map("invitations")
+}
+
+model InvitationActivitySnapshot {
+  id               String   @id @default(uuid()) @db.Uuid
+  invitationId     String   @map("invitation_id") @db.Uuid
+  activityDate     DateTime @map("activity_date") @db.Date
+  totalXp          BigInt   @map("total_xp")
+  totalGold        BigInt   @map("total_gold")
+  characterName    String?  @map("character_name")
+  missionCompleted Boolean  @default(false) @map("mission_completed")
+  active           Boolean  @default(false)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@unique([invitationId, activityDate])
+  @@index([activityDate])
+  @@map("invitation_activity_snapshots")
+}
+
+model InvitationMissionEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  invitationId    String   @map("invitation_id") @db.Uuid
+  sourceReference String   @unique @map("source_reference")
+  activityDate    DateTime @map("activity_date") @db.Date
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId, activityDate])
+  @@map("invitation_mission_events")
 }
 
 model AdminApiKey {

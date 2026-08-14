@@ -6,6 +6,7 @@ import { AppError } from "../../utils/safe-error.js";
 import { battlePassService } from "./battle-pass.service.js";
 import { MISSION_XP_BY_ID } from "./battle-pass.logic.js";
 import type { MissionCompletedWebhookBody } from "./mission-webhook.schemas.js";
+import { invitationsService } from "../invitations/invitations.service.js";
 
 export type MissionWebhookResult =
   | { applied: true; grantedXp: number }
@@ -91,6 +92,18 @@ export class MissionWebhookService {
     const sourceReference = eventDiscriminator
       ? `mission:${payload.missionId}:${payload.accountName}:${eventDiscriminator}`
       : `mission:${payload.missionId}:${payload.accountName}`;
+
+    const occurredAt = [payload.serverTimestamp, payload.receivedAt]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => new Date(value))
+      .find((value) => !Number.isNaN(value.getTime())) ?? new Date();
+    try {
+      await invitationsService.recordMissionActivity(gameAccount.userId, sourceReference, occurredAt);
+    } catch (error) {
+      // O rastreamento de convite e auxiliar e nunca pode derrubar o webhook
+      // principal do Passe. O cron ainda pode detectar XP/Gold no mesmo dia.
+      console.warn("invitation mission activity could not be recorded", { userId: gameAccount.userId, error });
+    }
 
     try {
       const result = await battlePassService.grantQuestXpForCompletion(

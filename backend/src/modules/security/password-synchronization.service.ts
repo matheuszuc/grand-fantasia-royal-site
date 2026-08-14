@@ -60,6 +60,7 @@ export class PasswordSynchronizationService {
     email: string;
     password: string;
     requestInfo: PasswordSynchronizationRequestInfo;
+    invitation?: { invitationCodeId: string; inviterUserId: string } | null;
   }): Promise<User> {
     if (!env.GAME_ACCOUNT_CREATION_ENABLED) {
       throw new AppError(503, "PASSWORD_SYNC_FAILED", "A criacao de conta do jogo esta indisponivel.");
@@ -91,6 +92,15 @@ export class PasswordSynchronizationService {
             encryptedPasswordHash: encryptedGamePasswordHash
           }
         });
+        if (input.invitation && input.invitation.inviterUserId !== createdUser.id) {
+          await tx.invitation.create({
+            data: {
+              invitationCodeId: input.invitation.invitationCodeId,
+              inviterUserId: input.invitation.inviterUserId,
+              invitedUserId: createdUser.id
+            }
+          });
+        }
         return createdUser;
       });
 

@@ -54,7 +54,8 @@ export const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: gfCompatiblePasswordSchema,
-  recaptchaToken: z.string().optional()
+  recaptchaToken: z.string().optional(),
+  invitationCode: z.string().trim().max(128).optional()
 });
 
 export const loginSchema = z.object({

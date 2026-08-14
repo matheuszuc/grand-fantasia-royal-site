@@ -24,6 +24,8 @@ export type RecaptchaFallbackPayload =
       gameLogin: string;
       emailNormalized: string;
       passwordHash: string;
+      invitationCodeId?: string;
+      inviterUserId?: string;
     };
 
 export type RecaptchaFallbackPurpose = RecaptchaFallbackPayload["purpose"];

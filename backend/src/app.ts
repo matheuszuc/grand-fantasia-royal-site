@@ -18,6 +18,7 @@ import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { adminDiscordRoutes } from "./modules/integrations/admin-discord.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
+import { adminInvitationRoutes, invitationRoutes } from "./modules/invitations/invitations.routes.js";
 import {
   adminDashboardRoutes,
   dashboardRoutes,
@@ -104,6 +105,8 @@ export async function buildApp() {
   await app.register(discordIntegrationRoutes, {
     prefix: "/api/integrations/discord"
   });
+  await app.register(invitationRoutes, { prefix: "/api/invitations" });
+  await app.register(adminInvitationRoutes, { prefix: "/admin/invitations" });
   await app.register(rankingRoutes, {
     prefix: "/api/ranking"
   });

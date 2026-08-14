@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AuthAlert,
   AuthField,
@@ -26,6 +26,8 @@ export default function Register() {
   const { register: registerAccount } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const invitationCode = searchParams.get('convite')?.trim() ?? ''
   const [errorMessage, setErrorMessage] = useState<string>()
   const [challenge, setChallenge] = useState<AuthChallenge>()
   const [lastValues, setLastValues] = useState<RegisterFormValues>()
@@ -45,6 +47,7 @@ export default function Register() {
       password: '',
       confirmPassword: '',
       terms: false,
+      invitationCode,
     },
   })
 
@@ -165,6 +168,7 @@ export default function Register() {
           <p className={formStyles.description}>Preencha os dados abaixo para iniciar sua jornada.</p>
 
           <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
+            <input type="hidden" {...register('invitationCode')} />
             {errorMessage && <AuthAlert tone="error">{errorMessage}</AuthAlert>}
 
             <AuthField

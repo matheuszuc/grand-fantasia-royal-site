@@ -100,6 +100,7 @@ const envSchema = z.object({
   BATTLE_PASS_ARENA_CRON_EXPRESSION: z.string().default("*/10 * * * *"),
   // Vitorias necessarias por bloco de progresso do Passe (repetivel dentro do mes).
   BATTLE_PASS_ARENA_WINS_PER_BLOCK: z.coerce.number().int().positive().default(5),
+  INVITATION_ACTIVITY_CRON_EXPRESSION: z.string().default("5 0 * * *"),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: z.string().min(43).optional(),
   // Habilita o simulador de pagamento (POST /dev/payments/simulate-approved).

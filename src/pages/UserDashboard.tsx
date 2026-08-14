@@ -308,6 +308,13 @@ export default function UserDashboard() {
                 tone="crystal"
                 to="/painel/passe-de-batalha"
               />
+              <QuickAction
+                description="Gere seu link opaco para convidar novos jogadores."
+                icon="users"
+                label="Convites"
+                tone="gold"
+                to="/painel/convites"
+              />
             </div>
           </section>
         </main>

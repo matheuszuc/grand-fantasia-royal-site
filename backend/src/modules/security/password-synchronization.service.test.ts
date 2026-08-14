@@ -158,3 +158,50 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
     mock.restoreAll();
   }
 });
+
+test("cadastro com codigo valido grava convidador e convidado na mesma transacao", async () => {
+  const originalTransaction = prisma.$transaction;
+  let invitationData: Record<string, string> | null = null;
+  const user = {
+    id: "00000000-0000-0000-0000-000000000201",
+    name: "guest",
+    email: "guest@example.org",
+    emailNormalized: "guest@example.org",
+    passwordHash: "argon",
+    role: "USER",
+    status: "pending_verification",
+    emailVerifiedAt: null
+  };
+  prisma.$transaction = (async (callback: (tx: unknown) => unknown) => callback({
+    user: { create: async () => user },
+    pendingGameAccount: { create: async () => ({}) },
+    invitation: {
+      create: async (args: { data: Record<string, string> }) => {
+        invitationData = args.data;
+        return args.data;
+      }
+    }
+  })) as unknown as typeof prisma.$transaction;
+  mock.method(securityEventsService, "record", async () => undefined);
+
+  try {
+    await passwordSynchronizationService.createSynchronizedAccount({
+      gameLogin: "guest",
+      email: "guest@example.org",
+      password: "Royal@2026",
+      requestInfo: {},
+      invitation: {
+        invitationCodeId: "00000000-0000-0000-0000-000000000301",
+        inviterUserId: "00000000-0000-0000-0000-000000000302"
+      }
+    });
+    assert.deepEqual(invitationData, {
+      invitationCodeId: "00000000-0000-0000-0000-000000000301",
+      inviterUserId: "00000000-0000-0000-0000-000000000302",
+      invitedUserId: user.id
+    });
+  } finally {
+    prisma.$transaction = originalTransaction;
+    mock.restoreAll();
+  }
+});
