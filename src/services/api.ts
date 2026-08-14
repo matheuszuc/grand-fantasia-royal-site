@@ -62,6 +62,7 @@ const friendlyMessagesByCode: Record<string, string> = {
   DISCORD_OAUTH_INVALID_STATE: 'A conexao com o Discord expirou. Tente novamente.',
   DISCORD_OAUTH_FAILED: 'Nao foi possivel conectar sua conta Discord.',
   DISCORD_OAUTH_NOT_CONFIGURED: 'A integracao com Discord esta indisponivel no momento.',
+  REGISTRATION_DISCORD_EXPIRED: 'Esta etapa do cadastro expirou. Reinicie o cadastro.',
   LOGIN_BLOCKED_ACCOUNT_LOCKED: 'Muitas tentativas de login. Tente novamente mais tarde.',
   NOT_FOUND: 'Recurso não encontrado.',
   RATE_LIMITED: 'Muitas tentativas. Tente novamente em instantes.',

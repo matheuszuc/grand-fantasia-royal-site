@@ -4,6 +4,8 @@ const secondsPerDay = 24 * 60 * 60;
 
 export const sessionCookieName = env.SESSION_COOKIE_NAME;
 export const discordOauthStateCookieName = "gfr_discord_oauth_state";
+export const registrationDiscordGrantCookieName = "gfr_registration_discord";
+export const registrationDiscordOauthStateCookieName = "gfr_registration_discord_oauth_state";
 
 // sameSite="none" exige secure=true (navegadores rejeitam None sem HTTPS).
 // Usado quando frontend e backend estao em dominios diferentes (ex: Netlify +
@@ -43,6 +45,40 @@ export function getDiscordOauthStateCookieOptions() {
 }
 
 export function getClearDiscordOauthStateCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord"
+  };
+}
+
+export function getRegistrationDiscordGrantCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord",
+    maxAge: 30 * 60
+  };
+}
+
+export function getClearRegistrationDiscordGrantCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord"
+  };
+}
+
+export function getRegistrationDiscordOauthStateCookieOptions() {
+  return {
+    httpOnly: true,
+    ...getCookieSameSiteOptions(),
+    path: "/api/integrations/discord",
+    maxAge: 10 * 60
+  };
+}
+
+export function getClearRegistrationDiscordOauthStateCookieOptions() {
   return {
     httpOnly: true,
     ...getCookieSameSiteOptions(),

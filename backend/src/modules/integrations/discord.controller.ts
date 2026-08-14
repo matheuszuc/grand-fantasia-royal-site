@@ -3,15 +3,22 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   discordOauthStateCookieName,
   getClearDiscordOauthStateCookieOptions,
+  getClearRegistrationDiscordGrantCookieOptions,
+  getClearRegistrationDiscordOauthStateCookieOptions,
   getDiscordOauthStateCookieOptions,
+  getRegistrationDiscordOauthStateCookieOptions,
+  registrationDiscordGrantCookieName,
+  registrationDiscordOauthStateCookieName,
   sessionCookieName
 } from "../../config/cookies.js";
 import { env } from "../../config/env.js";
+import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
 import { discordCallbackQuerySchema, discordConnectQuerySchema } from "./discord.schemas.js";
 import { discordIntegrationService } from "./discord.service.js";
 import { createOauthState, verifyOauthState } from "./oauth-state.js";
+import { verifyRegistrationDiscordGrant } from "./registration-discord-grant.js";
 
 function getRequestInfo(request: FastifyRequest) {
   return {
@@ -33,8 +40,10 @@ async function getVerifiedUser(request: FastifyRequest) {
   return user;
 }
 
-function frontendResultUrl(result: string, returnTo: "integrations" | "daily-login" | "battle-pass") {
-  const path = returnTo === "daily-login"
+function frontendResultUrl(result: string, returnTo: "integrations" | "daily-login" | "battle-pass" | "register") {
+  const path = returnTo === "register"
+    ? "/register/discord"
+    : returnTo === "daily-login"
     ? "/painel/login-diario"
     : returnTo === "battle-pass"
       ? "/painel/passe-de-batalha"
@@ -42,6 +51,68 @@ function frontendResultUrl(result: string, returnTo: "integrations" | "daily-log
   const url = new URL(path, env.FRONTEND_URL);
   url.searchParams.set("discord", result);
   return url.toString();
+}
+
+function getRegistrationGrant(request: FastifyRequest) {
+  return verifyRegistrationDiscordGrant(
+    request.cookies[registrationDiscordGrantCookieName],
+    discordIntegrationService.getStateSecret()
+  );
+}
+
+export async function getRegistrationDiscordStatusController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const grant = getRegistrationGrant(request);
+  const user = await prisma.user.findUnique({
+    where: { id: grant.userId },
+    select: { email: true, discordUserId: true }
+  });
+
+  if (!user) {
+    throw new AppError(404, "NOT_FOUND", "Usuario nao encontrado.");
+  }
+
+  reply.send({ email: user.email, linked: Boolean(user.discordUserId) });
+}
+
+export async function getRegistrationDiscordConnectController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const grant = getRegistrationGrant(request);
+  const { state, cookieValue } = createOauthState(
+    grant.userId,
+    discordIntegrationService.getStateSecret(),
+    "register"
+  );
+
+  reply.setCookie(
+    registrationDiscordOauthStateCookieName,
+    cookieValue,
+    getRegistrationDiscordOauthStateCookieOptions()
+  );
+  reply.send({ authorizationUrl: discordIntegrationService.buildAuthorizationUrl(state) });
+}
+
+export async function completeRegistrationDiscordController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const grant = getRegistrationGrant(request);
+  const status = await discordIntegrationService.getStatus(grant.userId);
+
+  if (!status.linked) {
+    throw new AppError(409, "DISCORD_NOT_LINKED", "Conecte seu Discord para concluir o cadastro.");
+  }
+
+  reply
+    .clearCookie(
+      registrationDiscordGrantCookieName,
+      getClearRegistrationDiscordGrantCookieOptions()
+    )
+    .send({ success: true });
 }
 
 export async function getDiscordStatusController(request: FastifyRequest, reply: FastifyReply) {
@@ -63,19 +134,58 @@ export async function getDiscordConnectController(request: FastifyRequest, reply
 }
 
 export async function getDiscordCallbackController(request: FastifyRequest, reply: FastifyReply) {
-  const user = await getVerifiedUser(request);
   const query = discordCallbackQuerySchema.parse(request.query);
+  const registrationOauthCookie = request.cookies[registrationDiscordOauthStateCookieName];
+
+  if (registrationOauthCookie) {
+    reply.clearCookie(
+      registrationDiscordOauthStateCookieName,
+      getClearRegistrationDiscordOauthStateCookieOptions()
+    );
+
+    try {
+      const grant = getRegistrationGrant(request);
+      const returnTo = verifyOauthState({
+        cookieValue: registrationOauthCookie,
+        state: query.state,
+        userId: grant.userId,
+        secret: discordIntegrationService.getStateSecret()
+      });
+      if (returnTo !== "register") {
+        throw new AppError(400, "DISCORD_OAUTH_INVALID_STATE", "Estado OAuth invalido.");
+      }
+
+      if (query.error || !query.code) {
+        throw new AppError(400, "DISCORD_OAUTH_FAILED", "Autorizacao do Discord cancelada.");
+      }
+
+      const profile = await discordIntegrationService.exchangeCode(query.code);
+      await discordIntegrationService.link(grant.userId, profile);
+      reply.redirect(frontendResultUrl("connected", "register"));
+    } catch (error) {
+      const code = error instanceof AppError ? error.code : "DISCORD_OAUTH_FAILED";
+      request.log.warn({ code }, "Registration Discord OAuth callback failed");
+      reply.redirect(frontendResultUrl(code, "register"));
+    }
+    return;
+  }
+
+  const user = await getVerifiedUser(request);
   let returnTo: "integrations" | "daily-login" | "battle-pass" = "integrations";
 
   reply.clearCookie(discordOauthStateCookieName, getClearDiscordOauthStateCookieOptions());
 
   try {
-    returnTo = verifyOauthState({
+    const verifiedReturnTo = verifyOauthState({
       cookieValue: request.cookies[discordOauthStateCookieName],
       state: query.state,
       userId: user.id,
       secret: discordIntegrationService.getStateSecret()
     });
+    if (verifiedReturnTo === "register") {
+      throw new AppError(400, "DISCORD_OAUTH_INVALID_STATE", "Estado OAuth invalido.");
+    }
+    returnTo = verifiedReturnTo;
 
     if (query.error || !query.code) {
       throw new AppError(400, "DISCORD_OAUTH_FAILED", "Autorizacao do Discord cancelada.");

@@ -48,7 +48,12 @@ export default function Register() {
     },
   })
 
-  function goToVerifyEmail(email: string) {
+  function continueRegistration(email: string, discordRegistrationRequired: boolean) {
+    if (discordRegistrationRequired) {
+      navigate('/register/discord', { state: { email } })
+      return
+    }
+
     navigate('/verify-email', { state: { email, mode: 'sent' } })
   }
 
@@ -76,7 +81,7 @@ export default function Register() {
         return
       }
 
-      goToVerifyEmail(values.email)
+      continueRegistration(values.email, outcome.discordRegistrationRequired)
     } catch (error) {
       setChallenge(undefined)
       setErrorMessage(getApiErrorMessage(error))
@@ -96,8 +101,12 @@ export default function Register() {
     setChallengeError(undefined)
 
     try {
-      await authApi.submitRecaptchaFallback(challenge.challengeToken, code, 'register', lastValues.password)
-      goToVerifyEmail(lastValues.email)
+      const outcome = await authApi.completeRegisterFallback(
+        challenge.challengeToken,
+        code,
+        lastValues.password,
+      )
+      continueRegistration(lastValues.email, outcome.discordRegistrationRequired)
     } catch {
       setChallengeError(t.recaptchaChallenge.invalidCode)
     } finally {

@@ -2,8 +2,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import {
   getClearSessionCookieOptions,
+  getRegistrationDiscordGrantCookieOptions,
+  registrationDiscordGrantCookieName,
   sessionCookieName
 } from "../../config/cookies.js";
+import { env } from "../../config/env.js";
+import { createRegistrationDiscordGrant } from "../integrations/registration-discord-grant.js";
 import { authService, isChallengeResult } from "./auth.service.js";
 import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
@@ -32,7 +36,15 @@ export async function registerController(request: FastifyRequest, reply: Fastify
     return;
   }
 
-  reply.status(201).send({ user: result });
+  const discordRegistrationRequired = Boolean(env.DISCORD_CLIENT_SECRET);
+  if (env.DISCORD_CLIENT_SECRET) {
+    reply.setCookie(
+      registrationDiscordGrantCookieName,
+      createRegistrationDiscordGrant(result.id, env.DISCORD_CLIENT_SECRET),
+      getRegistrationDiscordGrantCookieOptions()
+    );
+  }
+  reply.status(201).send({ user: result, discordRegistrationRequired });
 }
 
 export async function loginController(request: FastifyRequest, reply: FastifyReply) {
@@ -69,7 +81,15 @@ export async function recaptchaFallbackController(
 
   // purpose === "register"
   const user = await authService.completeRegisterFallback(challengeToken, code, password, requestInfo);
-  reply.status(201).send({ user });
+  const discordRegistrationRequired = Boolean(env.DISCORD_CLIENT_SECRET);
+  if (env.DISCORD_CLIENT_SECRET) {
+    reply.setCookie(
+      registrationDiscordGrantCookieName,
+      createRegistrationDiscordGrant(user.id, env.DISCORD_CLIENT_SECRET),
+      getRegistrationDiscordGrantCookieOptions()
+    );
+  }
+  reply.status(201).send({ user, discordRegistrationRequired });
 }
 
 export async function logoutController(request: FastifyRequest, reply: FastifyReply) {
