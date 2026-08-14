@@ -90,7 +90,11 @@ function normalizeStatus(status: BackendDailyLoginStatus): DailyLoginStatus {
 }
 
 export async function getDailyLoginStatus() {
-  const status = await apiRequest<BackendDailyLoginStatus>('/api/daily-login/status')
+  const status = await apiRequest<BackendDailyLoginStatus>('/api/daily-login/status', {
+    body: {},
+    csrf: true,
+    method: 'POST',
+  })
 
   return normalizeStatus(status)
 }

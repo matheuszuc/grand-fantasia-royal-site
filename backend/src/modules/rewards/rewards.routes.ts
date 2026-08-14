@@ -21,10 +21,10 @@ export async function rewardsRoutes(app: FastifyInstance) {
     },
     getRewardScaleStatusController
   );
-  app.get(
+  app.post(
     "/scale",
     {
-      preHandler: [requireAllowedOrigin, requireRewardScaleEnabled]
+      preHandler: [requireAllowedOrigin, requireRewardScaleEnabled, requireJsonContentType, requireCsrf]
     },
     getRewardScaleController
   );

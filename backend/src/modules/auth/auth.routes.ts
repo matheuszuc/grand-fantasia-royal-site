@@ -48,7 +48,7 @@ export async function authRoutes(app: FastifyInstance) {
     },
     logoutController
   );
-  app.get(
+  app.post(
     "/csrf",
     {
       preHandler: [requireAllowedOrigin]
@@ -69,7 +69,13 @@ export async function authRoutes(app: FastifyInstance) {
     },
     resendVerificationController
   );
-  app.get("/verify-email", verifyEmailController);
+  app.post(
+    "/verify-email",
+    {
+      preHandler: [requireAllowedOrigin, requireJsonContentType, emailVerificationRateLimit]
+    },
+    verifyEmailController
+  );
   app.post(
     "/verify-email-code",
     {

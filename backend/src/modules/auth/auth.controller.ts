@@ -5,7 +5,6 @@ import {
   sessionCookieName
 } from "../../config/cookies.js";
 import { authService, isChallengeResult } from "./auth.service.js";
-import { battlePassService } from "../battle-pass/battle-pass.service.js";
 import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
@@ -94,7 +93,7 @@ export async function resendVerificationController(
 }
 
 export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
-  const result = await authService.verifyEmail(request.query, getRequestInfo(request));
+  const result = await authService.verifyEmail(request.body, getRequestInfo(request));
 
   reply.send(result);
 }
@@ -136,10 +135,6 @@ export async function csrfController(request: FastifyRequest, reply: FastifyRepl
 export async function getMeController(request: FastifyRequest, reply: FastifyReply) {
   const sessionToken = request.cookies[sessionCookieName];
   const user = await authService.getCurrentUser(sessionToken, getRequestInfo(request));
-
-  battlePassService.registerSiteVisit(user.id).catch((error) => {
-    request.log.debug({ error }, "Battle Pass site visit XP skipped");
-  });
 
   reply.send({ user });
 }

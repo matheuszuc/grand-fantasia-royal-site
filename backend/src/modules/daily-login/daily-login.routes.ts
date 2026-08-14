@@ -17,10 +17,10 @@ export async function dailyLoginRoutes(app: FastifyInstance) {
     },
     postDailyLoginVisitController
   );
-  app.get(
+  app.post(
     "/status",
     {
-      preHandler: [requireAllowedOrigin]
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
     },
     getDailyLoginStatusController
   );

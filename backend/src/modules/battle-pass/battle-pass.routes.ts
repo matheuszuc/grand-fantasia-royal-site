@@ -13,10 +13,10 @@ import {
 } from "./battle-pass.controller.js";
 
 export async function battlePassRoutes(app: FastifyInstance) {
-  app.get(
+  app.post(
     "/status",
     {
-      preHandler: [requireAllowedOrigin]
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
     },
     getBattlePassStatusController
   );

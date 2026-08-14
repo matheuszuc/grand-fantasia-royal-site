@@ -162,6 +162,11 @@ export async function listCurrentUserOrders(page = 1, limit = 20) {
 export async function getCurrentUserOrderStatus(orderNumber: string) {
   const response = await apiRequest<OrderStatusResponse>(
     `/orders/${encodeURIComponent(orderNumber)}/status`,
+    {
+      body: {},
+      csrf: true,
+      method: 'POST',
+    },
   )
 
   return response.order
