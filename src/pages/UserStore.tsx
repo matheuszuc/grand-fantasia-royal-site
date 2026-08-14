@@ -349,7 +349,7 @@ export default function UserStore() {
   )
 
   if (isPanelRoute) {
-    return <AuthenticatedLayout>{content}</AuthenticatedLayout>
+    return <AuthenticatedLayout subtitle="">{content}</AuthenticatedLayout>
   }
 
   return content
