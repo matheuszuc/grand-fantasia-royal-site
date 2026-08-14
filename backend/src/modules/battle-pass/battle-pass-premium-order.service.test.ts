@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import test from "node:test";
+import test, { after, beforeEach } from "node:test";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { interPixService } from "../payments/providers/inter/inter-pix.service.js";
@@ -20,6 +21,15 @@ function stubMethod<T extends object, K extends keyof T>(target: T, method: K, i
 
 const USER_ID = "10000000-0000-0000-0000-000000000001";
 const SEASON_ID = "20000000-0000-0000-0000-000000000001";
+const originalPremiumEnabled = env.BATTLE_PASS_PREMIUM_ENABLED;
+
+beforeEach(() => {
+  env.BATTLE_PASS_PREMIUM_ENABLED = true;
+});
+
+after(() => {
+  env.BATTLE_PASS_PREMIUM_ENABLED = originalPremiumEnabled;
+});
 
 type Row = Record<string, any>;
 
@@ -344,6 +354,26 @@ test("compra do Passe Premium cria pedido pendente com cobranca Pix do Inter", a
   }
 });
 
+test("compra do Passe Premium e bloqueada quando a flag esta desativada", async () => {
+  const db = buildFakeDb();
+  env.BATTLE_PASS_PREMIUM_ENABLED = false;
+
+  try {
+    await assert.rejects(
+      battlePassService.createPremiumOrder({
+        userId: USER_ID,
+        idempotencyKey: `test-premium-order:${randomUUID()}`,
+        requestInfo: baseRequestInfo()
+      }),
+      (error: any) =>
+        error.statusCode === 404 && error.code === "BATTLE_PASS_PREMIUM_DISABLED"
+    );
+    assert.equal(db.orders.length, 0);
+  } finally {
+    db.restore();
+  }
+});
+
 test("compra do Passe Premium e bloqueada sem conta do jogo vinculada", async () => {
   const db = buildFakeDb();
   db.setLinkedGfAccount(null);
@@ -454,6 +484,7 @@ test("webhook duplicado de um pedido Premium nao cria entitlement duplicado (ide
 
 test("apos compra do Premium, resgate retroativo de nivel ja alcancado funciona (sem checagem temporal)", async () => {
   const db = buildFakeDb();
+  env.BATTLE_PASS_PREMIUM_ENABLED = false;
   db.entitlements.push({
     id: randomUUID(),
     userId: USER_ID,

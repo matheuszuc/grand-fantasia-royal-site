@@ -9,7 +9,10 @@ import {
 } from '../features/daily-login/dailyLoginApi'
 import DailyRewardCard from '../features/daily-login/components/DailyRewardCard'
 import type { DailyRewardState } from '../features/daily-login/types/dailyLoginTypes'
-import { connectDiscord } from '../features/integrations/discordIntegrationApi'
+import {
+  connectDiscord,
+  getDiscordConnectionResultMessage,
+} from '../features/integrations/discordIntegrationApi'
 import { useTranslation } from '../i18n'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, getApiErrorMessage } from '../services/api'
@@ -71,7 +74,7 @@ export default function UserDailyLogin() {
 
     if (!result) return
 
-    setMessage(result === 'connected' ? t.integrations.connectedSuccess : t.integrations.connectError)
+    setMessage(getDiscordConnectionResultMessage(result, t.integrations))
     navigate('/painel/login-diario', { replace: true })
   }, [navigate, searchParams, t])
 

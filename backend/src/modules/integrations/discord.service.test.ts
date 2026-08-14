@@ -144,7 +144,10 @@ test("a Discord linked to another user is rejected", async () => {
 
   await assert.rejects(
     service.link("site-user-1", profile),
-    (error) => error instanceof AppError && error.code === "DISCORD_ALREADY_LINKED"
+    (error) =>
+      error instanceof AppError &&
+      error.code === "DISCORD_ALREADY_LINKED" &&
+      error.message === "Este Discord ja esta conectado a outra conta do site."
   );
 });
 

@@ -220,6 +220,7 @@ const enUS: Translations = {
     connectedSuccess: 'Discord account connected successfully.',
     disconnectedSuccess: 'Discord account disconnected.',
     connectError: 'Error connecting Discord.',
+    discordAlreadyLinked: 'This Discord account is already connected to another site account.',
     disconnectConfirm: 'Do you want to disconnect your Discord account?',
     loading: 'Loading integrations...',
   },

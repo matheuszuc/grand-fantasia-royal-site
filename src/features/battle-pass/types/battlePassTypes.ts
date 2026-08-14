@@ -68,6 +68,7 @@ export type BattlePassStatus = {
   }
   progress: BattlePassProgress
   premiumActive: boolean
+  premiumPurchaseEnabled: boolean
   catalog: {
     complete: boolean
     expectedFree: number

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { Prisma } from "@prisma/client";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
@@ -1009,6 +1010,14 @@ export class BattlePassService {
     idempotencyKey: string;
     requestInfo: AuditRequestInfo & { method?: string; path?: string };
   }) {
+    if (!env.BATTLE_PASS_PREMIUM_ENABLED) {
+      throw new AppError(
+        404,
+        "BATTLE_PASS_PREMIUM_DISABLED",
+        "Passe Premium indisponivel durante o beta."
+      );
+    }
+
     const { userId, idempotencyKey, requestInfo } = input;
     const season = await ensureCurrentBattlePassSeasonTx(prisma);
 
@@ -1582,6 +1591,7 @@ export class BattlePassService {
     const discordLinked = hasBattlePassDiscordRequirement(user?.discordUserId);
     const started = Boolean(progress);
     const premiumActive = entitlement?.status === "ACTIVE";
+    const premiumVisible = env.BATTLE_PASS_PREMIUM_ENABLED || premiumActive;
     const gameAccountLinked = Boolean(linkedAccount);
     const progressSummary = calculateBattlePassProgress(progress?.currentXp ?? 0);
 
@@ -1604,6 +1614,7 @@ export class BattlePassService {
         startedAt: progress?.startedAt.toISOString() ?? null
       },
       premiumActive,
+      premiumPurchaseEnabled: env.BATTLE_PASS_PREMIUM_ENABLED,
       catalog,
       rewardsFree: this.serializeRewards(rewards, "FREE", itemsById, claimMap, {
         discordLinked,
@@ -1612,13 +1623,15 @@ export class BattlePassService {
         premiumActive,
         gameAccountLinked
       }),
-      rewardsPremium: this.serializeRewards(rewards, "PREMIUM", itemsById, claimMap, {
-        discordLinked,
-        started,
-        currentLevel: progressSummary.currentLevel,
-        premiumActive,
-        gameAccountLinked
-      })
+      rewardsPremium: premiumVisible
+        ? this.serializeRewards(rewards, "PREMIUM", itemsById, claimMap, {
+            discordLinked,
+            started,
+            currentLevel: progressSummary.currentLevel,
+            premiumActive,
+            gameAccountLinked
+          })
+        : []
     };
   }
 

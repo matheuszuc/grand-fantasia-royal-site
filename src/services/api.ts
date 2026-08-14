@@ -54,6 +54,7 @@ const friendlyMessagesByCode: Record<string, string> = {
   DAILY_LOGIN_REWARD_NOT_CONFIGURED: 'A recompensa do Login Diario ainda nao esta configurada.',
   BATTLE_PASS_NOT_STARTED: 'Passe ainda nao iniciado.',
   BATTLE_PASS_PREMIUM_ORDER_UNAVAILABLE: 'Compra Premium do Passe ainda nao esta configurada.',
+  BATTLE_PASS_PREMIUM_DISABLED: 'Passe Premium indisponivel durante o beta.',
   BATTLE_PASS_PREMIUM_REQUIRED: 'Premium necessario para esta recompensa.',
   BATTLE_PASS_REWARD_LOCKED: 'Recompensa bloqueada.',
   DISCORD_ALREADY_LINKED: 'Esta conta Discord ja esta vinculada a outro usuario.',
