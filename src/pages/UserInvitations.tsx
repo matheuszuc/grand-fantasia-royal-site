@@ -34,7 +34,6 @@ export default function UserInvitations() {
         <section className={styles.panelCard}>
           <p className={styles.kicker}>Seu link exclusivo</p>
           <h3>Convide novos jogadores</h3>
-          <p>O link não revela seu usuário e não entrega recompensas automaticamente.</p>
           {message && <p role="status">{message}</p>}
           {invitation && (
             <input aria-label="Link de convite" readOnly value={invitation.invitationUrl} />

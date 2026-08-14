@@ -48,7 +48,7 @@ export default function AppRoutes() {
         <Route path="/wiki/:id" element={<WikiRoyalItem />} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
-        <Route path="/escala" element={<RewardScaleRoute><UserRewardScale /></RewardScaleRoute>} />
+        <Route path="/escala" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
         <Route path="/loja" element={<UserStore />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
