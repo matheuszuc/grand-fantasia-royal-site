@@ -29,7 +29,7 @@ export default function UserInvitations() {
   }
 
   return (
-    <AuthenticatedLayout title="Convites" subtitle="Compartilhe um código opaco e acompanhe a validação com a administração.">
+    <AuthenticatedLayout title="Convites" subtitle="">
       <main className={styles.page}>
         <section className={styles.panelCard}>
           <p className={styles.kicker}>Seu link exclusivo</p>
