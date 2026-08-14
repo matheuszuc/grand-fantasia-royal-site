@@ -68,7 +68,12 @@ export class InvitationsService {
     const activityDateKey = previousDateKey(getSaoPauloDateKey(now));
     const activityDate = toDatabaseDate(activityDateKey);
     const invitations = await prisma.invitation.findMany({
-      where: { invited: { gameAccounts: { some: { status: "linked" } } } },
+      where: {
+        invited: {
+          status: "active",
+          gameAccounts: { some: { status: "linked" } }
+        }
+      },
       include: {
         invited: {
           select: {
@@ -161,11 +166,12 @@ export class InvitationsService {
 
   async getAdminSummary() {
     const inviters = await prisma.invitationCode.findMany({
-      where: { invitations: { some: {} } },
+      where: { invitations: { some: { invited: { status: "active" } } } },
       orderBy: { createdAt: "asc" },
       include: {
         inviter: { select: { id: true, name: true } },
         invitations: {
+          where: { invited: { status: "active" } },
           orderBy: { createdAt: "asc" },
           include: {
             invited: { select: { id: true, name: true } },
