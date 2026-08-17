@@ -193,6 +193,19 @@ export default function UserBattlePass() {
     return t.battlePass.locked
   }
 
+  if (status?.available === false) {
+    return (
+      <AuthenticatedLayout hideHeader title={t.battlePass.title} subtitle={t.battlePass.layoutSubtitle}>
+        <main className="battle-pass-page">
+          <section className="battle-pass-blocker" role="status">
+            <h1>{t.battlePass.title}</h1>
+            <p>{t.battlePass.maintenance}</p>
+          </section>
+        </main>
+      </AuthenticatedLayout>
+    )
+  }
+
   return (
     <AuthenticatedLayout hideHeader title={t.battlePass.title} subtitle={t.battlePass.layoutSubtitle}>
       <main className="battle-pass-page">

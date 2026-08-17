@@ -420,6 +420,7 @@ const enUS: Translations = {
     premiumUnavailable: 'Premium purchase is not configured yet.',
     premiumProviderUnavailable: 'We could not process the payment right now. Please try again later.',
     catalogIncomplete: 'Battle Pass catalog is incomplete.',
+    maintenance: 'The Battle Pass is under maintenance. Please come back soon.',
     tabsLabel: 'Battle Pass tracks',
     freeTab: 'Free',
     premiumTab: 'Premium',

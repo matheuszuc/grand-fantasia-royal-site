@@ -152,7 +152,7 @@ export type Translations = {
     currentLevel: string; levelXp: string; levelLabel: string
     premiumTitle: string; premiumText: string; activatePremium: string
     premiumDemoMessage: string; premiumActive: string; premiumPending: string
-    premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; tabsLabel: string
+    premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; maintenance: string; tabsLabel: string
     freeTab: string; premiumTab: string; claim: string; claimSuccess: string
     claimError: string; loading: string; retry: string
     connectDiscordTitle: string; connectDiscordText: string; connectDiscord: string
@@ -638,6 +638,7 @@ const ptBR: Translations = {
     premiumUnavailable: 'Compra Premium ainda nao esta configurada.',
     premiumProviderUnavailable: 'Nao foi possivel processar o pagamento no momento. Tente novamente mais tarde.',
     catalogIncomplete: 'Catalogo do Passe de Batalha incompleto.',
+    maintenance: 'O Passe de Batalha esta em manutencao. Volte em breve.',
     tabsLabel: 'Trilhas do Passe de Batalha',
     freeTab: 'Gratuito',
     premiumTab: 'Premium',

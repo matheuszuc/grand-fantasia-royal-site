@@ -12,7 +12,8 @@ import {
   deleteBattlePassRewardSlotBodySchema,
   replaceBattlePassRewardsBodySchema,
   upsertBattlePassRewardSlotBodySchema,
-  updateBattlePassRewardBodySchema
+  updateBattlePassRewardBodySchema,
+  updateBattlePassVisibilityBodySchema
 } from "./battle-pass.schemas.js";
 import { battlePassService } from "./battle-pass.service.js";
 import { BATTLE_PASS_TOTAL_LEVELS } from "./battle-pass.logic.js";
@@ -59,6 +60,7 @@ function serializeSeason(
     startsAt: Date;
     endsAt: Date;
     status: string;
+    isPubliclyVisible: boolean;
     rewards: Array<{
       id: string;
       level: number;
@@ -98,6 +100,7 @@ function serializeSeason(
       startsAt: season.startsAt,
       endsAt: season.endsAt,
       status: season.status,
+      isPubliclyVisible: season.isPubliclyVisible,
       maxLevel: BATTLE_PASS_TOTAL_LEVELS
     },
     levels,
@@ -123,6 +126,27 @@ export async function getBattlePassCatalogController(
   reply: FastifyReply
 ) {
   reply.send(await battlePassService.getCurrentBattlePassCatalog());
+}
+
+export async function postCurrentBattlePassVisibilityController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = updateBattlePassVisibilityBodySchema.parse(request.body ?? {});
+  const audit = getRequestAuditData(request);
+
+  const season = await battlePassService.updateCurrentSeasonVisibility({
+    isPubliclyVisible: body.isPubliclyVisible,
+    audit
+  });
+
+  reply.send({
+    ok: true,
+    season: {
+      id: season.id,
+      isPubliclyVisible: season.isPubliclyVisible
+    }
+  });
 }
 
 export async function putCurrentBattlePassRewardsController(

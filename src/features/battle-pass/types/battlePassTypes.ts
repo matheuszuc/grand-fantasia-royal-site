@@ -53,6 +53,7 @@ export type BattlePassProgress = {
 }
 
 export type BattlePassStatus = {
+  available: boolean
   season: {
     id: string
     year: number
