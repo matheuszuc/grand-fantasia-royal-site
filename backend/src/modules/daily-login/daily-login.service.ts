@@ -268,9 +268,43 @@ export class DailyLoginService {
           }
         });
 
+        let nextCycle: typeof cycle | null = null;
+        if (input.day === DAILY_LOGIN_TOTAL_DAYS) {
+          const completedCycle = await tx.dailyLoginCycle.update({
+            where: { id: cycle.id },
+            data: { completedAt: now }
+          });
+          nextCycle = await tx.dailyLoginCycle.create({
+            data: {
+              userId: input.userId,
+              seasonId: season.id,
+              cycleNumber: completedCycle.cycleNumber + 1,
+              currentDay: 1,
+              lastVisitDate: toDatabaseDate(getSaoPauloDateKey(now))
+            }
+          });
+
+          await recordPaymentAudit(tx, {
+            actorType: "system",
+            eventType: "DAILY_LOGIN_CYCLE_RESTARTED",
+            entityType: "daily_login_cycle",
+            entityId: nextCycle.id,
+            userId: input.userId,
+            success: true,
+            metadata: {
+              seasonId: season.id,
+              completedCycleId: cycle.id,
+              completedCycleNumber: completedCycle.cycleNumber,
+              nextCycleNumber: nextCycle.cycleNumber,
+              currentDay: nextCycle.currentDay
+            }
+          });
+        }
+
         return {
           claim: claimWithDelivery,
-          gameDelivery
+          gameDelivery,
+          cycleRestarted: Boolean(nextCycle)
         };
       });
 
@@ -284,6 +318,7 @@ export class DailyLoginService {
           day: result.claim.day,
           claimedAt: result.claim.claimedAt.toISOString()
         },
+        cycleRestarted: result.cycleRestarted,
         status: await this.getStatus(input.userId)
       };
     } catch (error) {
@@ -300,17 +335,32 @@ export class DailyLoginService {
   }
 
   private async getOrCreateCycleTx(tx: DailyLoginTx, userId: string, seasonId: string) {
-    return tx.dailyLoginCycle.upsert({
+    // Serializa a descoberta/criacao do ciclo para que requisicoes concorrentes
+    // nunca tentem abrir dois ciclos ativos para o mesmo usuario e temporada.
+    await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+
+    const activeCycle = await tx.dailyLoginCycle.findFirst({
       where: {
-        userId_seasonId: {
-          userId,
-          seasonId
-        }
-      },
-      update: {},
-      create: {
         userId,
         seasonId,
+        completedAt: null
+      },
+      orderBy: { cycleNumber: "desc" }
+    });
+
+    if (activeCycle) return activeCycle;
+
+    const latestCycle = await tx.dailyLoginCycle.findFirst({
+      where: { userId, seasonId },
+      orderBy: { cycleNumber: "desc" },
+      select: { cycleNumber: true }
+    });
+
+    return tx.dailyLoginCycle.create({
+      data: {
+        userId,
+        seasonId,
+        cycleNumber: (latestCycle?.cycleNumber ?? 0) + 1,
         currentDay: 0
       }
     });

@@ -736,8 +736,10 @@ model DailyLoginCycle {
   id            String    @id @default(uuid()) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
   seasonId      String    @map("season_id") @db.Uuid
+  cycleNumber   Int       @default(1) @map("cycle_number")
   currentDay    Int       @default(0) @map("current_day")
   lastVisitDate DateTime? @map("last_visit_date") @db.Date
+  completedAt   DateTime? @map("completed_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
@@ -745,7 +747,8 @@ model DailyLoginCycle {
   season DailyLoginSeason  @relation(fields: [seasonId], references: [id], onDelete: Restrict)
   claims DailyLoginClaim[]
 
-  @@unique([userId, seasonId])
+  @@unique([userId, seasonId, cycleNumber])
+  @@index([userId, seasonId, completedAt])
   @@index([seasonId, currentDay])
   @@map("daily_login_cycles")
 }
