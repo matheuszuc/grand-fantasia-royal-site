@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CastleSilhouette, LandingActions, Starfield } from '../components/landing'
+import Footer from '../components/layout/Footer'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { BRAND } from '../config/brand'
 import { useAuth } from '../contexts/AuthContext'
@@ -56,7 +57,7 @@ export default function LandingPage() {
       </section>
 
       <HomeDiscordContent />
-      <footer className={styles.footer}>{`\u00a9 ${BRAND.name}`}</footer>
+      <Footer />
     </main>
   )
 }

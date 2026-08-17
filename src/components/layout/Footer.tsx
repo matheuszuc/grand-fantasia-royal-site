@@ -14,8 +14,8 @@ export default function Footer() {
         <nav className="gfr-footer-nav" aria-label="Links institucionais">
           <Link to="/download">Download</Link>
           <Link to="/hall-da-fama">Hall da Fama</Link>
-          <Link to="/terms">Termos de Uso</Link>
-          <Link to="/privacy">Política de Privacidade</Link>
+          <Link to="/termos">Termos de Uso</Link>
+          <Link to="/privacidade">Política de Privacidade</Link>
           <a href={supportDiscordUrl} rel="noopener noreferrer" target="_blank"><RoyalIcon name="discord" size="sm" />Discord</a>
         </nav>
       </div>

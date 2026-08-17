@@ -70,6 +70,7 @@ export const authApi = {
         name: payload.username,
         email: payload.email,
         password: payload.password,
+        termsAccepted: payload.terms,
         recaptchaToken: payload.recaptchaToken,
         invitationCode: payload.invitationCode || undefined,
       },
