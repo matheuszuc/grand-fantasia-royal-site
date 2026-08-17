@@ -420,6 +420,7 @@ const es: Translations = {
     premiumUnavailable: 'La compra Premium aun no esta configurada.',
     premiumProviderUnavailable: 'No se pudo procesar el pago en este momento. Intenta de nuevo mas tarde.',
     catalogIncomplete: 'Catalogo del Pase de Batalla incompleto.',
+    maintenance: 'El Pase de Batalla esta en mantenimiento. Vuelve pronto.',
     tabsLabel: 'Rutas del Pase de Batalla',
     freeTab: 'Gratis',
     premiumTab: 'Premium',

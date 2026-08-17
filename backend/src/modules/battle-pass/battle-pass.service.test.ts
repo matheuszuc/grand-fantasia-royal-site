@@ -163,3 +163,43 @@ test("grantBattlePassXp: ainda respeita o teto TOTAL da temporada (2500 XP / 25 
     db.restore();
   }
 });
+
+test("getStatus: temporada oculta retorna indisponibilidade sem consultar progresso ou catalogo", async () => {
+  const restoreTransaction = stubPrismaMethod(
+    prisma,
+    "$transaction",
+    (async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as unknown as typeof prisma.$transaction
+  );
+  const restoreSeasonUpsert = stubPrismaMethod(
+    prisma.battlePassSeason,
+    "upsert",
+    (async () => ({
+      id: SEASON_ID,
+      year: 2026,
+      month: 8,
+      status: "ACTIVE",
+      isPubliclyVisible: false,
+      startsAt: new Date("2026-08-01T03:00:00.000Z"),
+      endsAt: new Date("2026-09-01T03:00:00.000Z")
+    })) as unknown as typeof prisma.battlePassSeason.upsert
+  );
+  const originalFindProgress = prisma.battlePassProgress.findUnique;
+  let progressQueries = 0;
+  prisma.battlePassProgress.findUnique = (async () => {
+    progressQueries += 1;
+    return null;
+  }) as unknown as typeof prisma.battlePassProgress.findUnique;
+
+  try {
+    const status = await battlePassService.getStatus(USER_ID);
+
+    assert.equal(status.available, false);
+    assert.deepEqual(status.rewardsFree, []);
+    assert.deepEqual(status.rewardsPremium, []);
+    assert.equal(progressQueries, 0);
+  } finally {
+    prisma.battlePassProgress.findUnique = originalFindProgress;
+    restoreSeasonUpsert();
+    restoreTransaction();
+  }
+});

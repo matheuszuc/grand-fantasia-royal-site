@@ -79,6 +79,7 @@ type BattlePassSeasonWithRewards = {
   startsAt: Date;
   endsAt: Date;
   status: string;
+  isPubliclyVisible: boolean;
   rewards: Array<{
     id: string;
     level: number;
@@ -270,6 +271,7 @@ export class BattlePassService {
           year: season.year,
           month: season.month,
           status: season.status,
+          isPubliclyVisible: season.isPubliclyVisible,
           startsAt: season.startsAt.toISOString(),
           endsAt: season.endsAt.toISOString(),
           maxLevel: BATTLE_PASS_TOTAL_LEVELS
@@ -277,6 +279,41 @@ export class BattlePassService {
         levels: this.buildCatalogLevels(rewards, itemsById),
         integrity: this.buildCatalogHealth(rewards)
       };
+    });
+  }
+
+  async updateCurrentSeasonVisibility(input: {
+    isPubliclyVisible: boolean;
+    audit: BattlePassAdminAuditData;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const current = await this.resolveCurrentActiveSeasonTx(tx);
+      const season = await tx.battlePassSeason.update({
+        where: { id: current.id },
+        data: { isPubliclyVisible: input.isPubliclyVisible }
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          adminId: input.audit.adminId,
+          ip: input.audit.ip,
+          userAgent: Array.isArray(input.audit.userAgent)
+            ? input.audit.userAgent.join(", ")
+            : input.audit.userAgent,
+          action: "ADMIN_BATTLE_PASS_VISIBILITY_UPDATED",
+          targetType: "battle_pass_season",
+          targetId: season.id,
+          metadata: {
+            origin: input.audit.origin,
+            path: input.audit.path,
+            apiKeyId: input.audit.apiKeyId,
+            scope: input.audit.scope,
+            isPubliclyVisible: season.isPubliclyVisible
+          }
+        }
+      });
+
+      return season;
     });
   }
 
@@ -626,6 +663,44 @@ export class BattlePassService {
   async getStatus(userId: string) {
     return prisma.$transaction(async (tx) => {
       const season = await ensureCurrentBattlePassSeasonTx(tx);
+      if (season.isPubliclyVisible === false) {
+        return {
+          available: false as const,
+          season: {
+            id: season.id,
+            year: season.year,
+            month: season.month,
+            startsAt: season.startsAt.toISOString(),
+            endsAt: season.endsAt.toISOString()
+          },
+          started: false,
+          requirements: {
+            discordLinked: false,
+            gameAccountLinked: false,
+            battlePassStarted: false
+          },
+          progress: {
+            ...calculateBattlePassProgress(0),
+            startedAt: null
+          },
+          premiumActive: false,
+          premiumPurchaseEnabled: false,
+          catalog: {
+            complete: false,
+            expectedFree: BATTLE_PASS_TOTAL_LEVELS,
+            expectedPremium: BATTLE_PASS_TOTAL_LEVELS,
+            freeCount: 0,
+            premiumCount: 0,
+            missingFreeLevels: [],
+            missingPremiumLevels: [],
+            duplicateSlots: [],
+            invalidRewards: [],
+            outOfRangeRewards: []
+          },
+          rewardsFree: [],
+          rewardsPremium: []
+        };
+      }
       const progress = await tx.battlePassProgress.findUnique({
         where: {
           userId_seasonId: {
@@ -643,6 +718,7 @@ export class BattlePassService {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
       const season = await ensureCurrentBattlePassSeasonTx(tx, now);
+      this.assertPubliclyAvailable(season);
 
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -679,6 +755,8 @@ export class BattlePassService {
   }
 
   async registerSiteVisit(userId: string) {
+    const season = await ensureCurrentBattlePassSeasonTx(prisma);
+    this.assertPubliclyAvailable(season);
     const todayKey = getSaoPauloDateKey();
 
     return this.grantBattlePassXp({
@@ -815,6 +893,7 @@ export class BattlePassService {
       const result = await prisma.$transaction(async (tx) => {
         const now = new Date();
         const season = await ensureCurrentBattlePassSeasonTx(tx, now);
+        this.assertPubliclyAvailable(season);
         let progress = await tx.battlePassProgress.findUnique({
           where: {
             userId_seasonId: {
@@ -1020,6 +1099,7 @@ export class BattlePassService {
 
     const { userId, idempotencyKey, requestInfo } = input;
     const season = await ensureCurrentBattlePassSeasonTx(prisma);
+    this.assertPubliclyAvailable(season);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -1384,6 +1464,16 @@ export class BattlePassService {
     return seasons[0]!;
   }
 
+  private assertPubliclyAvailable(season: { isPubliclyVisible?: boolean }) {
+    if (season.isPubliclyVisible === false) {
+      throw new AppError(
+        503,
+        "BATTLE_PASS_UNAVAILABLE",
+        "O Passe de Batalha esta em manutencao. Volte em breve."
+      );
+    }
+  }
+
   private async getCatalogHealthTx(tx: BattlePassTx, seasonId: string): Promise<BattlePassCatalogHealth> {
     const rewards = await tx.battlePassReward.findMany({
       where: { seasonId },
@@ -1596,6 +1686,7 @@ export class BattlePassService {
     const progressSummary = calculateBattlePassProgress(progress?.currentXp ?? 0);
 
     return {
+      available: true as const,
       season: {
         id: season.id,
         year: season.year,
