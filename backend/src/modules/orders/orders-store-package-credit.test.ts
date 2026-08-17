@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { prisma } from "../../database/prisma.js";
 import { authService } from "../auth/auth.service.js";
-import { interPixService } from "../payments/providers/inter/inter-pix.service.js";
+import { wooviPixService } from "../payments/providers/woovi/woovi-pix.service.js";
 import { ordersService } from "./orders.service.js";
 
 test("compra de pacote com bonus credita o coinAmount TOTAL (base + bonus), nao o valor base isolado", async () => {
@@ -32,8 +32,8 @@ test("compra de pacote com bonus credita o coinAmount TOTAL (base + bonus), nao 
 
   const getCurrentUser = mock.method(authService, "getCurrentUser", async () => user);
   const requireVerifiedUser = mock.method(authService, "requireVerifiedUser", async () => {});
-  const createPixCharge = mock.method(interPixService, "createPixCharge", async () => ({
-    provider: "inter" as const,
+  const createPixCharge = mock.method(wooviPixService, "createPixCharge", async () => ({
+    provider: "woovi" as const,
     providerPaymentId: `test-provider-${randomUUID()}`,
     providerTransactionId: null,
     txid: randomUUID().replace(/-/g, "").slice(0, 35),

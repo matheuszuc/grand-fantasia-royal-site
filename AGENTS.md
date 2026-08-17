@@ -10,7 +10,7 @@ para servidor privado de Grand Fantasia.
 Frontend: React + Vite + TypeScript + Tailwind CSS
 Backend: Fastify + TypeScript + Prisma + PostgreSQL
 Auth: sessão httpOnly segura (cookie opaco, sem JWT)
-Pagamento: Asaas Pix (único método aceito)
+Pagamento: Woovi/OpenPix (Pix, único método aceito)
 E-mail: Resend
 Captcha: Google reCAPTCHA v2
 
@@ -22,7 +22,7 @@ Captcha: Google reCAPTCHA v2
 - reCAPTCHA no login e registro
 - Painel do usuário (dashboard, saldo, histórico)
 - Loja de Unicoin com pacotes configuráveis
-- Pagamento Pix via Asaas com webhook server-to-server
+- Pagamento Pix via Woovi com webhook HMAC server-to-server
 - Idempotência de pagamento e entrega (FOR UPDATE + unique constraints)
 - Escala de Recompensas com ciclos, carry-over e resgate
 - Integração com banco do jogo GF (gf_ms + gf_ls)
@@ -44,8 +44,8 @@ Captcha: Google reCAPTCHA v2
 - Não alterar thresholds da escala de recompensas.
 - Não adicionar ações de escrita no painel admin.
 - Não alterar fluxo de webhook, idempotência ou aprovação de pagamento.
-- O provider de pagamento é SOMENTE Asaas Pix. Mercado Pago,
-  Banco Inter e OpenPix NÃO são usados.
+- O provider ativo para novas cobranças é SOMENTE Woovi Pix. Asaas e
+  Banco Inter são apenas valores históricos legíveis para auditoria.
 - Role ADMIN só pode ser atribuída via script:
   npm run admin:promote -- email@exemplo.com
 - GAME_DELIVERY_ENABLED=false em staging. Somente true em produção
@@ -53,7 +53,7 @@ Captcha: Google reCAPTCHA v2
 
 ## Pendências conhecidas antes de produção
 
-- Coletar CPF/CNPJ do usuário para criação de customer no Asaas
-  (campo payerCpfCnpj em CreatePixPaymentInput já existe)
+- Configurar WOOVI_APP_ID e WOOVI_WEBHOOK_HMAC_SECRET e validar o fluxo
+  manualmente com credenciais reais da Woovi
 - Configurar domínio verificado no Resend (EMAIL_FROM com domínio próprio)
 - Registrar domínio de produção no Google reCAPTCHA
