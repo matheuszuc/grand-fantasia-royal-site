@@ -1,11 +1,11 @@
-export type PaymentProviderName = "inter";
+export type PaymentProviderName = "woovi";
 
 /**
  * Historical stored-payment provider values. "asaas" is no longer a live
  * integration (removed) but old rows in the Payment table may still carry
  * it, so callers reading/displaying historical data should accept it.
  */
-export type StoredPaymentProviderName = PaymentProviderName | "asaas";
+export type StoredPaymentProviderName = PaymentProviderName | "inter" | "asaas";
 
 export type NormalizedPaymentStatus =
   | "pending"

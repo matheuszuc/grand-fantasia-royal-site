@@ -78,6 +78,36 @@ describe("finance calculations", () => {
 });
 
 describe("finance transaction serialization", () => {
+  it("mantem pedido historico do Inter legivel para auditoria financeira", () => {
+    const mapped = mapFinanceTransaction({
+      id: "payment-inter-history",
+      orderId: "order-inter-history",
+      status: "approved",
+      provider: "inter",
+      providerPaymentId: "inter-historical-txid",
+      amountCents: 2500,
+      currency: "BRL",
+      approvedAt: new Date("2026-07-01T03:00:00.000Z"),
+      refundedAt: null,
+      createdAt: new Date("2026-07-01T02:59:00.000Z"),
+      updatedAt: new Date("2026-07-01T03:00:00.000Z"),
+      order: {
+        id: "order-inter-history",
+        orderNumber: "SU-INTER-1",
+        amountCents: 2500,
+        currency: "BRL",
+        status: "paid",
+        paidAt: new Date("2026-07-01T03:00:00.000Z"),
+        user: { id: "user-id", name: "Jogador", email: "jogador@example.com" },
+        ...royalCoinOrder
+      }
+    });
+
+    assert.equal(mapped?.provider, "inter");
+    assert.equal(mapped?.externalPaymentId, "inter-historical-txid");
+    assert.equal(mapped?.status, "APPROVED");
+  });
+
   it("retorna transacao normalizada de Royal Coin com pacote e quantidade", () => {
     const mapped = mapFinanceTransaction({
       id: "payment-id",

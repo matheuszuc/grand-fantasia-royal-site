@@ -19,8 +19,6 @@
     "update-game-data": "tsx src/scripts/update-game-data.ts",
     "items:import": "tsx src/scripts/import-items.ts",
     "db:backup:dev": "tsx src/scripts/backup-dev-db.ts",
-    "payments:inter:webhook": "tsx src/scripts/configure-inter-webhook.ts",
-    "payments:inter:reconcile": "tsx src/scripts/reconcile-inter-payments.ts",
     "spells:import": "tsx src/scripts/import-spells.ts",
     "craft:import": "tsx src/scripts/import-craft.ts",
     "enchants:import": "tsx src/scripts/import-enchants.ts",
@@ -39,7 +37,6 @@
     "fastify": "^5.6.2",
     "node-cron": "^4.5.0",
     "pg": "^8.21.0",
-    "qrcode": "^1.5.4",
     "resend": "^6.12.4",
     "validator": "^13.15.35",
     "zod": "^4.4.3"
@@ -47,7 +44,6 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/pg": "^8.20.0",
-    "@types/qrcode": "^1.5.6",
     "@types/validator": "^13.15.10",
     "prisma": "^6.19.0",
     "tsx": "^4.20.6",

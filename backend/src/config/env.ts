@@ -1,5 +1,4 @@
 import { config } from "dotenv";
-import { accessSync, constants as fsConstants } from "node:fs";
 import { z } from "zod";
 
 config();
@@ -108,19 +107,11 @@ const envSchema = z.object({
   // PROIBIDO em producao: o bloco de boot abaixo derruba o startup se isto for
   // true quando NODE_ENV=production. So tem efeito junto com NODE_ENV=development.
   ALLOW_PAYMENT_SIMULATOR: booleanStringSchema.default(false),
-  // Inter Pix e o unico provider de pagamento ativo.
-  INTER_CLIENT_ID: z.string().min(1).optional(),
-  INTER_CLIENT_SECRET: z.string().min(1).optional(),
-  INTER_CERT_PATH: z.string().min(1).optional(),
-  INTER_KEY_PATH: z.string().min(1).optional(),
-  INTER_PIX_KEY: z.string().min(1).optional(),
-  INTER_BASE_URL: z.string().url().default("https://cdpj-sandbox.partners.uatinter.co"),
-  INTER_TOKEN_URL: z.string().url().default("https://cdpj.partners.bancointer.com.br/oauth/v2/token"),
-  INTER_WEBHOOK_URL: z.string().url().optional(),
-  INTER_WEBHOOK_SECRET: z.string().min(16).optional(),
-  INTER_PIX_EXPIRATION_SECONDS: z.coerce.number().int().min(60).max(86400).default(1800),
-  INTER_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
-  INTER_SCOPES: z.string().min(1).default("cob.write cob.read pix.read webhook.write webhook.read"),
+  // Woovi Pix e o unico provider de pagamento ativo. As credenciais sao
+  // opcionais em desenvolvimento/teste para permitir execucao com mocks.
+  WOOVI_APP_ID: z.string().min(1).optional(),
+  WOOVI_BASE_URL: z.string().url().default("https://api.woovi.com"),
+  WOOVI_WEBHOOK_HMAC_SECRET: z.string().min(16).optional(),
   // Liga/desliga a Escala de Recompensas inteira (menu, rotas do frontend e endpoints
   // publicos ficam indisponiveis quando false). Usado para manter a feature totalmente
   // fora do beta (ainda nao existe no lancamento beta, so no lancamento oficial) sem
@@ -262,23 +253,12 @@ if (isProduction) {
 
   {
     const required = [
-      ["INTER_CLIENT_ID", env.INTER_CLIENT_ID],
-      ["INTER_CLIENT_SECRET", env.INTER_CLIENT_SECRET],
-      ["INTER_CERT_PATH", env.INTER_CERT_PATH],
-      ["INTER_KEY_PATH", env.INTER_KEY_PATH],
-      ["INTER_PIX_KEY", env.INTER_PIX_KEY],
-      ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]
+      ["WOOVI_APP_ID", env.WOOVI_APP_ID],
+      ["WOOVI_WEBHOOK_HMAC_SECRET", env.WOOVI_WEBHOOK_HMAC_SECRET]
     ] as const;
     for (const [name, value] of required) if (!value) productionErrors.push(`${name} is required in production`);
-    for (const [name, value] of [["INTER_BASE_URL", env.INTER_BASE_URL], ["INTER_TOKEN_URL", env.INTER_TOKEN_URL], ["INTER_WEBHOOK_URL", env.INTER_WEBHOOK_URL]] as const) {
-      if (value && !value.startsWith("https://")) productionErrors.push(`${name} must use HTTPS in production`);
-    }
-    for (const [name, path] of [["INTER_CERT_PATH", env.INTER_CERT_PATH], ["INTER_KEY_PATH", env.INTER_KEY_PATH]] as const) {
-      if (path) {
-        try { accessSync(path, fsConstants.R_OK); } catch { productionErrors.push(`${name} must point to a readable mounted file`); }
-      }
-    }
-    if (/sandbox|uatinter/i.test(env.INTER_BASE_URL)) productionErrors.push("INTER_BASE_URL must not point to sandbox in production");
+    if (!env.WOOVI_BASE_URL.startsWith("https://")) productionErrors.push("WOOVI_BASE_URL must use HTTPS in production");
+    if (/sandbox/i.test(env.WOOVI_BASE_URL)) productionErrors.push("WOOVI_BASE_URL must not point to sandbox in production");
   }
 
   if (productionErrors.length > 0) {
