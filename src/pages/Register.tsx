@@ -133,7 +133,6 @@ export default function Register() {
 
   const passwordValue = watch('password') ?? ''
   const passwordStatus = getPasswordRuleStatus(passwordValue)
-  const termsAccepted = watch('terms')
   const passwordRules = [
     { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
     { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
@@ -215,19 +214,20 @@ export default function Register() {
 
             <div className={`${formStyles.row} ${formStyles.terms}`}>
               <label>
-                <input id="terms" type="checkbox" {...register('terms')} />
+                <input id="terms" type="checkbox" aria-describedby="terms-error" {...register('terms')} />
                 <span>
-                  {t.register.terms1} <Link to="/terms">{t.register.termsLink}</Link> {t.register.terms2}{' '}
-                  <Link to="/privacy">{t.register.privacyLink}</Link>.
+                  {t.register.terms1}{' '}
+                  <Link rel="noopener noreferrer" target="_blank" to="/termos">{t.register.termsLink}</Link>{' '}
+                  {t.register.terms2}{' '}
+                  <Link rel="noopener noreferrer" target="_blank" to="/privacidade">{t.register.privacyLink}</Link>.
                 </span>
               </label>
             </div>
-            <FormError message={errors.terms?.message} />
+            <div id="terms-error"><FormError message={errors.terms?.message} /></div>
 
             <RoyalButton
               block
               className={formStyles.submitButton}
-              disabled={!termsAccepted}
               isLoading={isSubmitting}
               loadingText={t.register.submitting}
               type="submit"

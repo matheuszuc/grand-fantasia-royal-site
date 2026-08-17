@@ -59,6 +59,7 @@ export class PasswordSynchronizationService {
     gameLogin: string;
     email: string;
     password: string;
+    termsAcceptedAt: Date;
     requestInfo: PasswordSynchronizationRequestInfo;
     invitation?: { invitationCodeId: string; inviterUserId: string } | null;
   }): Promise<User> {
@@ -82,7 +83,8 @@ export class PasswordSynchronizationService {
             passwordHash,
             role: "USER",
             status: "pending_verification",
-            emailVerifiedAt: null
+            emailVerifiedAt: null,
+            termsAcceptedAt: input.termsAcceptedAt
           }
         });
         await tx.pendingGameAccount.create({

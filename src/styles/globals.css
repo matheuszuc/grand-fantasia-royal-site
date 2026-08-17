@@ -480,9 +480,10 @@ button {
 
 .legal-actions {
   display: flex;
+  width: min(100%, 960px);
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 28px;
+  margin: 0 auto 28px;
 }
 
 .legal-actions a {
@@ -521,6 +522,129 @@ button {
   margin: 28px auto 0;
   display: grid;
   gap: 14px;
+}
+
+.legal-document {
+  width: min(100%, 960px);
+  margin: 0 auto;
+  border: 1px solid rgba(215, 168, 74, 0.22);
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.78);
+  padding: clamp(22px, 5vw, 52px);
+  color: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.34);
+}
+
+.legal-document h1,
+.legal-document h2,
+.legal-document h3 {
+  color: #fff;
+  font-family: Cinzel, Georgia, serif;
+  line-height: 1.25;
+  scroll-margin-top: 110px;
+}
+
+.legal-document h1 {
+  margin: 0 0 28px;
+  color: var(--gfr-color-gold-300, #f0d264);
+  font-size: clamp(2rem, 5vw, 3.6rem);
+}
+
+.legal-document h2 {
+  margin: 44px 0 16px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(215, 168, 74, 0.18);
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+}
+
+.legal-document h3 {
+  margin: 30px 0 12px;
+  font-size: 1.12rem;
+}
+
+.legal-document p,
+.legal-document li {
+  line-height: 1.78;
+}
+
+.legal-document p,
+.legal-document ul,
+.legal-document ol,
+.legal-document blockquote,
+.legal-document table {
+  margin: 14px 0 0;
+}
+
+.legal-document ul,
+.legal-document ol {
+  padding-left: 1.5rem;
+}
+
+.legal-document li + li {
+  margin-top: 6px;
+}
+
+.legal-document a {
+  color: #99f6e4;
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-color: rgba(153, 246, 228, 0.42);
+  text-underline-offset: 3px;
+}
+
+.legal-document a:hover {
+  color: var(--gfr-color-gold-300, #f0d264);
+}
+
+.legal-document blockquote {
+  border-left: 4px solid rgba(215, 168, 74, 0.72);
+  border-radius: 0 8px 8px 0;
+  background: rgba(215, 168, 74, 0.08);
+  padding: 14px 18px;
+}
+
+.legal-document blockquote p {
+  margin: 0;
+}
+
+.legal-document code {
+  border: 1px solid rgba(153, 246, 228, 0.18);
+  border-radius: 5px;
+  background: rgba(153, 246, 228, 0.08);
+  padding: 0.12em 0.36em;
+  color: #c7fff5;
+  font-size: 0.9em;
+}
+
+.legal-document table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.legal-document th,
+.legal-document td {
+  min-width: 150px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-document th {
+  background: rgba(215, 168, 74, 0.12);
+  color: #fff;
+}
+
+.legal-pending {
+  display: inline-block;
+  border: 2px solid #ffb84d;
+  border-radius: 6px;
+  background: rgba(255, 138, 0, 0.2);
+  padding: 2px 7px;
+  color: #ffd38a;
+  box-shadow: 0 0 0 4px rgba(255, 138, 0, 0.08);
 }
 
 .download-page {

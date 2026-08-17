@@ -250,6 +250,7 @@ export class AuthService {
     requestInfo: RequestInfo
   ): Promise<AuthenticatedUser | RecaptchaChallengeResult> {
     const parsedInput = registerSchema.parse(input) satisfies RegisterInput;
+    const termsAcceptedAt = new Date();
 
     let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
@@ -308,6 +309,7 @@ export class AuthService {
           gameLogin,
           emailNormalized,
           passwordHash,
+          termsAcceptedAt: termsAcceptedAt.toISOString(),
           invitationCodeId: invitation?.id,
           inviterUserId: invitation?.inviterUserId
         },
@@ -317,7 +319,14 @@ export class AuthService {
       return toChallengeResult(challenge);
     }
 
-    const user = await this.finalizeRegistration(gameLogin, emailNormalized, parsedInput.password, requestInfo, invitation);
+    const user = await this.finalizeRegistration(
+      gameLogin,
+      emailNormalized,
+      parsedInput.password,
+      termsAcceptedAt,
+      requestInfo,
+      invitation
+    );
 
     return getSafeUser(user);
   }
@@ -326,6 +335,7 @@ export class AuthService {
     gameLogin: string,
     emailNormalized: string,
     password: string,
+    termsAcceptedAt: Date,
     requestInfo: RequestInfo,
     invitation: { id: string; inviterUserId: string } | null = null
   ): Promise<User> {
@@ -333,6 +343,7 @@ export class AuthService {
       gameLogin,
       email: emailNormalized,
       password,
+      termsAcceptedAt,
       requestInfo,
       invitation: invitation ? { invitationCodeId: invitation.id, inviterUserId: invitation.inviterUserId } : null
     });
@@ -362,10 +373,22 @@ export class AuthService {
       throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Solicitacao invalida ou expirada.");
     }
 
+    const termsAcceptedAt = new Date(payload.termsAcceptedAt);
+    if (Number.isNaN(termsAcceptedAt.getTime())) {
+      throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Solicitacao invalida ou expirada.");
+    }
+
     const invitation = payload.invitationCodeId && payload.inviterUserId
       ? { id: payload.invitationCodeId, inviterUserId: payload.inviterUserId }
       : null;
-    const user = await this.finalizeRegistration(payload.gameLogin, payload.emailNormalized, password, requestInfo, invitation);
+    const user = await this.finalizeRegistration(
+      payload.gameLogin,
+      payload.emailNormalized,
+      password,
+      termsAcceptedAt,
+      requestInfo,
+      invitation
+    );
 
     return getSafeUser(user);
   }

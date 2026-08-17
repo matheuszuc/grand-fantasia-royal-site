@@ -54,6 +54,9 @@ export const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: gfCompatiblePasswordSchema,
+  termsAccepted: z.literal(true, {
+    error: "Você precisa aceitar os Termos de Uso e a Política de Privacidade."
+  }),
   recaptchaToken: z.string().optional(),
   invitationCode: z.string().trim().max(128).optional()
 });

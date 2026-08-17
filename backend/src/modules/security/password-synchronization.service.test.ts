@@ -27,19 +27,28 @@ test("senha do jogo nunca expõe texto puro no valor persistido", () => {
 test("schemas oficiais compartilham a mesma politica de senha", () => {
   const valid = "Royal@2026";
   const invalid = ["royal2026", "ROYAL2026", "Royal2026", "Royal#2026"];
+  const registration = { name: "player1", email: "player@example.org", termsAccepted: true as const };
 
-  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: valid }).success, true);
+  assert.equal(registerSchema.safeParse({ ...registration, password: valid }).success, true);
   assert.equal(resetPasswordSchema.safeParse({ token: "x".repeat(32), password: valid }).success, true);
   assert.equal(changePasswordSchema.safeParse({ currentPassword: "Old@2026aa", newPassword: valid, confirmPassword: valid }).success, true);
 
   for (const password of invalid) {
-    assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password }).success, false);
+    assert.equal(registerSchema.safeParse({ ...registration, password }).success, false);
   }
 
   const maxLength = "Royal@2026abcdefghij";
   assert.equal(maxLength.length, 20);
-  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: maxLength }).success, true);
-  assert.equal(registerSchema.safeParse({ name: "player1", email: "player@example.org", password: `${maxLength}k` }).success, false);
+  assert.equal(registerSchema.safeParse({ ...registration, password: maxLength }).success, true);
+  assert.equal(registerSchema.safeParse({ ...registration, password: `${maxLength}k` }).success, false);
+});
+
+test("cadastro exige aceite explicito dos termos e da politica", () => {
+  const registration = { name: "player1", email: "player@example.org", password: "Royal@2026" };
+
+  assert.equal(registerSchema.safeParse(registration).success, false);
+  assert.equal(registerSchema.safeParse({ ...registration, termsAccepted: false }).success, false);
+  assert.equal(registerSchema.safeParse({ ...registration, termsAccepted: true }).success, true);
 });
 
 test("nao compensa quando jogo e site sao atualizados", async () => {
@@ -92,6 +101,7 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
     emailVerifiedAt: null
   };
   let encryptedPasswordHash = "";
+  let createdUserData: Record<string, unknown> | undefined;
   let phase: "register" | "verify" = "register";
   const originalTransaction = prisma.$transaction;
   let transactionCalls = 0;
@@ -99,7 +109,12 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
     transactionCalls += 1;
     if (phase === "register") {
       return callback({
-        user: { create: async () => user },
+        user: {
+          create: async (args: { data: Record<string, unknown> }) => {
+            createdUserData = args.data;
+            return user;
+          }
+        },
         pendingGameAccount: {
           create: async (args: { data: { encryptedPasswordHash: string } }) => {
             encryptedPasswordHash = args.data.encryptedPasswordHash;
@@ -132,17 +147,20 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
     gameAccountId: "42"
   }));
   mock.method(securityEventsService, "record", async () => undefined);
+  const termsAcceptedAt = new Date("2026-08-16T12:00:00.000Z");
 
   try {
     const pendingUser = await passwordSynchronizationService.createSynchronizedAccount({
       gameLogin: "player1",
       email: "player@example.org",
       password: "Royal@2026",
+      termsAcceptedAt,
       requestInfo: {}
     });
     assert.equal(pendingUser.status, "pending_verification");
     assert.equal(createGameAccount.mock.callCount(), 0);
     assert.ok(encryptedPasswordHash);
+    assert.equal(createdUserData?.termsAcceptedAt, termsAcceptedAt);
 
     phase = "verify";
     const activeUser = await passwordSynchronizationService.activatePendingGameAccount({
@@ -189,6 +207,7 @@ test("cadastro com codigo valido grava convidador e convidado na mesma transacao
       gameLogin: "guest",
       email: "guest@example.org",
       password: "Royal@2026",
+      termsAcceptedAt: new Date("2026-08-16T12:00:00.000Z"),
       requestInfo: {},
       invitation: {
         invitationCodeId: "00000000-0000-0000-0000-000000000301",
