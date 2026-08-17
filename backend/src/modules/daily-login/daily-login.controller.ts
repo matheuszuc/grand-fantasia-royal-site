@@ -44,6 +44,7 @@ export async function getDailyLoginStatusController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
+  dailyLoginEmptyBodySchema.parse(request.body ?? {});
   const user = await getVerifiedUser(request);
   const status = await dailyLoginService.getStatus(user.id);
 

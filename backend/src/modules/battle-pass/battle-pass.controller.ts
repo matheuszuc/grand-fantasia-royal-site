@@ -310,6 +310,7 @@ export async function getBattlePassStatusController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
+  battlePassEmptyBodySchema.parse(request.body ?? {});
   const user = await getVerifiedUser(request);
   reply.send(await battlePassService.getStatus(user.id));
 }

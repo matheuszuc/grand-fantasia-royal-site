@@ -1,8 +1,12 @@
 import { z } from "zod";
 
-export const rewardTierParamsSchema = z.object({
-  tierCode: z.string().trim().min(1).max(80)
-});
+export const rewardTierParamsSchema = z
+  .object({
+    tierCode: z.string().trim().min(1).max(80)
+  })
+  .strict();
+
+export const rewardScaleEmptyBodySchema = z.object({}).strict();
 
 export const claimRewardTierBodySchema = z
   .object({

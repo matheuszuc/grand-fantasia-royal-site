@@ -10,6 +10,7 @@ import { authService } from "../auth/auth.service.js";
 import { userRewardCycleService } from "./reward-cycle.service.js";
 import {
   claimRewardTierBodySchema,
+  rewardScaleEmptyBodySchema,
   rewardTierParamsSchema
 } from "./rewards.schemas.js";
 
@@ -34,6 +35,7 @@ export async function getRewardScaleController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
+  rewardScaleEmptyBodySchema.parse(request.body ?? {});
   const user = await authService.getCurrentUser(
     request.cookies[sessionCookieName],
     getRequestInfo(request)
