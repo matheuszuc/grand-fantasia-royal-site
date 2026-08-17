@@ -1,0 +1,18 @@
+[Unit]
+Description=GF Royal Discord Content Mirror
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gfroyal
+WorkingDirectory=/opt/gf-royal-discord-content-bot
+EnvironmentFile=/opt/gf-royal-discord-content-bot/.env
+ExecStart=/usr/bin/node /opt/gf-royal-discord-content-bot/src/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

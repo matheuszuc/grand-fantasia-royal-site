@@ -1,0 +1,28 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
+export class CheckpointStore {
+  constructor(file) {
+    this.file = file;
+    this.data = {};
+  }
+
+  async load() {
+    try {
+      this.data = JSON.parse(await readFile(this.file, "utf8"));
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+      this.data = {};
+    }
+  }
+
+  get(channelId) { return this.data[channelId] ?? null; }
+
+  async set(channelId, messageId) {
+    this.data[channelId] = messageId;
+    await mkdir(dirname(this.file), { recursive: true });
+    const temporary = `${this.file}.tmp`;
+    await writeFile(temporary, `${JSON.stringify(this.data, null, 2)}\n`, "utf8");
+    await rename(temporary, this.file);
+  }
+}

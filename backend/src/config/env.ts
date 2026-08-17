@@ -95,6 +95,7 @@ const envSchema = z.object({
   // timing-safe equal contra o header Authorization: Bearer <secret>. Em dev pode ficar
   // ausente (endpoint responde 503 SERVICE_UNAVAILABLE); em prod e obrigatorio.
   BATTLE_PASS_WEBHOOK_SECRET: z.string().min(16).optional(),
+  DISCORD_CONTENT_WEBHOOK_SECRET: z.string().min(16).optional(),
   // Cron de vitorias de Arena: intervalo entre execucoes. Expressao node-cron.
   // Padrao a cada 10 minutos. Se vazio, o cron nao e registrado.
   BATTLE_PASS_ARENA_CRON_EXPRESSION: z.string().default("*/10 * * * *"),
@@ -251,6 +252,9 @@ if (isProduction) {
   // o endpoint fecha para todo mundo (503) e o watcher nunca consegue entregar eventos.
   if (!env.BATTLE_PASS_WEBHOOK_SECRET) {
     productionErrors.push("BATTLE_PASS_WEBHOOK_SECRET is required in production");
+  }
+  if (!env.DISCORD_CONTENT_WEBHOOK_SECRET) {
+    productionErrors.push("DISCORD_CONTENT_WEBHOOK_SECRET is required in production");
   }
   if (!env.PENDING_GAME_ACCOUNT_ENCRYPTION_KEY) {
     productionErrors.push("PENDING_GAME_ACCOUNT_ENCRYPTION_KEY is required in production");

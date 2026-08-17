@@ -16,6 +16,7 @@ import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
 import { missionWebhookRoutes } from "./modules/battle-pass/mission-webhook.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
+import { discordContentPublicRoutes, discordContentWebhookRoutes } from "./modules/discord-content/discord-content.routes.js";
 import { adminDiscordRoutes } from "./modules/integrations/admin-discord.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
 import { adminInvitationRoutes, invitationRoutes } from "./modules/invitations/invitations.routes.js";
@@ -104,6 +105,10 @@ export async function buildApp() {
   });
   await app.register(discordIntegrationRoutes, {
     prefix: "/api/integrations/discord"
+  });
+  await app.register(discordContentPublicRoutes);
+  await app.register(discordContentWebhookRoutes, {
+    prefix: "/webhooks"
   });
   await app.register(invitationRoutes, { prefix: "/api/invitations" });
   await app.register(adminInvitationRoutes, { prefix: "/admin/invitations" });

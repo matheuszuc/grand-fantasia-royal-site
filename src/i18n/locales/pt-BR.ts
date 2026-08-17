@@ -62,7 +62,7 @@ export type Translations = {
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; rewards: string; dailyLogin: string
-      battlePass: string; integrations: string; wiki: string; support: string
+      battlePass: string; integrations: string; news: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -215,6 +215,10 @@ export type Translations = {
     introFeatures: Array<{ title: string; text: string }>
     newsEyebrow: string; newsTitle: string; newsSubtitle: string; newsPlaceholderAction: string
     newsItems: Array<{ category: string; date: string; title: string; summary: string }>
+    newsReadDiscord: string; newsLoading: string; newsEmpty: string; newsLoadError: string
+    newsPrevious: string; newsNext: string; newsPage: string; announcementLabel: string; eventLabel: string
+    videosEyebrow: string; videosTitle: string; videosSubtitle: string; videoPrevious: string; videoNext: string
+    videosEmpty: string; videosLoading: string; videosLoadError: string
     downloadEyebrow: string; downloadTitle: string; downloadText: string; downloadCta: string; discordCta: string
     classesEyebrow: string; classesTitle: string; classesSubtitle: string; classSelectorLabel: string; classSelectorItemLabel: string
     rewardsEyebrow: string; rewardsTitle: string; rewardsText: string; rewardsTrackLabel: string
@@ -391,6 +395,7 @@ const ptBR: Translations = {
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
       integrations: 'Integracoes',
+      news: 'Noticias',
       wiki: 'Wiki Royal',
       support: 'Suporte',
     },
@@ -829,13 +834,30 @@ const ptBR: Translations = {
     ],
     newsEyebrow: 'Noticias e eventos',
     newsTitle: 'Atualizacoes em destaque',
-    newsSubtitle: 'Blocos provisorios preparados para futuros comunicados oficiais, sem depender de novas APIs.',
+    newsSubtitle: 'Anuncios e eventos oficiais publicados pela equipe no Discord.',
     newsPlaceholderAction: 'Conteudo provisorio',
     newsItems: [
       { category: 'Comunicado', date: 'Em breve', title: 'Espaco para anuncio oficial', summary: 'Card reservado para noticias reais do servidor quando a comunicacao oficial for definida.' },
       { category: 'Evento', date: 'Em breve', title: 'Espaco para evento futuro', summary: 'Estrutura visual pronta para divulgar eventos sem inventar recompensas ou datas.' },
       { category: 'Guia', date: 'Em breve', title: 'Espaco para guia de jogadores', summary: 'Area preparada para orientar novos jogadores sobre download, conta e primeiros passos.' },
     ],
+    newsReadDiscord: 'Ler mais no Discord',
+    newsLoading: 'Carregando noticias...',
+    newsEmpty: 'Nenhuma noticia publicada neste idioma ainda.',
+    newsLoadError: 'Nao foi possivel carregar as noticias.',
+    newsPrevious: 'Pagina anterior',
+    newsNext: 'Proxima pagina',
+    newsPage: 'Pagina',
+    announcementLabel: 'Anuncio',
+    eventLabel: 'Evento',
+    videosEyebrow: 'Comunidade em video',
+    videosTitle: 'Videos do GF Royal',
+    videosSubtitle: 'Assista aos videos e divulgacoes publicados pela equipe.',
+    videoPrevious: 'Video anterior',
+    videoNext: 'Proximo video',
+    videosEmpty: 'Nenhum video publicado ainda.',
+    videosLoading: 'Carregando videos...',
+    videosLoadError: 'Nao foi possivel carregar os videos.',
     downloadEyebrow: 'Comece agora',
     downloadTitle: 'Baixe o cliente e entre no mundo Royal',
     downloadText: 'A rota de download existente continua sendo a fonte oficial para acessar o cliente e os espelhos configurados.',
