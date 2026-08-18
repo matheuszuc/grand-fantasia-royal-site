@@ -5,7 +5,7 @@ import test, { after, beforeEach } from "node:test";
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
-import { interPixService } from "../payments/providers/inter/inter-pix.service.js";
+import { wooviPixService } from "../payments/providers/woovi/woovi-pix.service.js";
 import { battlePassService } from "./battle-pass.service.js";
 
 // Prisma Client v6 model delegates are lazily-bound Proxies, not plain data
@@ -316,10 +316,10 @@ function baseRequestInfo() {
   };
 }
 
-test("compra do Passe Premium cria pedido pendente com cobranca Pix do Inter", async () => {
+test("compra do Passe Premium cria pedido pendente com cobranca Pix da Woovi", async () => {
   const db = buildFakeDb();
-  const restorePix = stubMethod(interPixService, "createPixCharge", (async (input: any) => ({
-    provider: "inter",
+  const restorePix = stubMethod(wooviPixService, "createPixCharge", (async (input: any) => ({
+    provider: "woovi",
     providerPaymentId: "prov-1",
     providerTransactionId: "txn-1",
     txid: "txid-1",
@@ -344,7 +344,7 @@ test("compra do Passe Premium cria pedido pendente com cobranca Pix do Inter", a
     assert.equal(result.statusCode, 201);
     assert.equal(result.body.order.rewardType, "BATTLE_PASS_PREMIUM");
     assert.equal(result.body.order.amountCents, 5000);
-    assert.equal(result.body.payment.provider, "inter");
+    assert.equal(result.body.payment.provider, "woovi");
     assert.equal(result.body.pix.pixCopiaECola, "00020126...copia-cola");
     assert.equal(db.orders.length, 1);
     assert.equal(db.orders[0]!.metadata.battlePassSeasonId, SEASON_ID);
@@ -419,8 +419,8 @@ test("compra do Passe Premium e bloqueada quando ja existe entitlement ACTIVE", 
 
 test("webhook duplicado de um pedido Premium nao cria entitlement duplicado (idempotente)", async () => {
   const db = buildFakeDb();
-  const restorePix = stubMethod(interPixService, "createPixCharge", (async (input: any) => ({
-    provider: "inter",
+  const restorePix = stubMethod(wooviPixService, "createPixCharge", (async (input: any) => ({
+    provider: "woovi",
     providerPaymentId: "prov-2",
     providerTransactionId: "txn-2",
     txid: "txid-2",

@@ -28,7 +28,7 @@ import {
 import { devPaymentsRoutes } from "./modules/dev/dev-payments.routes.js";
 import { adminGameRoutes } from "./modules/game-delivery/admin-game.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
-import { interWebhookRoutes } from "./modules/payments/inter-webhook.routes.js";
+import { wooviWebhookRoutes } from "./modules/payments/woovi-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
 import { adminOrdersRoutes } from "./modules/orders/admin-orders.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
@@ -151,7 +151,7 @@ export async function buildApp() {
   await app.register(ordersRoutes, {
     prefix: "/orders"
   });
-  await app.register(interWebhookRoutes, {
+  await app.register(wooviWebhookRoutes, {
     prefix: "/webhooks"
   });
   if (isPaymentSimulatorEnabled) {

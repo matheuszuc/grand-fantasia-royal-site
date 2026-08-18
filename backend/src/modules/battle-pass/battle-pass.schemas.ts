@@ -81,6 +81,12 @@ export const deleteBattlePassRewardSlotBodySchema = z
 
 export const battlePassEmptyBodySchema = z.object({}).strict();
 
+export const updateBattlePassVisibilityBodySchema = z
+  .object({
+    isPubliclyVisible: z.boolean()
+  })
+  .strict();
+
 export const battlePassClaimBodySchema = z
   .object({
     level: z.number().int().min(1).max(BATTLE_PASS_TOTAL_LEVELS),

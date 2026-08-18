@@ -25,18 +25,16 @@ import { useTranslation } from '../i18n'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError } from '../services/api'
 
-// Codes the backend throws when the Pix provider (Inter) itself is
+// Codes the backend throws when the active Pix provider itself is
 // misconfigured or unreachable — a temporary infrastructure failure, not the
 // purchase feature being unavailable. Kept separate from premiumUnavailable
 // so users aren't told the feature is disabled when it's actually working.
 const PAYMENT_PROVIDER_ERROR_CODES = new Set([
   'PAYMENT_PROVIDER_UNAVAILABLE',
-  'INTER_NOT_CONFIGURED',
-  'INTER_AUTH_FAILED',
-  'INTER_CERTIFICATE_ERROR',
-  'INTER_TIMEOUT',
-  'INTER_CHARGE_CREATION_FAILED',
-  'INTER_RATE_LIMITED',
+  'WOOVI_NOT_CONFIGURED',
+  'WOOVI_TIMEOUT',
+  'WOOVI_CHARGE_CREATION_FAILED',
+  'WOOVI_RATE_LIMITED',
   'SERVICE_UNAVAILABLE',
 ])
 
@@ -191,6 +189,19 @@ export default function UserBattlePass() {
     if (reward.claimBlockedReason === 'premium-required') return t.battlePass.premiumRequired
     if (reward.claimBlockedReason === 'game-account-required') return t.battlePass.gameAccountRequired
     return t.battlePass.locked
+  }
+
+  if (status?.available === false) {
+    return (
+      <AuthenticatedLayout hideHeader title={t.battlePass.title} subtitle={t.battlePass.layoutSubtitle}>
+        <main className="battle-pass-page">
+          <section className="battle-pass-blocker" role="status">
+            <h1>{t.battlePass.title}</h1>
+            <p>{t.battlePass.maintenance}</p>
+          </section>
+        </main>
+      </AuthenticatedLayout>
+    )
   }
 
   return (

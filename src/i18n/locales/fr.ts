@@ -425,6 +425,7 @@ const fr: Translations = {
     premiumUnavailable: 'L achat Premium n est pas encore configure.',
     premiumProviderUnavailable: 'Impossible de traiter le paiement pour le moment. Veuillez reessayer plus tard.',
     catalogIncomplete: 'Catalogue du Passe de Bataille incomplet.',
+    maintenance: 'Le Passe de Bataille est en maintenance. Revenez bientot.',
     tabsLabel: 'Pistes du Passe de Bataille',
     freeTab: 'Gratuit',
     premiumTab: 'Premium',

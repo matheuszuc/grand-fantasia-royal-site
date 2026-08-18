@@ -26,7 +26,7 @@ export default function AdminOrders() {
     <AdminFilterBar clearLabel={a.clearFilters} onClear={clear} onSubmit={apply} submitLabel={a.applyFilters}>
       <AdminField label={a.searchLabel}><input onChange={(e) => setDraft({ ...draft, search: e.target.value })} placeholder={a.orderSearchPlaceholder} value={draft.search} /></AdminField>
       <AdminField label={a.orderStatusLabel}><select onChange={(e) => setDraft({ ...draft, status: e.target.value })} value={draft.status}><option value="">{a.allLabel}</option>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></AdminField>
-      <AdminField label={a.providerLabel}><input onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="inter ou asaas" value={draft.provider} /></AdminField>
+      <AdminField label={a.providerLabel}><input onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="ex.: woovi" value={draft.provider} /></AdminField>
       <AdminField label={a.dateFromLabel}><input onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} type="date" value={draft.dateFrom} /></AdminField>
       <AdminField label={a.dateToLabel}><input onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} type="date" value={draft.dateTo} /></AdminField>
     </AdminFilterBar>

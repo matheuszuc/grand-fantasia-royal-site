@@ -192,6 +192,94 @@ test("rota de catalogo rejeita API key sem scope battle_pass", async () => {
   }
 });
 
+test("Life Admin Tool alterna a visibilidade publica da temporada atual", async () => {
+  const seasonId = "22222222-2222-4222-8222-222222222222";
+  const findActiveBySecret = mock.method(
+    adminApiKeyService,
+    "findActiveBySecret",
+    async () => battlePassApiKey
+  );
+  const touchLastUsed = mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+  const updateVisibility = mock.method(
+    battlePassService,
+    "updateCurrentSeasonVisibility",
+    async (input: { isPubliclyVisible: boolean }) => ({
+      id: seasonId,
+      year: 2026,
+      month: 8,
+      status: "ACTIVE",
+      isPubliclyVisible: input.isPubliclyVisible,
+      startsAt: new Date("2026-08-01T03:00:00.000Z"),
+      endsAt: new Date("2026-09-01T03:00:00.000Z"),
+      createdAt: new Date("2026-08-01T03:00:00.000Z"),
+      updatedAt: new Date("2026-08-01T03:00:00.000Z")
+    })
+  );
+  const app = await buildApp();
+
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/admin/battle-pass/seasons/current/visibility",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-api-key": "suk_test"
+      },
+      payload: { isPubliclyVisible: false }
+    });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.season.id, seasonId);
+    assert.equal(body.season.isPubliclyVisible, false);
+    assert.equal(updateVisibility.mock.callCount(), 1);
+    assert.equal(updateVisibility.mock.calls[0]?.arguments[0].isPubliclyVisible, false);
+    assert.equal(findActiveBySecret.mock.callCount(), 1);
+    assert.equal(touchLastUsed.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
+test("toggle de visibilidade rejeita campos desconhecidos", async () => {
+  const findActiveBySecret = mock.method(
+    adminApiKeyService,
+    "findActiveBySecret",
+    async () => battlePassApiKey
+  );
+  const touchLastUsed = mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+  const updateVisibility = mock.method(
+    battlePassService,
+    "updateCurrentSeasonVisibility",
+    async () => {
+      throw new Error("nao deveria ser chamado");
+    }
+  );
+  const app = await buildApp();
+
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/admin/battle-pass/seasons/current/visibility",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-api-key": "suk_test"
+      },
+      payload: { isPubliclyVisible: false, status: "CLOSED" }
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(updateVisibility.mock.callCount(), 0);
+    assert.equal(findActiveBySecret.mock.callCount(), 1);
+    assert.equal(touchLastUsed.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
 test("rota granular da Tool atualiza somente a recompensa informada", async () => {
   const rewardId = "11111111-1111-4111-8111-111111111111";
   const seasonId = "22222222-2222-4222-8222-222222222222";
