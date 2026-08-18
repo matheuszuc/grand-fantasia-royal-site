@@ -52,6 +52,16 @@ export type BattlefieldCareerSnapshotRow = {
   mvp_count: number;
 };
 
+export type ActiveRankingCharacterRow = {
+  character_id: number;
+  player_name: string;
+  player_class: number;
+  join_count: number;
+  win_count: number;
+  lose_count: number;
+  mvp_count: number;
+};
+
 export type CharacterActivityRow = {
   accountName: string;
   characterName: string | null;
@@ -111,6 +121,31 @@ export class GfDatabaseService {
           mvp_count
         FROM battlefield_career
       `
+    );
+
+    return result.rows;
+  }
+
+  // Fonte primaria do Ranking Royal: todo personagem ativo do jogo. battlefield_career
+  // e opcional porque o personagem pode nunca ter entrado na arena. O join fica no
+  // proprio gf_gs; o baseline mora no banco do site e e combinado no servico de ranking.
+  async getActiveRankingCharacters(search: string | null) {
+    const result = await this.getStatsPool().query<ActiveRankingCharacterRow>(
+      `
+        SELECT
+          pc.id AS character_id,
+          pc.given_name AS player_name,
+          COALESCE(bc.player_class, 0) AS player_class,
+          COALESCE(bc.join_count, 0) AS join_count,
+          COALESCE(bc.win_count, 0) AS win_count,
+          COALESCE(bc.lose_count, 0) AS lose_count,
+          COALESCE(bc.mvp_count, 0) AS mvp_count
+        FROM player_characters pc
+        LEFT JOIN battlefield_career bc ON bc.player_name = pc.given_name
+        WHERE pc.deleted_time = 0
+          AND ($1::text IS NULL OR pc.given_name ILIKE '%' || $1 || '%')
+      `,
+      [search]
     );
 
     return result.rows;

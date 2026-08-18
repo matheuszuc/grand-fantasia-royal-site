@@ -7,6 +7,7 @@ import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.
 import { adminWriteRateLimit, rankingRateLimit } from "../security/rate-limit.js";
 import {
   getAdminChampionsController,
+  getAdminRankingHistoryController,
   getMonthlyMvpRankingController,
   getMvpRankingController,
   postAdminSnapshotRankingController
@@ -44,17 +45,23 @@ export async function adminRankingRoutes(app: FastifyInstance) {
   );
 
   // Disparo manual do fechamento mensal do ranking. Acessado SOMENTE pela ferramenta
-  // externa via API key (X-Admin-Api-Key, scope "ranking_snapshot"), sem cookie/CSRF/
+  // externa via API key (X-Admin-Api-Key, scope "ranking_reset"), sem cookie/CSRF/
   // Origin. Exige confirmationCode no corpo e respeita o rate limit de escrita admin.
   app.post(
-    "/snapshot",
+    "/reset-season",
     {
       preHandler: [
-        requireAdminToolAuth("ranking_snapshot"),
+        requireAdminToolAuth("ranking_reset"),
         adminWriteRateLimit,
         requireJsonContentType
       ]
     },
     postAdminSnapshotRankingController
+  );
+
+  app.get(
+    "/history",
+    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    getAdminRankingHistoryController
   );
 }

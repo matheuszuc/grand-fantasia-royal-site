@@ -10,8 +10,6 @@ export default function HallDaFama() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [entries, setEntries] = useState<RankingEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  // false quando o snapshot mensal ainda nao existe (cron nao rodou no dia 4).
-  const [available, setAvailable] = useState(true)
 
   // Debounce de 300ms: evita disparar uma requisicao a cada tecla digitada.
   useEffect(() => {
@@ -26,12 +24,10 @@ export default function HallDaFama() {
     getMonthlyMvpRanking(debouncedSearch)
       .then((result) => {
         if (!active) return
-        setAvailable(result.available)
         setEntries(result.ranking)
       })
       .catch(() => {
         if (!active) return
-        setAvailable(true)
         setEntries([])
       })
       .finally(() => {
@@ -96,10 +92,6 @@ export default function HallDaFama() {
         <section className="hall-content" aria-live="polite">
           {isLoading ? (
             <p className="hall-status">{tr.loading}</p>
-          ) : !available ? (
-            <p className="hall-status">{tr.monthlyUnavailable}</p>
-          ) : entries.length === 0 ? (
-            <p className="hall-status">{tr.empty}</p>
           ) : (
             <div className="hall-rankings">
               <section className="hall-ranking-section hall-ranking-royal" aria-labelledby="ranking-royal-title">

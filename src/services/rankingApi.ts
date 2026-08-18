@@ -15,7 +15,7 @@ type RankingResponse = {
 }
 
 export type MonthlyRankingResult = {
-  // false quando ainda nao ha snapshot do ciclo (cron nao rodou no dia 4).
+  // Mantido por compatibilidade; a season atual fica sempre disponivel.
   available: boolean
   ranking: RankingEntry[]
 }

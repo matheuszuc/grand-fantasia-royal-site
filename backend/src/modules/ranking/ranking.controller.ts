@@ -1,10 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
-import { prisma } from "../../database/prisma.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
-import { runMonthlyRankingJob } from "./ranking-cron.service.js";
 import { rankingService } from "./ranking.service.js";
+import { rankingSeasonService } from "./ranking-season.service.js";
 
 // Corpo do disparo manual do snapshot mensal. confirmationCode: mesma protecao dos
 // demais endpoints admin sensiveis (validado contra ADMIN_RESET_CONFIRMATION_CODE).
@@ -89,16 +88,13 @@ export async function postAdminSnapshotRankingController(
   const body = snapshotRankingBodySchema.parse(request.body);
   assertResetConfirmationCode(body.confirmationCode);
 
-  await runMonthlyRankingJob();
-
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
-  const players = await prisma.rankingMonthlySnapshot.count({
-    where: { snapshotMonth: month, snapshotYear: year }
+  const result = await rankingSeasonService.resetRankingSeason({
+    source: "manual",
+    initiatedBy: request.adminActor?.userId
   });
+  reply.send({ reset: result });
+}
 
-  reply.send({
-    snapshot: { month, year, players }
-  });
+export async function getAdminRankingHistoryController(_request: FastifyRequest, reply: FastifyReply) {
+  reply.send({ seasons: await rankingSeasonService.getHistory() });
 }

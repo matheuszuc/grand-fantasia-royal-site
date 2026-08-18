@@ -329,7 +329,7 @@ export const replaceRewardScaleConfigBodySchema = z
 
 // Escopos validos de uma API key. "*" = acesso a todas as rotas da ferramenta.
 // reward_scale: acoes da Escala de Recompensas (POST /admin/rewards/*).
-// ranking_snapshot: dispara o fechamento mensal do ranking (POST /admin/ranking/snapshot).
+// ranking_reset: fecha a season e reinicia o baseline do Ranking Royal.
 // revenue_dashboard: leitura do faturamento mensal (GET /admin/dashboard/revenue).
 // battle_pass: leitura e edicao do catalogo mensal do Passe de Batalha.
 // game_delivery: acoes manuais de entrega no jogo (POST /admin/game/credit-ap e
@@ -347,7 +347,7 @@ export const replaceRewardScaleConfigBodySchema = z
 // desconexao do fluxo self-service (DiscordIntegrationService.disconnect).
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
-  "ranking_snapshot",
+  "ranking_reset",
   "revenue_dashboard",
   "battle_pass",
   "game_delivery",
