@@ -849,6 +849,39 @@ button {
   color: #fcd34d;
 }
 
+.hall-rankings { display: grid; gap: 24px; }
+.hall-ranking-section { border: 1px solid rgba(255,255,255,.16); border-radius: 16px; overflow: hidden; background: rgba(2,6,23,.72); }
+.hall-ranking-royal { border-color: rgba(252,211,77,.72); background: linear-gradient(135deg, rgba(97,61,13,.55), rgba(9,21,42,.94) 42%, rgba(2,6,23,.9)); box-shadow: 0 0 32px rgba(215,168,62,.12), inset 0 1px 0 rgba(255,242,180,.32); }
+.hall-ranking-header { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.hall-ranking-header h2 { margin: 0; color: #fff; font-size: clamp(1.35rem,3vw,2rem); }
+.hall-ranking-header p { margin: 4px 0 0; color: rgba(255,255,255,.7); }
+.hall-ranking-kicker { color: #fcd34d !important; font-size: .72rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.hall-ranking-crown { display: grid; flex: 0 0 auto; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(252,211,77,.72); border-radius: 50%; color: #fde68a; font-size: 1.7rem; background: rgba(111,75,18,.36); box-shadow: 0 0 20px rgba(252,211,77,.18); }
+.hall-ranking-ascent { border-color: rgba(147,197,253,.45); color: #bfdbfe; background: rgba(30,64,175,.2); box-shadow: none; }
+.hall-ranking-list { display: grid; }
+.hall-ranking-row { display: grid; grid-template-columns: 54px minmax(130px,1fr) auto; align-items: center; gap: 16px; min-height: 72px; padding: 12px 22px; border-top: 1px solid rgba(255,255,255,.08); }
+.hall-ranking-row:first-child { border-top: 0; }
+.hall-ranking-row-royal:nth-child(-n+3) { background: linear-gradient(90deg, rgba(252,211,77,.13), transparent 72%); }
+.hall-ranking-position { color: #99f6e4; font-size: 1.05rem; font-weight: 900; }
+.hall-ranking-row-royal .hall-ranking-position { color: #fde68a; }
+.hall-ranking-player { display: grid; gap: 3px; min-width: 0; }
+.hall-ranking-player strong { overflow: hidden; color: #fff; text-overflow: ellipsis; white-space: nowrap; }
+.hall-ranking-player span { color: rgba(255,255,255,.58); font-size: .82rem; }
+.hall-ranking-stats { display: grid; grid-template-columns: repeat(4, minmax(44px,auto)); gap: 16px; margin: 0; text-align: right; }
+.hall-ranking-stats div { display: grid; gap: 2px; }
+.hall-ranking-stats dt { color: rgba(255,255,255,.48); font-size: .67rem; font-weight: 800; text-transform: uppercase; }
+.hall-ranking-stats dd { margin: 0; color: #fff; font-size: .9rem; font-weight: 700; }
+.hall-ranking-row-royal .hall-ranking-stats div:first-child dd { color: #fde68a; }
+.hall-ranking-vacant { color: rgba(255,255,255,.4); font-style: italic; }
+.hall-ranking-row.is-vacant { grid-template-columns: 54px 1fr; opacity: .72; }
+
+@media (max-width: 620px) {
+  .hall-ranking-header, .hall-ranking-row { padding-left: 14px; padding-right: 14px; }
+  .hall-ranking-row { grid-template-columns: 42px minmax(0,1fr); gap: 10px; }
+  .hall-ranking-stats { grid-column: 2; grid-template-columns: repeat(4,1fr); gap: 6px; text-align: left; }
+  .hall-ranking-row.is-vacant { grid-template-columns: 42px 1fr; }
+}
+
 /* ── Admin Campeoes ───────────────────────────────── */
 .champions-filters {
   display: flex;

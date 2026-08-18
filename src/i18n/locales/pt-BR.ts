@@ -11,6 +11,7 @@ export type Translations = {
     colPosition: string; colClass: string; colPlayer: string
     colPoints: string; mvpLabel: string; colWins: string; colLosses: string
     tabGeneral: string; tabMonthly: string; monthlyUnavailable: string
+    royalTitle: string; royalSubtitle: string; ascensionTitle: string; ascensionSubtitle: string; vacantPosition: string
   }
   auth: {
     email: string; emailPlaceholder: string; password: string
@@ -266,6 +267,11 @@ const ptBR: Translations = {
     tabGeneral: 'Ranking Geral',
     tabMonthly: 'Ranking do Mês',
     monthlyUnavailable: 'O ranking mensal estará disponível após o dia 4 de cada mês.',
+    royalTitle: 'Ranking Royal',
+    royalSubtitle: 'A elite da arena nesta temporada.',
+    ascensionTitle: 'Ascensão',
+    ascensionSubtitle: 'Guerreiros próximos de conquistar o Ranking Royal.',
+    vacantPosition: 'Posição aguardando desafiante',
   },
 
   auth: {

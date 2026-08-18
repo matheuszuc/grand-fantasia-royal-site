@@ -44,6 +44,29 @@ export default function HallDaFama() {
   }, [debouncedSearch])
 
   const tr = t.hallOfFame
+  const royalEntries = Array.from({ length: 10 }, (_, index) => ({
+    position: index + 1,
+    entry: entries.find((entry) => entry.position === index + 1),
+  }))
+  const ascensionEntries = Array.from({ length: 10 }, (_, index) => ({
+    position: index + 11,
+    entry: entries.find((entry) => entry.position === index + 11),
+  }))
+
+  const renderRankingRow = (position: number, entry: RankingEntry | undefined, variant: 'royal' | 'ascension') => (
+    <article key={position} className={`hall-ranking-row hall-ranking-row-${variant}${entry ? '' : ' is-vacant'}`}>
+      <span className="hall-ranking-position">#{position}</span>
+      {entry ? <>
+        <div className="hall-ranking-player"><strong>{entry.playerName}</strong><span>{entry.className}</span></div>
+        <dl className="hall-ranking-stats">
+          <div><dt>{tr.colPoints}</dt><dd>{formatAmount(entry.points)}</dd></div>
+          <div><dt>{tr.mvpLabel}</dt><dd>{formatAmount(entry.mvpCount)}</dd></div>
+          <div><dt>{tr.colWins}</dt><dd>{formatAmount(entry.winCount)}</dd></div>
+          <div><dt>{tr.colLosses}</dt><dd>{formatAmount(entry.loseCount)}</dd></div>
+        </dl>
+      </> : <span className="hall-ranking-vacant">{tr.vacantPosition}</span>}
+    </article>
+  )
 
   return (
     <PublicLayout>
@@ -78,33 +101,22 @@ export default function HallDaFama() {
           ) : entries.length === 0 ? (
             <p className="hall-status">{tr.empty}</p>
           ) : (
-            <div className="hall-table-wrapper">
-              <table className="admin-table hall-table">
-                <thead>
-                  <tr>
-                    <th>{tr.colPosition}</th>
-                    <th>{tr.colClass}</th>
-                    <th>{tr.colPlayer}</th>
-                    <th>{tr.colPoints}</th>
-                    <th>{tr.mvpLabel}</th>
-                    <th>{tr.colWins}</th>
-                    <th>{tr.colLosses}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr key={`${entry.position}-${entry.playerName}`}>
-                      <td className="hall-position">{entry.position}</td>
-                      <td>{entry.className}</td>
-                      <td className="hall-player">{entry.playerName}</td>
-                      <td className="hall-points">{formatAmount(entry.points)}</td>
-                      <td>{formatAmount(entry.mvpCount)}</td>
-                      <td>{formatAmount(entry.winCount)}</td>
-                      <td>{formatAmount(entry.loseCount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="hall-rankings">
+              <section className="hall-ranking-section hall-ranking-royal" aria-labelledby="ranking-royal-title">
+                <header className="hall-ranking-header">
+                  <span className="hall-ranking-crown" aria-hidden="true">♛</span>
+                  <div><p className="hall-ranking-kicker">Top 10</p><h2 id="ranking-royal-title">{tr.royalTitle}</h2><p>{tr.royalSubtitle}</p></div>
+                </header>
+                <div className="hall-ranking-list">{royalEntries.map(({ position, entry }) => renderRankingRow(position, entry, 'royal'))}</div>
+              </section>
+
+              <section className="hall-ranking-section hall-ranking-ascension" aria-labelledby="ranking-ascension-title">
+                <header className="hall-ranking-header">
+                  <span className="hall-ranking-crown hall-ranking-ascent" aria-hidden="true">↑</span>
+                  <div><p className="hall-ranking-kicker">11–20</p><h2 id="ranking-ascension-title">{tr.ascensionTitle}</h2><p>{tr.ascensionSubtitle}</p></div>
+                </header>
+                <div className="hall-ranking-list">{ascensionEntries.map(({ position, entry }) => renderRankingRow(position, entry, 'ascension'))}</div>
+              </section>
             </div>
           )}
         </section>
