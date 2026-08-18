@@ -44,53 +44,6 @@
     linear-gradient(115deg, rgba(255, 255, 255, 0.025), transparent 28% 72%, rgba(201, 162, 39, 0.035));
 }
 
-.navbar {
-  position: absolute;
-  top: max(18px, env(safe-area-inset-top));
-  left: 50%;
-  z-index: 3;
-  display: flex;
-  max-width: calc(100% - 28px);
-  transform: translateX(-50%);
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 2vw, 22px);
-  border: 1px solid rgba(201, 162, 39, 0.2);
-  border-radius: 999px;
-  background: rgba(5, 7, 16, 0.38);
-  padding: 9px 14px;
-  backdrop-filter: blur(12px);
-}
-
-.navbar a {
-  color: rgba(237, 227, 203, 0.78);
-  font-family: Cinzel, Georgia, serif;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  text-transform: uppercase;
-  transition: color 160ms ease;
-  white-space: nowrap;
-}
-
-.navbar a:hover,
-.navbar a:focus-visible {
-  color: var(--gold-bright);
-}
-
-.languageSwitcher {
-  position: relative;
-}
-
-.languageSwitcher button {
-  min-height: 30px;
-  border: 1px solid rgba(111, 214, 232, 0.28);
-  border-radius: 999px;
-  background: rgba(19, 26, 58, 0.68);
-  color: var(--parchment);
-}
-
 .starfield {
   position: absolute;
   inset: 0;
@@ -373,15 +326,6 @@
   }
 
   .hero { padding: max(88px, env(safe-area-inset-top)) 20px max(88px, env(safe-area-inset-bottom)); }
-
-  .navbar {
-    width: calc(100% - 28px);
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .navbar::-webkit-scrollbar { display: none; }
 
   .logoRing {
     width: 170px;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import Header from '../components/layout/Header'
 import { ContextBackLink } from '../components/navigation'
 import CodexItemIcon from '../features/codex/components/CodexItemIcon'
 import { getCodexItem } from '../features/codex/services/codexApi'
@@ -129,7 +130,9 @@ export default function WikiRoyalItem() {
   ].filter((row) => row.value !== null)
 
   return (
-    <main className={styles.page}>
+    <>
+      <Header />
+      <main className={styles.page}>
       <section className={styles.header}>
         <div className={styles.backRow}>
           <ContextBackLink className={styles.backLink} />
@@ -362,6 +365,7 @@ export default function WikiRoyalItem() {
         )}
         </div>
       </div>
-    </main>
+      </main>
+    </>
   )
 }
