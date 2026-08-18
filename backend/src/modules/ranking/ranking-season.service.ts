@@ -3,6 +3,8 @@ import { AppError } from "../../utils/safe-error.js";
 import { env } from "../../config/env.js";
 import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
 import { careerCounts, computeSeasonEntries } from "./ranking-season.js";
+import { expectedSnapshotDate, toRankingCalendarDate } from "./ranking-season-calendar.js";
+import { isSameDay } from "date-fns";
 
 export type SeasonRankingEntry = {
   characterId: number;
@@ -58,18 +60,45 @@ export class RankingSeasonService {
       throw new AppError(409, "CONFLICT", "O ranking foi resetado ha menos de cinco minutos.");
     }
 
-    const [ranking, characters, previousBaseline] = await Promise.all([
+    await this.captureRankingSeasonSnapshot(input);
+    return this.resetRankingBaseline(input);
+  }
+
+  // Fecha somente a classificacao. O cron chama no domingo anterior ao reset do GF;
+  // o botao manual reaproveita a mesma etapa imediatamente antes do reset de baseline.
+  async captureRankingSeasonSnapshot(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
+    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
+      throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o snapshot do ranking.");
+    }
+    const now = input.now ?? new Date();
+    const [ranking, previousBaseline] = await Promise.all([
       this.getRanking(undefined),
-      gfDatabaseService.getActiveRankingCharacters(null),
       prisma.rankingSeasonBaseline.findFirst({ orderBy: { seasonStartedAt: "asc" }, select: { seasonStartedAt: true } })
     ]);
     const snapshot = ranking.slice(0, 50).map((entry, index) => ({ position: index + 1, ...entry }));
-    const startedAt = now;
+    await prisma.rankingSeasonHistory.create({
+      data: { periodStart: previousBaseline?.seasonStartedAt ?? defaultPeriodStart(now), periodEnd: now, snapshot, source: input.source, initiatedBy: input.initiatedBy }
+    });
+    return { historyEntries: snapshot.length, savedAt: now };
+  }
 
+  // Atualiza somente os baselines. No caminho automatico, alerta se o snapshot do
+  // domingo imediatamente anterior estiver ausente, mas ainda reseta para evitar que
+  // o ranking fique preso por uma falha momentanea do job anterior.
+  async resetRankingBaseline(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
+    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
+      throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
+    }
+    const now = input.now ?? new Date();
+    const [characters, latest] = await Promise.all([
+      gfDatabaseService.getActiveRankingCharacters(null),
+      prisma.rankingSeasonHistory.findFirst({ orderBy: { savedAt: "desc" }, select: { savedAt: true } })
+    ]);
+    if (input.source === "automatic" && (!latest || !isSameDay(toRankingCalendarDate(latest.savedAt), expectedSnapshotDate(toRankingCalendarDate(now))))) {
+      console.warn("ranking season reset proceeding without snapshot from the expected previous Sunday");
+    }
+    const startedAt = now;
     await prisma.$transaction(async (tx) => {
-      await tx.rankingSeasonHistory.create({
-        data: { periodStart: previousBaseline?.seasonStartedAt ?? defaultPeriodStart(now), periodEnd: now, snapshot, source: input.source, initiatedBy: input.initiatedBy }
-      });
       for (const character of characters) {
         await tx.rankingSeasonBaseline.upsert({
           where: { characterId: character.character_id },
@@ -78,7 +107,7 @@ export class RankingSeasonService {
         });
       }
     });
-    return { seasonStartedAt: startedAt, players: characters.length, historyEntries: snapshot.length };
+    return { seasonStartedAt: startedAt, players: characters.length };
   }
 
   async getHistory() {
