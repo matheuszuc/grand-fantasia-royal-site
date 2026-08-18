@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { CastleSilhouette, LandingActions, Starfield } from '../components/landing'
 import Footer from '../components/layout/Footer'
-import Header from '../components/layout/Header'
 import { BRAND } from '../config/brand'
 import { useAuth } from '../contexts/AuthContext'
 import HomeDiscordContent from '../features/discord-content/HomeDiscordContent'
@@ -22,7 +21,6 @@ export default function LandingPage() {
 
   return (
     <main className={styles.page}>
-      <Header />
       <section className={styles.hero}>
         <Starfield />
         <CastleSilhouette />

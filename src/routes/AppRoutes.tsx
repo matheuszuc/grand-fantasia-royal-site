@@ -1,6 +1,7 @@
 ﻿import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Loading } from '../components/ui'
+import Header from '../components/layout/Header'
 import AdminRoute from './AdminRoute'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
@@ -41,6 +42,7 @@ function RouteFallback() {
 export default function AppRoutes() {
   return (
     <Suspense fallback={<RouteFallback />}>
+      <Header />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/codex" element={<Navigate to="/wiki" replace />} />
