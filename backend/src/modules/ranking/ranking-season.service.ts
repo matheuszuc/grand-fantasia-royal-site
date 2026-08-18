@@ -1,0 +1,89 @@
+import { prisma } from "../../database/prisma.js";
+import { AppError } from "../../utils/safe-error.js";
+import { env } from "../../config/env.js";
+import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
+import { careerCounts, computeSeasonEntries } from "./ranking-season.js";
+
+export type SeasonRankingEntry = {
+  characterId: number;
+  playerName: string;
+  playerClass: number;
+  points: number;
+  winCount: number;
+  loseCount: number;
+  mvpCount: number;
+  quitCount: number;
+};
+
+type ResetSource = "automatic" | "manual";
+const RESET_COOLDOWN_MS = 5 * 60 * 1000;
+
+function defaultPeriodStart(now: Date) {
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+export class RankingSeasonService {
+  async getRanking(search: string | undefined): Promise<SeasonRankingEntry[]> {
+    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return [];
+    const normalized = typeof search === "string" && search.trim() ? search.trim() : null;
+    const [characters, baselines] = await Promise.all([
+      gfDatabaseService.getActiveRankingCharacters(normalized),
+      prisma.rankingSeasonBaseline.findMany()
+    ]);
+    const calculated = computeSeasonEntries(characters, baselines);
+    const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+
+    if (calculated.reanchorCharacterIds.length) {
+      await prisma.$transaction(calculated.reanchorCharacterIds.map((characterId) => {
+        const character = characters.find((row) => row.character_id === characterId)!;
+        const values = careerCounts(character);
+        const seasonStartedAt = baselineByCharacter.get(characterId)!.seasonStartedAt;
+        return prisma.rankingSeasonBaseline.upsert({
+        where: { characterId },
+        create: { characterId, ...values, seasonStartedAt },
+        update: { ...values }
+        });
+      }));
+    }
+    return calculated.entries;
+  }
+
+  async resetRankingSeason(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
+    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
+      throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
+    }
+    const now = input.now ?? new Date();
+    const last = await prisma.rankingSeasonHistory.findFirst({ orderBy: { savedAt: "desc" }, select: { savedAt: true } });
+    if (last && now.getTime() - last.savedAt.getTime() < RESET_COOLDOWN_MS) {
+      throw new AppError(409, "CONFLICT", "O ranking foi resetado ha menos de cinco minutos.");
+    }
+
+    const [ranking, characters, previousBaseline] = await Promise.all([
+      this.getRanking(undefined),
+      gfDatabaseService.getActiveRankingCharacters(null),
+      prisma.rankingSeasonBaseline.findFirst({ orderBy: { seasonStartedAt: "asc" }, select: { seasonStartedAt: true } })
+    ]);
+    const snapshot = ranking.slice(0, 50).map((entry, index) => ({ position: index + 1, ...entry }));
+    const startedAt = now;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.rankingSeasonHistory.create({
+        data: { periodStart: previousBaseline?.seasonStartedAt ?? defaultPeriodStart(now), periodEnd: now, snapshot, source: input.source, initiatedBy: input.initiatedBy }
+      });
+      for (const character of characters) {
+        await tx.rankingSeasonBaseline.upsert({
+          where: { characterId: character.character_id },
+          create: { characterId: character.character_id, ...careerCounts(character), seasonStartedAt: startedAt },
+          update: { ...careerCounts(character), seasonStartedAt: startedAt }
+        });
+      }
+    });
+    return { seasonStartedAt: startedAt, players: characters.length, historyEntries: snapshot.length };
+  }
+
+  async getHistory() {
+    return prisma.rankingSeasonHistory.findMany({ orderBy: { savedAt: "desc" } });
+  }
+}
+
+export const rankingSeasonService = new RankingSeasonService();

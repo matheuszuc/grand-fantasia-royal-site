@@ -160,9 +160,8 @@ export async function buildApp() {
     });
   }
 
-  // O fechamento mensal do ranking NAO e mais agendado automaticamente. E disparado
-  // manualmente via POST /api/admin/ranking/snapshot (ferramenta externa, API key), que
-  // chama runMonthlyRankingJob(). Ver ranking-cron.service.ts (job preservado).
+  // O cron da season do ranking e registrado exclusivamente em server.ts, junto dos
+  // demais jobs reais. buildApp() nao cria timers para permanecer seguro em testes.
 
   // O cron de vitorias de Arena (registerArenaWinsCron) NAO e chamado aqui de proposito:
   // buildApp() roda em praticamente todo teste de rota via app.inject(), e um node-cron

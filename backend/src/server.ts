@@ -2,6 +2,7 @@ import { env, serverHost } from "./config/env.js";
 import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 import { registerInvitationActivityCron } from "./modules/invitations/invitation-activity-cron.service.js";
+import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.service.js";
 
 async function start() {
   const app = await buildApp();
@@ -21,6 +22,7 @@ async function start() {
   // registrado no processo real do servidor (nunca em buildApp(), usado pelos testes).
   registerArenaWinsCron();
   registerInvitationActivityCron();
+  registerRankingSeasonCron();
 }
 
 void start();

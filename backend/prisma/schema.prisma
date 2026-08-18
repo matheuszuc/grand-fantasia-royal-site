@@ -1179,3 +1179,36 @@ model RankingMonthlyChampion {
   @@index([championMonth, championYear])
   @@map("ranking_monthly_champions")
 }
+
+// Baseline do ranking individual controlado pelo site. O jogo pode resetar
+// battlefield_career em outro dia; por isso os contadores do jogo nunca sao
+// escritos pelo site e o calculo usa somente a diferenca contra estes valores.
+model RankingSeasonBaseline {
+  id              String   @id @default(uuid()) @db.Uuid
+  characterId     Int      @unique @map("character_id")
+  winCount        Int      @default(0) @map("win_count")
+  loseCount       Int      @default(0) @map("lose_count")
+  mvpCount        Int      @default(0) @map("mvp_count")
+  quitCount       Int      @default(0) @map("quit_count")
+  seasonStartedAt DateTime @map("season_started_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([seasonStartedAt])
+  @@map("ranking_season_baselines")
+}
+
+// Foto imutavel do Top 50 ao encerrar uma season. O JSON e deliberado: o
+// historico precisa preservar a classificacao e os contadores daquele instante.
+model RankingSeasonHistory {
+  id              String   @id @default(uuid()) @db.Uuid
+  periodStart     DateTime @map("period_start")
+  periodEnd       DateTime @map("period_end")
+  snapshot        Json
+  source          String
+  initiatedBy     String?  @map("initiated_by")
+  savedAt         DateTime @default(now()) @map("saved_at")
+
+  @@index([savedAt])
+  @@map("ranking_season_history")
+}

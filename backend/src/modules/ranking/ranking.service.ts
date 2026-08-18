@@ -1,8 +1,6 @@
-import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
-import { gfDatabaseService } from "../game-delivery/gf-database.service.js";
 import { getClassName } from "./class-map.js";
-import { buildBaselineMap, computeMonthlyEntries } from "./ranking-monthly.js";
+import { rankingSeasonService } from "./ranking-season.service.js";
 
 export type RankingEntry = {
   position: number;
@@ -15,8 +13,8 @@ export type RankingEntry = {
 };
 
 export type MonthlyRankingResult = {
-  // false quando ainda nao existe snapshot (primeiro ciclo, cron nao rodou). O
-  // frontend usa isto para exibir a mensagem "disponivel a partir do dia 4".
+  // Mantido temporariamente por compatibilidade da resposta publica. A season agora
+  // fica sempre disponivel e nao depende mais do snapshot do dia 4.
   available: boolean;
   ranking: RankingEntry[];
 };
@@ -33,44 +31,18 @@ export type ChampionEntry = {
   championYear: number;
 };
 
-function normalizeSearch(search: string | undefined) {
-  if (typeof search !== "string") {
-    return null;
-  }
-
-  const trimmed = search.trim();
-
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function matchesSearch(playerName: string, search: string | null) {
-  if (!search) {
-    return true;
-  }
-
-  return playerName.toLowerCase().includes(search.toLowerCase());
-}
-
 export class RankingService {
-  // Top 50 do Hall da Fama (acumulado). Publico e tolerante a falha: se a entrega
-  // ao jogo estiver desligada, o banco GF nao estiver configurado, ou a consulta
-  // falhar, retorna lista vazia em vez de quebrar o site.
+  // Alias de compatibilidade do ranking publico: aplica a mesma season/baseline.
   async getMvpRanking(search: string | undefined): Promise<RankingEntry[]> {
-    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
-      return [];
-    }
-
     try {
-      const rows = await gfDatabaseService.getBattlefieldRanking(normalizeSearch(search));
-
-      return rows.map((row, index) => ({
+      return (await rankingSeasonService.getRanking(search)).slice(0, 50).map((row, index) => ({
         position: index + 1,
-        playerName: row.player_name,
-        className: getClassName(Number(row.player_class)),
+        playerName: row.playerName,
+        className: getClassName(Number(row.playerClass)),
         points: Number(row.points),
-        winCount: Number(row.win_count),
-        loseCount: Number(row.lose_count),
-        mvpCount: Number(row.mvp_count)
+        winCount: Number(row.winCount),
+        loseCount: Number(row.loseCount),
+        mvpCount: Number(row.mvpCount)
       }));
     } catch (error) {
       console.error("Falha ao carregar ranking do Hall da Fama", error);
@@ -78,38 +50,14 @@ export class RankingService {
     }
   }
 
-  // Ranking do ciclo atual: diferenca entre o battlefield_career de agora e o snapshot
-  // mais recente (tirado no ultimo dia 4). available=false quando nao ha snapshot.
+  // Ranking da season corrente: todos os personagens ativos, inclusive os que nunca
+  // entraram na arena, calculados contra o baseline controlado pelo site.
   async getMonthlyRanking(search: string | undefined): Promise<MonthlyRankingResult> {
-    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
-      return { available: false, ranking: [] };
-    }
-
-    const latest = await this.getLatestSnapshotMeta();
-
-    if (!latest) {
-      return { available: false, ranking: [] };
-    }
-
     try {
-      const [snapshotRows, currentRows] = await Promise.all([
-        prisma.rankingMonthlySnapshot.findMany({
-          where: { snapshotMonth: latest.snapshotMonth, snapshotYear: latest.snapshotYear },
-          select: {
-            playerName: true,
-            joinCount: true,
-            winCount: true,
-            loseCount: true,
-            mvpCount: true
-          }
-        }),
-        gfDatabaseService.getAllBattlefieldCareer()
-      ]);
-
-      const baseline = buildBaselineMap(snapshotRows);
-      const normalizedSearch = normalizeSearch(search);
-      const ranking = computeMonthlyEntries(baseline, currentRows)
-        .filter((entry) => matchesSearch(entry.playerName, normalizedSearch))
+      const ranking = await rankingSeasonService.getRanking(search);
+      return {
+        available: true,
+        ranking: ranking
         .slice(0, 50)
         .map((entry, index) => ({
           position: index + 1,
@@ -119,12 +67,12 @@ export class RankingService {
           winCount: entry.winCount,
           loseCount: entry.loseCount,
           mvpCount: entry.mvpCount
-        }));
+        }))
+      };
 
-      return { available: true, ranking };
     } catch (error) {
       console.error("Falha ao carregar ranking mensal", error);
-      // Snapshot existe, mas o GF caiu: degrada para lista vazia sem quebrar o site.
+      // O frontend continua estavel mesmo quando o banco do jogo estiver indisponivel.
       return { available: true, ranking: [] };
     }
   }
@@ -149,14 +97,6 @@ export class RankingService {
       championMonth: champion.championMonth,
       championYear: champion.championYear
     }));
-  }
-
-  // Snapshot mais recente por (ano, mes). Usado como baseline do ciclo atual.
-  private async getLatestSnapshotMeta() {
-    return prisma.rankingMonthlySnapshot.findFirst({
-      orderBy: [{ snapshotYear: "desc" }, { snapshotMonth: "desc" }],
-      select: { snapshotMonth: true, snapshotYear: true }
-    });
   }
 
   private resolveChampionPeriod(month: number | undefined, year: number | undefined) {
