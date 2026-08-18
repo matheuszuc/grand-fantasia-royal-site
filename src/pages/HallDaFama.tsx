@@ -71,7 +71,6 @@ export default function HallDaFama() {
           <ContextBackLink />
           <p className="legal-kicker">{tr.kicker}</p>
           <h1>{tr.title}</h1>
-          <p>{tr.subtitle}</p>
 
           <div className="hall-search">
             <label className="hall-search-label" htmlFor="hall-search">
@@ -96,7 +95,7 @@ export default function HallDaFama() {
             <div className="hall-rankings">
               <section className="hall-ranking-section hall-ranking-royal" aria-labelledby="ranking-royal-title">
                 <header className="hall-ranking-header">
-                  <span className="hall-ranking-crown" aria-hidden="true">♛</span>
+                  <img className="hall-ranking-royal-emblem" src="/images/rank-royal.png" alt="Ranking Royal" width={72} height={72} />
                   <div><p className="hall-ranking-kicker">Top 10</p><h2 id="ranking-royal-title">{tr.royalTitle}</h2><p>{tr.royalSubtitle}</p></div>
                 </header>
                 <div className="hall-ranking-list">{royalEntries.map(({ position, entry }) => renderRankingRow(position, entry, 'royal'))}</div>

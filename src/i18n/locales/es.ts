@@ -16,7 +16,6 @@ const es: Translations = {
   hallOfFame: {
     kicker: 'Ranking PvP',
     title: 'Hall de la Fama',
-    subtitle: 'Los 50 mejores jugadores de la arena.',
     searchLabel: 'Buscar personaje',
     searchPlaceholder: 'Nombre del personaje',
     loading: 'Cargando ranking...',
