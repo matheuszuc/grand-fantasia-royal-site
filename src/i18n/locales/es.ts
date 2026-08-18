@@ -31,6 +31,11 @@ const es: Translations = {
     tabGeneral: 'Ranking General',
     tabMonthly: 'Ranking del Mes',
     monthlyUnavailable: 'El ranking mensual estarÃƒÂ¡ disponible despuÃƒÂ©s del dÃƒÂ­a 4 de cada mes.',
+    royalTitle: 'Ranking Royal',
+    royalSubtitle: 'La élite de la arena esta temporada.',
+    ascensionTitle: 'Ascenso',
+    ascensionSubtitle: 'Guerreros cerca de conquistar el Ranking Royal.',
+    vacantPosition: 'Posición esperando un desafiante',
   },
 
   auth: {

@@ -31,6 +31,11 @@ const enUS: Translations = {
     tabGeneral: 'Overall Ranking',
     tabMonthly: 'Monthly Ranking',
     monthlyUnavailable: 'The monthly ranking will be available after the 4th of each month.',
+    royalTitle: 'Royal Ranking',
+    royalSubtitle: 'The elite of the arena this season.',
+    ascensionTitle: 'Ascension',
+    ascensionSubtitle: 'Warriors close to claiming the Royal Ranking.',
+    vacantPosition: 'Position awaiting a challenger',
   },
 
   auth: {

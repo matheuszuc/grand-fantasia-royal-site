@@ -31,6 +31,11 @@ const fr: Translations = {
     tabGeneral: 'Classement GÃƒÂ©nÃƒÂ©ral',
     tabMonthly: 'Classement du Mois',
     monthlyUnavailable: 'Le classement mensuel sera disponible aprÃƒÂ¨s le 4 de chaque mois.',
+    royalTitle: 'Classement Royal',
+    royalSubtitle: "L'élite de l'arène cette saison.",
+    ascensionTitle: 'Ascension',
+    ascensionSubtitle: 'Des guerriers proches du Classement Royal.',
+    vacantPosition: 'Position en attente d’un challenger',
   },
 
   auth: {
