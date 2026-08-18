@@ -16,7 +16,6 @@ const fr: Translations = {
   hallOfFame: {
     kicker: 'Classement PvP',
     title: 'Hall de la Gloire',
-    subtitle: "Les 50 meilleurs joueurs de l'arÃƒÂ¨ne.",
     searchLabel: 'Rechercher un personnage',
     searchPlaceholder: 'Nom du personnage',
     loading: 'Chargement du classement...',

@@ -5,7 +5,7 @@ export type Translations = {
     dashboard: string; discord: string
   }
   hallOfFame: {
-    kicker: string; title: string; subtitle: string
+    kicker: string; title: string
     searchLabel: string; searchPlaceholder: string
     loading: string; empty: string
     colPosition: string; colClass: string; colPlayer: string
@@ -252,7 +252,6 @@ const ptBR: Translations = {
   hallOfFame: {
     kicker: 'Ranking PvP',
     title: 'Hall da Fama',
-    subtitle: 'Os 50 melhores jogadores da arena.',
     searchLabel: 'Buscar personagem',
     searchPlaceholder: 'Nome do personagem',
     loading: 'Carregando ranking...',
