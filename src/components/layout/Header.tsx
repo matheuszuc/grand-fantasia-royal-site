@@ -8,9 +8,13 @@ import LanguageSwitcher from '../LanguageSwitcher'
 import { IconButton, RoyalIcon } from '../icons'
 
 const publicNavItems = (t: ReturnType<typeof useTranslation>['t']) => [
-  { label: t.nav.home, to: '/' },
-  { label: t.nav.download, to: '/download' },
+  { label: 'Loja', to: '/loja' },
+  { label: 'Escala', to: '/escala' },
   { label: t.nav.hallOfFame, to: '/hall-da-fama' },
+  { label: t.nav.download, to: '/download' },
+  { label: 'Wiki Royal', to: '/wiki' },
+  { label: t.home.newsTitle, to: '/#noticias' },
+  { label: t.home.videosTitle, to: '/#videos' },
 ]
 
 export default function Header() {
