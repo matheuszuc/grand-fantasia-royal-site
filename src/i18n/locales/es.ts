@@ -36,6 +36,11 @@ const es: Translations = {
     ascensionSubtitle: 'Guerreros cerca de conquistar el Ranking Royal.',
     vacantPosition: 'Posición esperando un desafiante',
   },
+  underConstruction: {
+    title: 'En Construcción',
+    description: 'Esta funcionalidad está desactivada durante el período beta y se lanzará pronto.',
+    backHome: 'Volver al Inicio',
+  },
 
   auth: {
     email: 'Correo electrÃƒÂ³nico',

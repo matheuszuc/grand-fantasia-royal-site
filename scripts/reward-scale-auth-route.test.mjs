@@ -3,16 +3,15 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 const appRoutes = await readFile(new URL('../src/routes/AppRoutes.tsx', import.meta.url), 'utf8')
-const protectedRoute = await readFile(new URL('../src/routes/ProtectedRoute.tsx', import.meta.url), 'utf8')
+const underConstruction = await readFile(new URL('../src/pages/UnderConstruction.tsx', import.meta.url), 'utf8')
 const login = await readFile(new URL('../src/pages/Login.tsx', import.meta.url), 'utf8')
 const rewardScaleRoute = await readFile(new URL('../src/routes/RewardScaleRoute.tsx', import.meta.url), 'utf8')
 
-test('rota publica da Escala autentica antes de avaliar a flag da feature', () => {
-  assert.match(
-    appRoutes,
-    /path="\/escala" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale \/><\/RewardScaleRoute><\/ProtectedRoute>}/,
-  )
-  assert.match(protectedRoute, /state={{ from: location }} to="\/login"/)
+test('rota publica da Escala informa que a funcionalidade esta em beta', () => {
+  assert.match(appRoutes, /const UnderConstruction = lazy\(\(\) => import\('\.\.\/pages\/UnderConstruction'\)\)/)
+  assert.match(appRoutes, /path="\/escala" element={<UnderConstruction \/>}/)
+  assert.match(underConstruction, /TODO: substituir pela implementacao real/)
+  assert.match(underConstruction, /t\.underConstruction/)
 })
 
 test('login retorna o usuario para a Escala solicitada', () => {
