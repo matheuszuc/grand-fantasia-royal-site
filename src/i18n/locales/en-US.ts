@@ -36,6 +36,11 @@ const enUS: Translations = {
     ascensionSubtitle: 'Warriors close to claiming the Royal Ranking.',
     vacantPosition: 'Position awaiting a challenger',
   },
+  underConstruction: {
+    title: 'Under Construction',
+    description: 'This feature is disabled during the beta period and will be released soon.',
+    backHome: 'Back to Home',
+  },
 
   auth: {
     email: 'Email',

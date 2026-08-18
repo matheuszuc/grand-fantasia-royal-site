@@ -857,7 +857,7 @@ button {
 .hall-ranking-header p { margin: 4px 0 0; color: rgba(255,255,255,.7); }
 .hall-ranking-kicker { color: #fcd34d !important; font-size: .72rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
 .hall-ranking-crown { display: grid; flex: 0 0 auto; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(252,211,77,.72); border-radius: 50%; color: #fde68a; font-size: 1.7rem; background: rgba(111,75,18,.36); box-shadow: 0 0 20px rgba(252,211,77,.18); }
-.hall-ranking-royal-emblem { display: block; flex: 0 0 auto; width: 72px; height: 72px; object-fit: cover; border: 1px solid rgba(252,211,77,.62); border-radius: 14px; box-shadow: 0 0 22px rgba(252,211,77,.32); }
+.hall-ranking-royal-emblem { display: block; flex: 0 0 auto; width: 72px; height: 72px; object-fit: cover; border: 0; border-radius: 14px; box-shadow: 0 0 22px rgba(252,211,77,.32); }
 .hall-ranking-ascent { border-color: rgba(147,197,253,.45); color: #bfdbfe; background: rgba(30,64,175,.2); box-shadow: none; }
 .hall-ranking-list { display: grid; }
 .hall-ranking-row { display: grid; grid-template-columns: 54px minmax(130px,1fr) auto; align-items: center; gap: 16px; min-height: 72px; padding: 12px 22px; border-top: 1px solid rgba(255,255,255,.08); }

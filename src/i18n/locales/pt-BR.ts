@@ -13,6 +13,7 @@ export type Translations = {
     tabGeneral: string; tabMonthly: string; monthlyUnavailable: string
     royalTitle: string; royalSubtitle: string; ascensionTitle: string; ascensionSubtitle: string; vacantPosition: string
   }
+  underConstruction: { title: string; description: string; backHome: string }
   auth: {
     email: string; emailPlaceholder: string; password: string
     newPassword: string; confirmPassword: string; confirmNewPassword: string
@@ -271,6 +272,11 @@ const ptBR: Translations = {
     ascensionTitle: 'Ascensão',
     ascensionSubtitle: 'Guerreiros próximos de conquistar o Ranking Royal.',
     vacantPosition: 'Posição aguardando desafiante',
+  },
+  underConstruction: {
+    title: 'Em Construção',
+    description: 'Esta funcionalidade está desativada durante o período de beta e será liberada em breve.',
+    backHome: 'Voltar para Home',
   },
 
   auth: {

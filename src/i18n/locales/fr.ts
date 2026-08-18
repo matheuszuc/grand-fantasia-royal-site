@@ -36,6 +36,11 @@ const fr: Translations = {
     ascensionSubtitle: 'Des guerriers proches du Classement Royal.',
     vacantPosition: 'Position en attente d’un challenger',
   },
+  underConstruction: {
+    title: 'En construction',
+    description: 'Cette fonctionnalité est désactivée pendant la période bêta et sera bientôt disponible.',
+    backHome: 'Retour à l’accueil',
+  },
 
   auth: {
     email: 'E-mail',
