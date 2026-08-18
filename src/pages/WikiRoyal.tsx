@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Header from '../components/layout/Header'
 import { ContextBackLink } from '../components/navigation'
 import CodexItemIcon from '../features/codex/components/CodexItemIcon'
 import { listCodexItems } from '../features/codex/services/codexApi'
@@ -126,9 +125,7 @@ export default function WikiRoyal() {
     : 'Nenhum item encontrado.'
 
   return (
-    <>
-      <Header />
-      <main className={styles.page}>
+    <main className={styles.page}>
       <section className={styles.header} aria-labelledby="wiki-title">
         <ContextBackLink className={styles.backLink} />
         <p>Wiki Royal</p>
@@ -210,7 +207,6 @@ export default function WikiRoyal() {
           </nav>
         </>
       )}
-      </main>
-    </>
+    </main>
   )
 }
