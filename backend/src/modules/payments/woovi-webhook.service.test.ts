@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { createSign, generateKeyPairSync } from "node:crypto";
 import test, { mock } from "node:test";
 
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { buildApp } from "../../app.js";
 import { ordersService } from "../orders/orders.service.js";
-import { calculateWooviHmac, WooviWebhookService } from "./woovi-webhook.service.js";
+import { WooviWebhookService } from "./woovi-webhook.service.js";
 
-const SECRET = "woovi-webhook-secret-for-tests";
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const PUBLIC_KEY_PEM = publicKey.export({ type: "spki", format: "pem" }).toString();
 const CORRELATION_ID = "11111111-1111-4111-8111-111111111111";
 const TRANSACTION_ID = "woovi-transaction-1";
 
@@ -31,8 +33,32 @@ function completedPayload() {
   });
 }
 
-test("webhook com HMAC invalido e rejeitado antes de consultar pagamentos", async () => {
-  const service = new WooviWebhookService(() => SECRET);
+function registrationPingPayload() {
+  return JSON.stringify({
+    data_criacao: "2026-08-17T10:00:00.000Z",
+    event: "OPENPIX:CHARGE_COMPLETED"
+  });
+}
+
+function signPayload(rawPayload: string) {
+  const signer = createSign("RSA-SHA256");
+  signer.update(rawPayload, "utf8");
+  signer.end();
+  return signer.sign(privateKey, "base64");
+}
+
+test("ping de cadastro sem charge e sem assinatura e aceito antes de existir chave publica", async () => {
+  const service = new WooviWebhookService(() => undefined);
+
+  assert.deepEqual(await service.handle(registrationPingPayload(), undefined), {
+    accepted: true,
+    ignored: true,
+    test: true
+  });
+});
+
+test("webhook com assinatura RSA invalida e rejeitado antes de consultar pagamentos", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
   let findPaymentCalls = 0;
   const restoreFindPayment = replaceMethod(
     prisma.payment as unknown as Record<string, unknown>,
@@ -55,10 +81,19 @@ test("webhook com HMAC invalido e rejeitado antes de consultar pagamentos", asyn
   }
 });
 
-test("webhook HMAC valido aprova pela logica compartilhada e duplicata nao credita novamente", async () => {
-  const service = new WooviWebhookService(() => SECRET);
+test("webhook com charge sem assinatura continua rejeitado", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+
+  await assert.rejects(
+    service.handle(completedPayload(), undefined),
+    (error: any) => error.statusCode === 401 && error.code === "WOOVI_WEBHOOK_INVALID"
+  );
+});
+
+test("webhook com assinatura RSA valida aprova pela logica compartilhada e duplicata nao credita novamente", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
   const rawPayload = completedPayload();
-  const signature = calculateWooviHmac(rawPayload, SECRET);
+  const signature = signPayload(rawPayload);
   let createCalls = 0;
 
   const restores = [
@@ -102,41 +137,47 @@ test("webhook HMAC valido aprova pela logica compartilhada e duplicata nao credi
   }
 });
 
-test("rota preserva o JSON bruto para HMAC e aceita ping oficial assinado", async () => {
-  const originalSecret = env.WOOVI_WEBHOOK_HMAC_SECRET;
-  env.WOOVI_WEBHOOK_HMAC_SECRET = SECRET;
+test("webhook com charge adulterado apos assinatura RSA e rejeitado", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const originalPayload = completedPayload();
+  const alteredPayload = originalPayload.replace("5000", "5001");
+
+  await assert.rejects(
+    service.handle(alteredPayload, signPayload(originalPayload)),
+    (error: any) => error.statusCode === 401 && error.code === "WOOVI_WEBHOOK_INVALID"
+  );
+});
+
+test("rota aceita ping de cadastro sem assinatura ou com assinatura invalida", async () => {
+  const originalPublicKey = env.WOOVI_WEBHOOK_PUBLIC_KEY;
+  env.WOOVI_WEBHOOK_PUBLIC_KEY = PUBLIC_KEY_PEM;
   const app = await buildApp();
-  const rawPayload = JSON.stringify({
-    data_criacao: "2026-08-17T10:00:00.000Z",
-    event: "OPENPIX:CHARGE_COMPLETED"
-  });
+  const rawPayload = registrationPingPayload();
 
   try {
-    const valid = await app.inject({
+    const withoutSignature = await app.inject({
       method: "POST",
       url: "/webhooks/woovi",
-      headers: {
-        "content-type": "application/json",
-        "x-openpix-signature": calculateWooviHmac(rawPayload, SECRET)
-      },
+      headers: { "content-type": "application/json" },
       payload: rawPayload
     });
-    assert.equal(valid.statusCode, 200);
-    assert.equal(valid.json().test, true);
+    assert.equal(withoutSignature.statusCode, 200);
+    assert.equal(withoutSignature.json().test, true);
 
     const invalid = await app.inject({
       method: "POST",
       url: "/webhooks/woovi",
       headers: {
         "content-type": "application/json",
-        "x-openpix-signature": "invalida"
+        "x-webhook-signature": "invalida"
       },
       payload: rawPayload
     });
-    assert.equal(invalid.statusCode, 401);
+    assert.equal(invalid.statusCode, 200);
+    assert.equal(invalid.json().test, true);
   } finally {
     await app.close();
-    env.WOOVI_WEBHOOK_HMAC_SECRET = originalSecret;
+    env.WOOVI_WEBHOOK_PUBLIC_KEY = originalPublicKey;
     mock.restoreAll();
   }
 });

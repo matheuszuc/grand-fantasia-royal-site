@@ -48,7 +48,7 @@ export class WooviHttpClient {
       } catch {
         // Respostas de erro sem JSON sao normalizadas abaixo sem expor o corpo.
       }
-
+      
       if (response.status === 404) {
         throw new AppError(404, "WOOVI_CHARGE_NOT_FOUND", "Cobranca Pix nao encontrada.");
       }

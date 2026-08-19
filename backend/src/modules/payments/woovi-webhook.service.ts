@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createVerify } from "node:crypto";
 
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -21,19 +21,27 @@ const webhookEnvelopeSchema = z.object({
 
 type WooviChargeCompleted = NonNullable<z.infer<typeof webhookEnvelopeSchema>["charge"]>;
 
-function safeEqual(expected: string, actual: string) {
-  const expectedBuffer = Buffer.from(expected);
-  const actualBuffer = Buffer.from(actual);
-  return expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer);
+function isWooviRegistrationPing(envelope: z.infer<typeof webhookEnvelopeSchema>) {
+  // Formato do ping de cadastro/teste da Woovi: o mesmo evento configurado,
+  // mas sem `charge`. Nao aceite eventos arbitrarios sem assinatura.
+  return !envelope.charge && envelope.event.toUpperCase() === "OPENPIX:CHARGE_COMPLETED";
 }
 
-export function calculateWooviHmac(rawPayload: string, secret: string) {
-  return createHmac("sha1", secret).update(rawPayload, "utf8").digest("base64");
-}
+export function verifyWooviSignature(
+  rawPayload: string,
+  signature: string | undefined,
+  publicKey: string | undefined
+) {
+  if (!publicKey || !signature) return false;
 
-export function verifyWooviHmac(rawPayload: string, signature: string | undefined, secret: string | undefined) {
-  if (!secret || !signature) return false;
-  return safeEqual(calculateWooviHmac(rawPayload, secret), signature);
+  try {
+    const verifier = createVerify("RSA-SHA256");
+    verifier.update(rawPayload, "utf8");
+    verifier.end();
+    return verifier.verify(publicKey, signature, "base64");
+  } catch {
+    return false;
+  }
 }
 
 function isUniqueError(error: unknown) {
@@ -47,17 +55,9 @@ const WEBHOOK_PROCESSING_LEASE_MS = 5 * 60 * 1000;
 const WEBHOOK_IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class WooviWebhookService {
-  constructor(private readonly secretProvider = () => env.WOOVI_WEBHOOK_HMAC_SECRET) {}
+  constructor(private readonly publicKeyProvider = () => env.WOOVI_WEBHOOK_PUBLIC_KEY) {}
 
   async handle(rawPayload: string, signature: string | undefined, requestId?: string) {
-    const secret = this.secretProvider();
-    if (!secret) {
-      throw new AppError(503, "WOOVI_NOT_CONFIGURED", "Webhook Pix nao configurado.");
-    }
-    if (!verifyWooviHmac(rawPayload, signature, secret)) {
-      throw new AppError(401, "WOOVI_WEBHOOK_INVALID", "Webhook invalido.");
-    }
-
     let decoded: unknown;
     try {
       decoded = JSON.parse(rawPayload);
@@ -70,12 +70,27 @@ export class WooviWebhookService {
       throw new AppError(400, "WOOVI_WEBHOOK_INVALID", "Webhook invalido.");
     }
 
+    // A Woovi testa a URL durante o cadastro antes de disponibilizar a chave
+    // publica. Esse ping e estritamente o evento CHARGE_COMPLETED sem charge.
+    if (isWooviRegistrationPing(parsed.data)) {
+      return { accepted: true, ignored: true, test: true };
+    }
+
+    // Todo payload com `charge` (inclusive eventos nao processados abaixo) exige
+    // Assinatura RSA valida. Nenhum evento de pagamento pode usar a excecao do ping.
+    const publicKey = this.publicKeyProvider();
+    if (!publicKey) {
+      throw new AppError(503, "WOOVI_NOT_CONFIGURED", "Webhook Pix nao configurado.");
+    }
+    if (!verifyWooviSignature(rawPayload, signature, publicKey)) {
+      throw new AppError(401, "WOOVI_WEBHOOK_INVALID", "Webhook invalido.");
+    }
+
     if (!parsed.data.event.toUpperCase().endsWith(":CHARGE_COMPLETED")) {
       return { accepted: true, ignored: true };
     }
-    // A Woovi envia um ping sem charge ao criar/testar o webhook.
     if (!parsed.data.charge) {
-      return { accepted: true, ignored: true, test: true };
+      return { accepted: true, ignored: true };
     }
 
     return this.handleCompletedCharge(parsed.data.charge, rawPayload, requestId);
@@ -127,7 +142,7 @@ export class WooviWebhookService {
           provider: "woovi",
           correlationID: charge.correlationID,
           transactionID: charge.transactionID,
-          source: "hmac_verified_webhook"
+          source: "rsa_verified_webhook"
         }
       });
       await this.finish(key, { accepted: true, approved: true, alreadyApproved: result.alreadyApproved });

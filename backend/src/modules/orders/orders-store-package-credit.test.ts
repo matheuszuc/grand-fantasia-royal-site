@@ -65,6 +65,11 @@ test("compra de pacote com bonus credita o coinAmount TOTAL (base + bonus), nao 
     });
 
     assert.equal(persisted.rewardAmount, 1600);
+    assert.equal(
+      (persisted.metadata as Record<string, unknown>).revenueSource,
+      "ROYAL_COIN",
+      "pedido de Royal Coin deve gravar revenueSource explicitamente para aparecer nos relatorios financeiros"
+    );
   } finally {
     getCurrentUser.mock.restore();
     requireVerifiedUser.mock.restore();

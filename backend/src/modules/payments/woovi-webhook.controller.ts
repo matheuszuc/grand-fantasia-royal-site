@@ -11,7 +11,7 @@ export async function wooviWebhookController(request: FastifyRequest, reply: Fas
 
   const result = await wooviWebhookService.handle(
     request.body,
-    getHeaderValue(request.headers["x-openpix-signature"]),
+    getHeaderValue(request.headers["x-webhook-signature"]),
     request.id
   );
   reply.send(result);

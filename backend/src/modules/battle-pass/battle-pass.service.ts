@@ -1282,7 +1282,8 @@ export class BattlePassService {
           expiresAt: addMinutes(now, 30),
           metadata: {
             source: "battle_pass_premium_order_create",
-            battlePassSeasonId: seasonId
+            battlePassSeasonId: seasonId,
+            revenueSource: "BATTLE_PASS"
           }
         }
       });

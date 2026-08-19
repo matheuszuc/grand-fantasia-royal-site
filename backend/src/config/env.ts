@@ -131,7 +131,8 @@ const envSchema = z.object({
   // opcionais em desenvolvimento/teste para permitir execucao com mocks.
   WOOVI_APP_ID: z.string().min(1).optional(),
   WOOVI_BASE_URL: z.string().url().default("https://api.woovi.com"),
-  WOOVI_WEBHOOK_HMAC_SECRET: z.string().min(16).optional(),
+  // Chave publica PEM usada para validar x-webhook-signature com RSA-SHA256.
+  WOOVI_WEBHOOK_PUBLIC_KEY: z.string().min(1).optional(),
   // Liga/desliga a Escala de Recompensas inteira (menu, rotas do frontend e endpoints
   // publicos ficam indisponiveis quando false). Usado para manter a feature totalmente
   // fora do beta (ainda nao existe no lancamento beta, so no lancamento oficial) sem
@@ -274,7 +275,7 @@ if (isProduction) {
   {
     const required = [
       ["WOOVI_APP_ID", env.WOOVI_APP_ID],
-      ["WOOVI_WEBHOOK_HMAC_SECRET", env.WOOVI_WEBHOOK_HMAC_SECRET]
+      ["WOOVI_WEBHOOK_PUBLIC_KEY", env.WOOVI_WEBHOOK_PUBLIC_KEY]
     ] as const;
     for (const [name, value] of required) if (!value) productionErrors.push(`${name} is required in production`);
     if (!env.WOOVI_BASE_URL.startsWith("https://")) productionErrors.push("WOOVI_BASE_URL must use HTTPS in production");
