@@ -518,7 +518,8 @@ export class OrdersService {
           rewardAmount: storePackage.upAmount,
           expiresAt: addMinutes(now, 30),
           metadata: {
-            source: "frontend_order_create"
+            source: "frontend_order_create",
+            revenueSource: "ROYAL_COIN"
           }
         }
       });
@@ -722,6 +723,7 @@ export class OrdersService {
             data: {
               metadata: {
                 source: "frontend_order_create",
+                revenueSource: "ROYAL_COIN",
                 pixProvider: pixPayment.provider,
                 pixProviderPaymentId: pixPayment.providerPaymentId,
                 pixProviderTxid: pixPayment.txid,

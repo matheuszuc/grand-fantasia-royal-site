@@ -348,6 +348,11 @@ test("compra do Passe Premium cria pedido pendente com cobranca Pix da Woovi", a
     assert.equal(result.body.pix.pixCopiaECola, "00020126...copia-cola");
     assert.equal(db.orders.length, 1);
     assert.equal(db.orders[0]!.metadata.battlePassSeasonId, SEASON_ID);
+    assert.equal(
+      db.orders[0]!.metadata.revenueSource,
+      "BATTLE_PASS",
+      "pedido do Passe Premium deve gravar revenueSource explicitamente para aparecer nos relatorios financeiros"
+    );
   } finally {
     restorePix();
     db.restore();
