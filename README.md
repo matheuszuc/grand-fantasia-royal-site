@@ -202,6 +202,7 @@ HOST=127.0.0.1
 PORT=3333
 FRONTEND_URL=http://localhost:5173
 APP_PUBLIC_URL=http://localhost:5173
+TRUSTED_PROXY_CIDRS=103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,104.16.0.0/13,104.24.0.0/14,108.162.192.0/18,131.0.72.0/22,141.101.64.0/18,162.158.0.0/15,172.64.0.0/13,173.245.48.0/20,188.114.96.0/20,190.93.240.0/20,197.234.240.0/22,198.41.128.0/17,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
 SESSION_COOKIE_NAME=site_universe_session
 SESSION_TTL_DAYS=7
 # OAuth2 oficial do Discord. O secret existe somente no backend.
@@ -250,6 +251,13 @@ As variáveis do Banco Inter Pix ficam documentadas em `backend/.env.example`, s
 - O webhook ativo é `POST {APP_PUBLIC_API}/webhooks/inter/pix`; cada evento é confirmado por consulta autenticada ao Inter antes de aprovar o pedido.
 - O simulador exige `NODE_ENV=development`, `ALLOW_PAYMENT_SIMULATOR=true`, bind local e origem de rede loopback. Um ambiente de desenvolvimento nunca deve ser publicado por proxy ou porta externa.
 - Em desenvolvimento, `HOST` assume `127.0.0.1`; produção assume `0.0.0.0` para uso atrás da infraestrutura configurada.
+
+### Produção atrás da Cloudflare
+
+1. No DNS da Cloudflare, crie os registros A/AAAA do domínio apontando para o IP da VPS e deixe-os **Proxied** (nuvem laranja). Restrinja o firewall da VPS para aceitar HTTP/HTTPS de entrada somente das [faixas oficiais da Cloudflare](https://www.cloudflare.com/ips/), além do acesso administrativo necessário.
+2. Em **SSL/TLS**, selecione **Full (strict)**. Esse modo cifra Cloudflare → VPS e valida o certificado de origem; use o certificado Let's Encrypt (ou outro certificado válido/Origin CA) já instalado na VPS. **Nunca use Flexible**: ele cifra apenas até a Cloudflare e deixa o trecho Cloudflare → VPS em HTTP, expondo cookies/sessões e permitindo ataques no caminho. `Full` sem strict cifra esse trecho, mas não valida o certificado de origem; use-o apenas como transição curta até corrigir o certificado.
+3. Mantenha `TRUSTED_PROXY_CIDRS` igual às faixas Cloudflare atuais. O backend confia em `X-Forwarded-For` somente quando o IP TCP conectado pertence a essa lista, portanto `request.ip` — e os rate limits de login, cadastro e criação de pagamento — recebe o IP real do visitante. Para a Cloudflare, `CF-Connecting-IP` também contém esse IP, mas o Fastify usa `X-Forwarded-For` quando `trustProxy` está configurado.
+4. Quando a Cloudflare publicar uma atualização em [cloudflare.com/ips](https://www.cloudflare.com/ips/), atualize `TRUSTED_PROXY_CIDRS` no ambiente e reinicie o backend. Não substitua a lista por `trustProxy: true` nem confie em cabeçalhos recebidos de conexões diretas.
 
 ### Resend em desenvolvimento
 
