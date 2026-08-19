@@ -40,6 +40,9 @@ import { requestIdMiddleware } from "./middlewares/request-id.js";
 
 export async function buildApp() {
   const app = Fastify({
+    // Nao use `true`: somente os ranges explicitamente confiaveis podem influenciar
+    // request.ip por X-Forwarded-For. Assim, clientes diretos nao conseguem forjar IP.
+    trustProxy: env.TRUSTED_PROXY_CIDRS,
     logger: {
       level: env.NODE_ENV === "production" ? "info" : "debug"
     }
