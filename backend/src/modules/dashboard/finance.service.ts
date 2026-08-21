@@ -275,39 +275,175 @@ function dateRangeWhere(period: ReturnType<typeof resolvePeriod>, field: "approv
   };
 }
 
-function financeSourceFilter() {
-  return {
-    OR: [
-      { metadata: { path: ["revenueSource"], equals: "BATTLE_PASS" } },
-      { metadata: { path: ["revenueSource"], equals: "ROYAL_COIN" } },
-      { metadata: { path: ["financeSource"], equals: "BATTLE_PASS" } },
-      { metadata: { path: ["financeSource"], equals: "ROYAL_COIN" } },
-      { rewardType: { in: ["AP", "ROYAL_COIN", "BATTLE_PASS"] } },
-      { packageCode: { startsWith: "battle-pass", mode: Prisma.QueryMode.insensitive } },
-      { packageCode: { startsWith: "battle_pass", mode: Prisma.QueryMode.insensitive } },
-      { packageCode: { startsWith: "bp-", mode: Prisma.QueryMode.insensitive } },
-      { packageCode: { startsWith: "bp_", mode: Prisma.QueryMode.insensitive } }
-    ],
-    NOT: [
-      { metadata: { path: ["revenueSource"], equals: "REWARD_SCALE" } },
-      { metadata: { path: ["revenueSource"], equals: "OTHER" } },
-      { metadata: { path: ["financeSource"], equals: "REWARD_SCALE" } },
-      { metadata: { path: ["financeSource"], equals: "OTHER" } }
-    ]
-  } satisfies Prisma.OrderWhereInput;
+/**
+ * Classification CASE expression shared by every finance query.
+ *
+ * IMPORTANT: this expression (and financeClassificationInclusionSql below) is
+ * the single source of truth for "what counts as finance revenue and under
+ * which source". It intentionally mirrors, field for field, the SQL used to
+ * be the *only* correct implementation (the timeseries query). Do not
+ * reimplement this logic with Prisma's structured JSON `path`/`NOT` filters:
+ * when a JSON key referenced by `path` is absent from a row's metadata,
+ * Postgres' `#>>` extraction returns SQL NULL, and `NOT (NULL = x)` is NULL
+ * (not TRUE) under three-valued logic - such a row silently drops out of the
+ * result set even though it should have matched. That bug previously made
+ * summary/sources/transactions/dashboard-revenue return zero for real
+ * approved sales whose metadata only had `revenueSource` (no
+ * `financeSource` key, or vice-versa), while the timeseries query - built on
+ * COALESCE with a safe default - returned the correct totals for the exact
+ * same rows. Keep all finance revenue queries on this raw-SQL fragment.
+ */
+function financeClassificationCase() {
+  return Prisma.sql`
+    CASE
+      WHEN COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') = 'BATTLE_PASS'
+        THEN 'BATTLE_PASS'
+      WHEN COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') = 'ROYAL_COIN'
+        THEN 'ROYAL_COIN'
+      WHEN o."package_id" ILIKE 'battle-pass%' OR
+           o."package_id" ILIKE 'battle_pass%' OR
+           o."package_id" ILIKE 'bp-%' OR
+           o."package_id" ILIKE 'bp_%' OR
+           o."reward_type" = 'BATTLE_PASS'
+        THEN 'BATTLE_PASS'
+      WHEN o."reward_type" IN ('AP', 'ROYAL_COIN')
+        THEN 'ROYAL_COIN'
+      ELSE NULL
+    END
+  `;
 }
 
-function paymentWhere(
+/** Boolean inclusion condition matching financeClassificationCase(). See its docs above. */
+function financeClassificationInclusionSql() {
+  return Prisma.sql`
+    COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource', '') NOT IN ('REWARD_SCALE', 'OTHER')
+    AND (
+      COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') IN ('BATTLE_PASS', 'ROYAL_COIN') OR
+      o."package_id" ILIKE 'battle-pass%' OR
+      o."package_id" ILIKE 'battle_pass%' OR
+      o."package_id" ILIKE 'bp-%' OR
+      o."package_id" ILIKE 'bp_%' OR
+      o."reward_type" IN ('AP', 'ROYAL_COIN', 'BATTLE_PASS')
+    )
+  `;
+}
+
+type FinancePaymentRow = {
+  payment_id: string;
+  order_id: string;
+  order_number: string;
+  payment_status: string;
+  provider: string;
+  provider_payment_id: string | null;
+  amount_cents: number;
+  currency: string;
+  approved_at: Date | null;
+  refunded_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  package_code: string;
+  package_name: string;
+  reward_type: string;
+  reward_amount: number;
+  metadata: unknown;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  source: FinanceRevenueSource;
+};
+
+const dateColumnByField = {
+  approvedAt: Prisma.raw(`p."approved_at"`),
+  createdAt: Prisma.raw(`p."created_at"`),
+  updatedAt: Prisma.raw(`p."updated_at"`)
+} as const;
+
+/**
+ * Fetches every payment that counts as finance revenue for the given
+ * status/date-field combination, using the exact same classification and
+ * inclusion logic as getTimeseries(). This is the single query backing
+ * getSummary, getSources, getRoyalCoinPackages and getTransactions so those
+ * endpoints can never again diverge from timeseries.
+ */
+async function fetchFinancePayments(
   period: ReturnType<typeof resolvePeriod>,
   statuses: readonly string[],
   dateField: "approvedAt" | "createdAt" | "updatedAt"
-) {
+): Promise<FinancePaymentRow[]> {
+  const dateColumn = dateColumnByField[dateField];
+
+  return prisma.$queryRaw<FinancePaymentRow[]>(Prisma.sql`
+    SELECT
+      p."id" AS payment_id,
+      p."order_id" AS order_id,
+      o."order_number" AS order_number,
+      p."status" AS payment_status,
+      p."provider" AS provider,
+      p."provider_payment_id" AS provider_payment_id,
+      p."amount_cents" AS amount_cents,
+      p."currency" AS currency,
+      p."approved_at" AS approved_at,
+      p."refunded_at" AS refunded_at,
+      p."created_at" AS created_at,
+      p."updated_at" AS updated_at,
+      o."package_id" AS package_code,
+      o."package_name" AS package_name,
+      o."reward_type" AS reward_type,
+      o."reward_amount" AS reward_amount,
+      o."metadata" AS metadata,
+      u."id" AS user_id,
+      u."name" AS user_name,
+      u."email" AS user_email,
+      ${financeClassificationCase()} AS source
+    FROM "payments" p
+    INNER JOIN "orders" o ON o."id" = p."order_id"
+    INNER JOIN "users" u ON u."id" = o."user_id"
+    WHERE p."status" IN (${Prisma.join([...statuses])})
+      AND p."currency" = ${FINANCE_CURRENCY}
+      AND ${dateColumn} >= ${period.from}
+      AND ${dateColumn} < ${toExclusiveEnd(period.to)}
+      AND ${financeClassificationInclusionSql()}
+    ORDER BY p."created_at" DESC
+  `);
+}
+
+function financePaymentRowToOrderSnapshot(row: FinancePaymentRow): OrderSnapshot {
   return {
-    status: { in: [...statuses] },
-    currency: FINANCE_CURRENCY,
-    ...dateRangeWhere(period, dateField),
-    order: financeSourceFilter()
-  } satisfies Prisma.PaymentWhereInput;
+    packageCode: row.package_code,
+    packageName: row.package_name,
+    rewardType: row.reward_type,
+    rewardAmount: row.reward_amount,
+    metadata: row.metadata
+  };
+}
+
+function financePaymentRowToTransaction(row: FinancePaymentRow) {
+  const order = financePaymentRowToOrderSnapshot(row);
+  const source = row.source;
+
+  return {
+    orderId: row.order_id,
+    orderNumber: row.order_number,
+    paymentId: row.payment_id,
+    externalPaymentId: row.provider_payment_id,
+    source,
+    sourceLabel: sourceLabels[source],
+    productCode: row.package_code,
+    productName: row.package_name,
+    amount: row.amount_cents,
+    royalCoinAmount: source === "ROYAL_COIN" ? row.reward_amount : null,
+    status: normalizeStatus(row.payment_status),
+    provider: row.provider,
+    currency: row.currency,
+    user: {
+      id: row.user_id,
+      name: row.user_name,
+      email: row.user_email
+    },
+    createdAt: row.created_at.toISOString(),
+    approvedAt: row.approved_at?.toISOString() ?? null,
+    refundedAt: row.refunded_at?.toISOString() ?? null
+  };
 }
 
 function serializeSourceTotals(sourceTotals: ReturnType<typeof toSourceTotals>, totalRevenue: number) {
@@ -325,21 +461,15 @@ function serializeSourceTotals(sourceTotals: ReturnType<typeof toSourceTotals>, 
   };
 }
 
-function summarizePayments(payments: Array<{ amountCents: number; order: OrderSnapshot }>) {
+function summarizeFinanceRows(rows: FinancePaymentRow[]) {
   const sourceTotals = toSourceTotals();
   let totalRevenue = 0;
   let transactions = 0;
 
-  for (const payment of payments) {
-    const source = normalizeFinanceRevenueSource(payment.order);
-
-    if (!source) {
-      continue;
-    }
-
-    sourceTotals[source].revenue += payment.amountCents;
-    sourceTotals[source].transactions += 1;
-    totalRevenue += payment.amountCents;
+  for (const row of rows) {
+    sourceTotals[row.source].revenue += row.amount_cents;
+    sourceTotals[row.source].transactions += 1;
+    totalRevenue += row.amount_cents;
     transactions += 1;
   }
 
@@ -467,73 +597,17 @@ export function parseFinanceQuery(query: unknown): FinanceQueryInput {
 export class FinanceService {
   async getSummary(input: FinanceQueryInput = {}) {
     const period = resolvePeriod(input);
-    const [approvedPayments, pendingPayments, refundedPayments, chargebackPayments] =
+    const [approvedRows, pendingRows, refundedRows, chargebackRows] =
       await Promise.all([
-        prisma.payment.findMany({
-          where: paymentWhere(period, approvedPaymentStatuses, "approvedAt"),
-          select: {
-            amountCents: true,
-            order: {
-              select: {
-                packageCode: true,
-                packageName: true,
-                rewardType: true,
-                rewardAmount: true,
-                metadata: true
-              }
-            }
-          }
-        }),
-        prisma.payment.findMany({
-          where: paymentWhere(period, pendingPaymentStatuses, "createdAt"),
-          select: {
-            amountCents: true,
-            order: {
-              select: {
-                packageCode: true,
-                packageName: true,
-                rewardType: true,
-                rewardAmount: true,
-                metadata: true
-              }
-            }
-          }
-        }),
-        prisma.payment.findMany({
-          where: paymentWhere(period, refundedPaymentStatuses, "updatedAt"),
-          select: {
-            amountCents: true,
-            order: {
-              select: {
-                packageCode: true,
-                packageName: true,
-                rewardType: true,
-                rewardAmount: true,
-                metadata: true
-              }
-            }
-          }
-        }),
-        prisma.payment.findMany({
-          where: paymentWhere(period, chargebackPaymentStatuses, "updatedAt"),
-          select: {
-            amountCents: true,
-            order: {
-              select: {
-                packageCode: true,
-                packageName: true,
-                rewardType: true,
-                rewardAmount: true,
-                metadata: true
-              }
-            }
-          }
-        })
+        fetchFinancePayments(period, approvedPaymentStatuses, "approvedAt"),
+        fetchFinancePayments(period, pendingPaymentStatuses, "createdAt"),
+        fetchFinancePayments(period, refundedPaymentStatuses, "updatedAt"),
+        fetchFinancePayments(period, chargebackPaymentStatuses, "updatedAt")
       ]);
-    const approved = summarizePayments(approvedPayments);
-    const pending = summarizePayments(pendingPayments);
-    const refunded = summarizePayments(refundedPayments);
-    const chargeback = summarizePayments(chargebackPayments);
+    const approved = summarizeFinanceRows(approvedRows);
+    const pending = summarizeFinanceRows(pendingRows);
+    const refunded = summarizeFinanceRows(refundedRows);
+    const chargeback = summarizeFinanceRows(chargebackRows);
 
     return {
       period: buildPeriodResponse(period),
@@ -571,22 +645,8 @@ export class FinanceService {
 
   async getSources(input: FinanceQueryInput = {}) {
     const period = resolvePeriod(input);
-    const approvedPayments = await prisma.payment.findMany({
-      where: paymentWhere(period, approvedPaymentStatuses, "approvedAt"),
-      select: {
-        amountCents: true,
-        order: {
-          select: {
-            packageCode: true,
-            packageName: true,
-            rewardType: true,
-            rewardAmount: true,
-            metadata: true
-          }
-        }
-      }
-    });
-    const approved = summarizePayments(approvedPayments);
+    const approvedRows = await fetchFinancePayments(period, approvedPaymentStatuses, "approvedAt");
+    const approved = summarizeFinanceRows(approvedRows);
 
     return {
       period: buildPeriodResponse(period),
@@ -604,46 +664,8 @@ export class FinanceService {
       : status === "PENDING"
         ? "createdAt"
         : "updatedAt";
-    const [summary, byPackage] = await prisma.$transaction([
-      prisma.payment.aggregate({
-        where: {
-          ...paymentWhere(period, statuses, dateField),
-          order: {
-            ...financeSourceFilter(),
-            rewardType: { in: ["AP", "ROYAL_COIN"] }
-          }
-        },
-        _sum: { amountCents: true },
-        _count: { _all: true }
-      }),
-      prisma.payment.groupBy({
-        by: ["orderId"],
-        where: {
-          ...paymentWhere(period, statuses, dateField),
-          order: {
-            ...financeSourceFilter(),
-            rewardType: { in: ["AP", "ROYAL_COIN"] }
-          }
-        },
-        _sum: { amountCents: true },
-        _count: { _all: true }
-      })
-    ]);
-    const orders = byPackage.length > 0
-      ? await prisma.order.findMany({
-          where: { id: { in: byPackage.map((row) => row.orderId) } },
-          select: {
-            id: true,
-            packageCode: true,
-            packageName: true,
-            amountCents: true,
-            rewardAmount: true,
-            rewardType: true,
-            metadata: true
-          }
-        })
-      : [];
-    const orderById = new Map(orders.map((order) => [order.id, order]));
+    const rows = await fetchFinancePayments(period, statuses, dateField);
+    const royalCoinRows = rows.filter((row) => row.source === "ROYAL_COIN");
     const packageMap = new Map<
       string,
       {
@@ -656,29 +678,23 @@ export class FinanceService {
       }
     >();
 
-    for (const row of byPackage) {
-      const order = orderById.get(row.orderId);
-
-      if (!order || normalizeFinanceRevenueSource(order) !== "ROYAL_COIN") {
-        continue;
-      }
-
-      const current = packageMap.get(order.packageCode) ?? {
-        productCode: order.packageCode,
-        productName: order.packageName,
-        unitAmount: order.amountCents,
-        royalCoinAmount: order.rewardAmount,
+    for (const row of royalCoinRows) {
+      const current = packageMap.get(row.package_code) ?? {
+        productCode: row.package_code,
+        productName: row.package_name,
+        unitAmount: row.amount_cents,
+        royalCoinAmount: row.reward_amount,
         sales: 0,
         revenue: 0
       };
 
-      current.sales += row._count._all;
-      current.revenue += row._sum.amountCents ?? 0;
-      packageMap.set(order.packageCode, current);
+      current.sales += 1;
+      current.revenue += row.amount_cents;
+      packageMap.set(row.package_code, current);
     }
 
-    const totalRoyalCoinRevenue = summary._sum.amountCents ?? 0;
-    const totalRoyalCoinSales = summary._count._all;
+    const totalRoyalCoinRevenue = royalCoinRows.reduce((sum, row) => sum + row.amount_cents, 0);
+    const totalRoyalCoinSales = royalCoinRows.length;
     const totalSummary = await this.getSummary(input);
 
     return {
@@ -708,34 +724,14 @@ export class FinanceService {
         : "updatedAt";
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 50;
-    const where = paymentWhere(period, statuses, dateField);
-    const [total, payments] = await Promise.all([
-      prisma.payment.count({ where }),
-      prisma.payment.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: {
-          order: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true
-                }
-              }
-            }
-          }
-        }
-      })
-    ]);
+    const rows = await fetchFinancePayments(period, statuses, dateField);
+    const total = rows.length;
+    const pageRows = rows.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
 
     return {
       period: buildPeriodResponse(period),
       currency: FINANCE_CURRENCY,
-      items: payments.map(mapFinanceTransaction).filter((item) => item !== null),
+      items: pageRows.map(financePaymentRowToTransaction),
       pagination: {
         page,
         pageSize,
@@ -759,21 +755,7 @@ export class FinanceService {
     }>>(Prisma.sql`
       SELECT
         ${dateExpression} AS "period_key",
-        CASE
-          WHEN COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') = 'BATTLE_PASS'
-            THEN 'BATTLE_PASS'
-          WHEN COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') = 'ROYAL_COIN'
-            THEN 'ROYAL_COIN'
-          WHEN o."package_id" ILIKE 'battle-pass%' OR
-               o."package_id" ILIKE 'battle_pass%' OR
-               o."package_id" ILIKE 'bp-%' OR
-               o."package_id" ILIKE 'bp_%' OR
-               o."reward_type" = 'BATTLE_PASS'
-            THEN 'BATTLE_PASS'
-          WHEN o."reward_type" IN ('AP', 'ROYAL_COIN')
-            THEN 'ROYAL_COIN'
-          ELSE NULL
-        END AS "source",
+        ${financeClassificationCase()} AS "source",
         COALESCE(SUM(p."amount_cents"), 0) AS "revenue",
         COUNT(*) AS "transactions"
       FROM "payments" p
@@ -782,15 +764,7 @@ export class FinanceService {
         AND p."currency" = ${FINANCE_CURRENCY}
         AND p."approved_at" >= ${period.from}
         AND p."approved_at" < ${toExclusiveEnd(period.to)}
-        AND COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource', '') NOT IN ('REWARD_SCALE', 'OTHER')
-        AND (
-          COALESCE(o."metadata"->>'revenueSource', o."metadata"->>'financeSource') IN ('BATTLE_PASS', 'ROYAL_COIN') OR
-          o."package_id" ILIKE 'battle-pass%' OR
-          o."package_id" ILIKE 'battle_pass%' OR
-          o."package_id" ILIKE 'bp-%' OR
-          o."package_id" ILIKE 'bp_%' OR
-          o."reward_type" IN ('AP', 'ROYAL_COIN', 'BATTLE_PASS')
-        )
+        AND ${financeClassificationInclusionSql()}
       GROUP BY 1, 2
       ORDER BY "period_key" ASC
     `);
