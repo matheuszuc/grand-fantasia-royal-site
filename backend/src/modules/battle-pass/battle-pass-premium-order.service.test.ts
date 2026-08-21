@@ -487,6 +487,59 @@ test("webhook duplicado de um pedido Premium nao cria entitlement duplicado (ide
   }
 });
 
+test("webhook Woovi confirmado honra pedido e pagamento expirados sem limite de tempo", async () => {
+  const db = buildFakeDb();
+  const restorePix = stubMethod(wooviPixService, "createPixCharge", (async (input: any) => ({
+    provider: "woovi",
+    providerPaymentId: "prov-late",
+    providerTransactionId: "txn-late",
+    txid: "txid-late",
+    locationId: "loc-late",
+    status: "pending",
+    statusDetail: "ATIVA",
+    amountCents: input.amountCents,
+    currency: input.currency,
+    externalReference: input.orderNumber,
+    pixCopiaECola: "copia-cola-late",
+    qrCodeImage: null,
+    expiresAt: input.expiresAt
+  })) as any);
+
+  try {
+    await battlePassService.createPremiumOrder({
+      userId: USER_ID,
+      idempotencyKey: `test-premium-late:${randomUUID()}`,
+      requestInfo: baseRequestInfo()
+    });
+
+    const order = db.orders[0]!;
+    const payment = db.payments[0]!;
+    order.status = "expired";
+    order.expiresAt = new Date("2020-01-01T00:00:00.000Z");
+    payment.status = "expired";
+
+    const { ordersService } = await import("../orders/orders.service.js");
+    const approval = await ordersService.approvePaymentFromVerifiedWebhook({
+      paymentId: payment.id,
+      providerPaymentId: "prov-late",
+      providerEventId: "event-late",
+      rawProviderStatus: "COMPLETED"
+    });
+
+    assert.equal(approval.alreadyApproved, false);
+    assert.equal(order.status, "paid");
+    assert.equal(payment.status, "approved");
+    assert.equal(db.entitlements.length, 1);
+    assert.ok(
+      db.auditLogs.some((entry) => entry.eventType === "PAYMENT_APPROVE_LATE_CONFIRMED"),
+      "pagamento tardio deve ficar explicitamente auditado"
+    );
+  } finally {
+    restorePix();
+    db.restore();
+  }
+});
+
 test("apos compra do Premium, resgate retroativo de nivel ja alcancado funciona (sem checagem temporal)", async () => {
   const db = buildFakeDb();
   env.BATTLE_PASS_PREMIUM_ENABLED = false;

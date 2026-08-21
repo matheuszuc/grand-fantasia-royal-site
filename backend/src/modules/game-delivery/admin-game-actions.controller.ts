@@ -10,6 +10,8 @@ import {
   sendItemBodySchema
 } from "../admin/admin.schemas.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
+import { getHeaderValue } from "../idempotency/idempotency.utils.js";
+import { adminGameIdempotencyService } from "./admin-game-idempotency.service.js";
 import { gfDatabaseService } from "./gf-database.service.js";
 import { PRESTIGE_CATALOG, getPrestigeName } from "./prestige-catalog.js";
 
@@ -19,6 +21,14 @@ function getRequestInfo(request: FastifyRequest): AuditRequestInfo {
     userAgent: request.headers["user-agent"],
     requestId: request.id
   };
+}
+
+function getExplicitIdempotencyKey(request: FastifyRequest, bodyKey?: string) {
+  const headerKey = getHeaderValue(request.headers["idempotency-key"]);
+  if (bodyKey && headerKey && bodyKey !== headerKey) {
+    throw new AppError(400, "BAD_REQUEST", "Idempotency-Key divergente entre header e body.");
+  }
+  return bodyKey ?? headerKey;
 }
 
 // POST /admin/game/credit-ap
@@ -34,6 +44,7 @@ export async function postAdminCreditApController(
   const actorId = request.adminActor?.userId ?? null;
   const requestInfo = getRequestInfo(request);
   const metadata = { accountName: body.accountName, apAmount: body.apAmount };
+  let resolvedIdempotencyKey: string | null = null;
 
   try {
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
@@ -43,16 +54,51 @@ export async function postAdminCreditApController(
       throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
     }
 
+    const idempotency = await adminGameIdempotencyService.prepare({
+      actorId,
+      explicitKey: getExplicitIdempotencyKey(request, body.idempotencyKey),
+      method: request.method,
+      path: request.routeOptions.url ?? request.url,
+      payload: metadata
+    });
+    resolvedIdempotencyKey = idempotency.key;
+
+    if (idempotency.kind === "replay") {
+      reply.status(idempotency.statusCode).send(idempotency.body);
+      return;
+    }
+
     await gfDatabaseService.creditAp({
       accountName: body.accountName,
       apAmount: body.apAmount
     });
+
+    const responseBody = {
+      ok: true,
+      accountName: body.accountName,
+      apAmount: body.apAmount,
+      idempotencyKey: idempotency.key
+    };
+
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_GAME_CREDIT_AP",
+      entityType: "game_account",
+      idempotencyKey: idempotency.key,
+      requestInfo,
+      success: true,
+      metadata
+    });
+    await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
+    reply.send(responseBody);
   } catch (error) {
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
       actorId,
       eventType: "ADMIN_GAME_CREDIT_AP",
       entityType: "game_account",
+      idempotencyKey: resolvedIdempotencyKey,
       requestInfo,
       success: false,
       reason: error instanceof AppError ? error.message : "Erro ao creditar AP.",
@@ -60,22 +106,6 @@ export async function postAdminCreditApController(
     });
     throw error;
   }
-
-  await recordPaymentAudit(prisma, {
-    actorType: "admin_future",
-    actorId,
-    eventType: "ADMIN_GAME_CREDIT_AP",
-    entityType: "game_account",
-    requestInfo,
-    success: true,
-    metadata
-  });
-
-  reply.send({
-    ok: true,
-    accountName: body.accountName,
-    apAmount: body.apAmount
-  });
 }
 
 // POST /admin/game/send-item
@@ -94,6 +124,7 @@ export async function postAdminSendItemController(
     itemId: body.itemId,
     quantity: body.quantity
   };
+  let resolvedIdempotencyKey: string | null = null;
 
   try {
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
@@ -103,18 +134,54 @@ export async function postAdminSendItemController(
       throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
     }
 
+    const idempotency = await adminGameIdempotencyService.prepare({
+      actorId,
+      explicitKey: getExplicitIdempotencyKey(request, body.idempotencyKey),
+      method: request.method,
+      path: request.routeOptions.url ?? request.url,
+      payload: metadata
+    });
+    resolvedIdempotencyKey = idempotency.key;
+
+    if (idempotency.kind === "replay") {
+      reply.status(idempotency.statusCode).send(idempotency.body);
+      return;
+    }
+
     await gfDatabaseService.insertRewardBox({
       accountName: body.accountName,
       itemId: body.itemId,
       itemQuantity: body.quantity,
       point: 0
     });
+
+    const responseBody = {
+      ok: true,
+      accountName: body.accountName,
+      itemId: body.itemId,
+      quantity: body.quantity,
+      idempotencyKey: idempotency.key
+    };
+
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_GAME_SEND_ITEM",
+      entityType: "game_account",
+      idempotencyKey: idempotency.key,
+      requestInfo,
+      success: true,
+      metadata
+    });
+    await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
+    reply.send(responseBody);
   } catch (error) {
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
       actorId,
       eventType: "ADMIN_GAME_SEND_ITEM",
       entityType: "game_account",
+      idempotencyKey: resolvedIdempotencyKey,
       requestInfo,
       success: false,
       reason: error instanceof AppError ? error.message : "Erro ao enviar item.",
@@ -122,23 +189,6 @@ export async function postAdminSendItemController(
     });
     throw error;
   }
-
-  await recordPaymentAudit(prisma, {
-    actorType: "admin_future",
-    actorId,
-    eventType: "ADMIN_GAME_SEND_ITEM",
-    entityType: "game_account",
-    requestInfo,
-    success: true,
-    metadata
-  });
-
-  reply.send({
-    ok: true,
-    accountName: body.accountName,
-    itemId: body.itemId,
-    quantity: body.quantity
-  });
 }
 
 // Niveis de autoridade em gf_ms.tb_user.byauthority relevantes para a moderacao.
@@ -264,6 +314,7 @@ export async function postAdminAdjustPrestigeController(
 
   let previousExp = 0;
   let newExp = 0;
+  let resolvedIdempotencyKey: string | null = null;
 
   try {
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
@@ -275,6 +326,20 @@ export async function postAdminAdjustPrestigeController(
       throw new AppError(404, "NOT_FOUND", "Personagem nao encontrado.");
     }
 
+    const idempotency = await adminGameIdempotencyService.prepare({
+      actorId,
+      explicitKey: getExplicitIdempotencyKey(request, body.idempotencyKey),
+      method: request.method,
+      path: request.routeOptions.url ?? request.url,
+      payload: metadata
+    });
+    resolvedIdempotencyKey = idempotency.key;
+
+    if (idempotency.kind === "replay") {
+      reply.status(idempotency.statusCode).send(idempotency.body);
+      return;
+    }
+
     const result = await gfDatabaseService.adjustPrestige({
       playerId,
       prestigeId: body.prestigeId,
@@ -282,12 +347,37 @@ export async function postAdminAdjustPrestigeController(
     });
     previousExp = result.previousExp;
     newExp = result.newExp;
+
+    const responseBody = {
+      ok: true,
+      characterName: body.characterName,
+      prestigeId: body.prestigeId,
+      prestigeName: getPrestigeName(body.prestigeId),
+      previousExp,
+      newExp,
+      note: "A mudanca so reflete no jogo apos o personagem relogar.",
+      idempotencyKey: idempotency.key
+    };
+
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId,
+      eventType: "ADMIN_GAME_ADJUST_PRESTIGE",
+      entityType: "game_character",
+      idempotencyKey: idempotency.key,
+      requestInfo,
+      success: true,
+      metadata: { ...metadata, previousExp, newExp }
+    });
+    await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
+    reply.send(responseBody);
   } catch (error) {
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
       actorId,
       eventType: "ADMIN_GAME_ADJUST_PRESTIGE",
       entityType: "game_character",
+      idempotencyKey: resolvedIdempotencyKey,
       requestInfo,
       success: false,
       reason: error instanceof AppError ? error.message : "Erro ao ajustar prestige.",
@@ -295,24 +385,4 @@ export async function postAdminAdjustPrestigeController(
     });
     throw error;
   }
-
-  await recordPaymentAudit(prisma, {
-    actorType: "admin_future",
-    actorId,
-    eventType: "ADMIN_GAME_ADJUST_PRESTIGE",
-    entityType: "game_character",
-    requestInfo,
-    success: true,
-    metadata: { ...metadata, previousExp, newExp }
-  });
-
-  reply.send({
-    ok: true,
-    characterName: body.characterName,
-    prestigeId: body.prestigeId,
-    prestigeName: getPrestigeName(body.prestigeId),
-    previousExp,
-    newExp,
-    note: "A mudanca so reflete no jogo apos o personagem relogar."
-  });
 }

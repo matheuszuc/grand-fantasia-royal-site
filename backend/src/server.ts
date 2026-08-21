@@ -1,8 +1,12 @@
+import type { ScheduledTask } from "node-cron";
+
 import { env, serverHost } from "./config/env.js";
 import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 import { registerInvitationActivityCron } from "./modules/invitations/invitation-activity-cron.service.js";
 import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.service.js";
+import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
+import { stopScheduledTasks } from "./utils/scheduled-task-shutdown.js";
 
 async function start() {
   const app = await buildApp();
@@ -20,9 +24,26 @@ async function start() {
   // Cron interno de vitorias de Arena: gerencia baseline mensal por usuario e concede
   // blocos do Passe de Batalha a cada N vitorias novas (configurado via env). So
   // registrado no processo real do servidor (nunca em buildApp(), usado pelos testes).
-  registerArenaWinsCron();
-  registerInvitationActivityCron();
-  registerRankingSeasonCron();
+  const scheduledTasks: ScheduledTask[] = [];
+  const arenaTask = registerArenaWinsCron();
+  const invitationTask = registerInvitationActivityCron();
+  const gameDeliveryTask = registerGameDeliveryCron();
+  if (arenaTask) scheduledTasks.push(arenaTask);
+  if (invitationTask) scheduledTasks.push(invitationTask);
+  if (gameDeliveryTask) scheduledTasks.push(gameDeliveryTask);
+  scheduledTasks.push(...registerRankingSeasonCron());
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    app.log.info({ signal }, "Shutting down server");
+    await stopScheduledTasks(scheduledTasks);
+    await app.close();
+  };
+
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
 }
 
 void start();

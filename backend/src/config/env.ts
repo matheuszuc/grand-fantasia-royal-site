@@ -101,6 +101,9 @@ const envSchema = z.object({
   STAFF_EXCLUDED_ACCOUNTS: z.string().default(""),
   GAME_DELIVERY_ENABLED: booleanStringSchema.default(false),
   GAME_DELIVERY_LEASE_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  // Processamento continuo da fila de entregas. Vazio desativa o cron; o comando
+  // one-shot continua disponivel para reconciliacao/operacao manual.
+  GAME_DELIVERY_CRON_EXPRESSION: z.string().default("*/5 * * * *"),
   BATTLE_PASS_QUEST_SYNC_ENABLED: booleanStringSchema.default(false),
   BATTLE_PASS_ELIGIBLE_QUEST_IDS: z.string().default(""),
   BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),

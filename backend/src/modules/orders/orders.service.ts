@@ -97,7 +97,8 @@ const orderCreateScope = "order_create";
 // Order.status values that count as genuinely paid. Used to fail closed: a pending
 // order must never expose paidAt to the user panel, even if data ever diverged.
 const paidOrderStatuses = new Set(["paid", "fulfilled"]);
-const approvablePaymentStatuses = new Set(["pending", "processing"]);
+const approvablePaymentStatuses = new Set(["pending", "processing", "expired"]);
+const approvableOrderStatuses = new Set(["pending_payment", "expired"]);
 const simulateApprovedPaymentSchema = z.object({
   orderNumber: z.string().trim().min(1).max(64)
 });
@@ -883,26 +884,37 @@ export class OrdersService {
         throw new AppError(409, "CONFLICT", "Usuário precisa confirmar o e-mail antes da entrega.");
       }
 
-      // Verify order has not expired
-      if (payment.order.expiresAt && payment.order.expiresAt < now) {
+      const confirmedAfterLocalExpiry =
+        payment.status === "expired" ||
+        payment.order.status === "expired" ||
+        Boolean(payment.order.expiresAt && payment.order.expiresAt < now);
+
+      // A confirmacao assinada e reconciliada da Woovi e a fonte de verdade sobre o
+      // pagamento. A expiracao local controla apenas a UX/geracao do Pix e nunca pode
+      // fazer o site ficar com dinheiro confirmado sem honrar a compra.
+      if (confirmedAfterLocalExpiry) {
         await recordPaymentAudit(tx, {
           actorType: "webhook",
-          eventType: "PAYMENT_APPROVE_REJECTED_ORDER_EXPIRED",
+          eventType: "PAYMENT_APPROVE_LATE_CONFIRMED",
           entityType: "payment",
           entityId: payment.id,
           userId: payment.userId,
           orderId: payment.orderId,
           paymentId: payment.id,
           requestInfo: { requestId: input.requestId ?? undefined },
-          success: false,
-          reason: "order_expired",
-          metadata: { ...(typeof input.metadata === "object" && input.metadata !== null ? input.metadata : {}), expiresAt: payment.order.expiresAt.toISOString() }
+          success: true,
+          reason: "provider_confirmed_after_local_expiry",
+          metadata: {
+            ...(typeof input.metadata === "object" && input.metadata !== null ? input.metadata : {}),
+            expiresAt: payment.order.expiresAt?.toISOString() ?? null,
+            previousOrderStatus: payment.order.status,
+            previousPaymentStatus: payment.status
+          }
         });
-        throw new AppError(409, "CONFLICT", "Pedido expirado. Entre em contato com o suporte.");
       }
 
       if (
-        payment.order.status !== "pending_payment" ||
+        !approvableOrderStatuses.has(payment.order.status) ||
         payment.amountCents !== payment.order.amountCents ||
         payment.currency !== payment.order.currency ||
         payment.order.rewardAmount <= 0

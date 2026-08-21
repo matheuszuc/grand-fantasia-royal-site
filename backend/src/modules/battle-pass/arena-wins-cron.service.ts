@@ -24,7 +24,7 @@ export function registerArenaWinsCron() {
     console.warn("arena wins cron: invalid BATTLE_PASS_ARENA_CRON_EXPRESSION, cron not registered");
     return;
   }
-  cron.schedule(expression, () => {
+  return cron.schedule(expression, () => {
     void runArenaWinsJob();
   });
 }
