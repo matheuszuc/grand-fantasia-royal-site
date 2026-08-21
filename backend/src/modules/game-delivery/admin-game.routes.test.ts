@@ -43,6 +43,38 @@ function stubPaymentAuditLogCreate() {
   };
 }
 
+function stubAdminGameIdempotencyStore() {
+  const rows: Array<Record<string, any>> = [];
+  const originalFindUnique = prisma.idempotencyKey.findUnique;
+  const originalCreate = prisma.idempotencyKey.create;
+  const originalUpdate = prisma.idempotencyKey.update;
+
+  prisma.idempotencyKey.findUnique = (async (args: any) => {
+    const { scope, key } = args.where.scope_key;
+    return rows.find((row) => row.scope === scope && row.key === key) ?? null;
+  }) as typeof prisma.idempotencyKey.findUnique;
+  prisma.idempotencyKey.create = (async (args: any) => {
+    const row = { id: `idem-${rows.length + 1}`, ...args.data };
+    rows.push(row);
+    return row;
+  }) as typeof prisma.idempotencyKey.create;
+  prisma.idempotencyKey.update = (async (args: any) => {
+    const row = rows.find((entry) => entry.id === args.where.id);
+    if (!row) throw new Error("idempotency key not found");
+    Object.assign(row, args.data);
+    return row;
+  }) as typeof prisma.idempotencyKey.update;
+
+  return {
+    rows,
+    restore: () => {
+      prisma.idempotencyKey.findUnique = originalFindUnique;
+      prisma.idempotencyKey.create = originalCreate;
+      prisma.idempotencyKey.update = originalUpdate;
+    }
+  };
+}
+
 test("credit-ap funciona via backend com API key game_delivery", async () => {
   const previousCode = env.ADMIN_RESET_CONFIRMATION_CODE;
   env.ADMIN_RESET_CONFIRMATION_CODE = "CONFIRMAR";
@@ -51,6 +83,7 @@ test("credit-ap funciona via backend com API key game_delivery", async () => {
   mock.method(gfDatabaseService, "accountExists", async () => true);
   const creditAp = mock.method(gfDatabaseService, "creditAp", async () => undefined);
   const audit = stubPaymentAuditLogCreate();
+  const idempotency = stubAdminGameIdempotencyStore();
 
   try {
     const response = await app.inject({
@@ -64,6 +97,7 @@ test("credit-ap funciona via backend com API key game_delivery", async () => {
     assert.equal(creditAp.mock.callCount(), 1);
     assert.doesNotMatch(response.body, /Route POST:\/admin\/game\/credit-ap not found/);
   } finally {
+    idempotency.restore();
     audit.restore();
     env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
     await app.close();
@@ -79,6 +113,7 @@ test("send-item funciona via backend com API key game_delivery", async () => {
   mock.method(gfDatabaseService, "accountExists", async () => true);
   const insertRewardBox = mock.method(gfDatabaseService, "insertRewardBox", async () => undefined);
   const audit = stubPaymentAuditLogCreate();
+  const idempotency = stubAdminGameIdempotencyStore();
 
   try {
     const response = await app.inject({
@@ -91,6 +126,7 @@ test("send-item funciona via backend com API key game_delivery", async () => {
     assert.equal(response.statusCode, 200);
     assert.equal(insertRewardBox.mock.callCount(), 1);
   } finally {
+    idempotency.restore();
     audit.restore();
     env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
     await app.close();
@@ -125,6 +161,50 @@ test("ban bloqueia conta GM (byauthority = 5) com 409, sem escrever no banco", a
     assert.equal(response.statusCode, 409);
     assert.equal(setAccountAuthority.mock.callCount(), 0);
   } finally {
+    audit.restore();
+    env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
+test("credit-ap com a mesma Idempotency-Key devolve replay sem duplicar o credito", async () => {
+  const previousCode = env.ADMIN_RESET_CONFIRMATION_CODE;
+  env.ADMIN_RESET_CONFIRMATION_CODE = "CONFIRMAR";
+  const app = await buildApp();
+  setupAuthMocks("game_delivery");
+  mock.method(gfDatabaseService, "accountExists", async () => true);
+  const creditAp = mock.method(gfDatabaseService, "creditAp", async () => undefined);
+  const audit = stubPaymentAuditLogCreate();
+  const idempotency = stubAdminGameIdempotencyStore();
+  const payload = {
+    accountName: "player1",
+    apAmount: 100,
+    confirmationCode: "CONFIRMAR",
+    idempotencyKey: "admin-credit-replay-001"
+  };
+
+  try {
+    const first = await app.inject({
+      method: "POST",
+      url: "/admin/game/credit-ap",
+      headers: { "content-type": "application/json", "x-admin-api-key": "suk_test" },
+      payload
+    });
+    const replay = await app.inject({
+      method: "POST",
+      url: "/admin/game/credit-ap",
+      headers: { "content-type": "application/json", "x-admin-api-key": "suk_test" },
+      payload
+    });
+
+    assert.equal(first.statusCode, 200);
+    assert.equal(replay.statusCode, 200);
+    assert.deepEqual(replay.json(), first.json());
+    assert.equal(creditAp.mock.callCount(), 1);
+    assert.equal(idempotency.rows[0]?.status, "succeeded");
+  } finally {
+    idempotency.restore();
     audit.restore();
     env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
     await app.close();
@@ -210,6 +290,7 @@ test("adjust-prestige funciona para prestigeId valido do catalogo", async () => 
     newExp: 200
   }));
   const audit = stubPaymentAuditLogCreate();
+  const idempotency = stubAdminGameIdempotencyStore();
 
   try {
     const response = await app.inject({
@@ -229,6 +310,7 @@ test("adjust-prestige funciona para prestigeId valido do catalogo", async () => 
     assert.equal(response.json().newExp, 200);
     assert.equal(response.json().prestigeName, "Kaslow");
   } finally {
+    idempotency.restore();
     audit.restore();
     env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
     await app.close();

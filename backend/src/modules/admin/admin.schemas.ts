@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PRESTIGE_ID_SET } from "../game-delivery/prestige-catalog.js";
+import { idempotencyKeySchema } from "../idempotency/idempotency.utils.js";
 
 const optionalText = z.preprocess(
   (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
@@ -366,7 +367,8 @@ export const creditApBodySchema = z
   .object({
     accountName: z.string().trim().min(1).max(60),
     apAmount: z.number().int().positive(),
-    confirmationCode: z.string().min(1)
+    confirmationCode: z.string().min(1),
+    idempotencyKey: idempotencyKeySchema.optional()
   })
   .strict();
 
@@ -377,7 +379,8 @@ export const sendItemBodySchema = z
     accountName: z.string().trim().min(1).max(60),
     itemId: z.number().int().positive(),
     quantity: z.number().int().positive(),
-    confirmationCode: z.string().min(1)
+    confirmationCode: z.string().min(1),
+    idempotencyKey: idempotencyKeySchema.optional()
   })
   .strict();
 
@@ -399,7 +402,8 @@ export const adjustPrestigeBodySchema = z
         message: "prestigeId invalido (fora da lista de tipos conhecidos)."
       }),
     amount: z.number().int().min(-1_000_000_000).max(1_000_000_000),
-    confirmationCode: z.string().min(1)
+    confirmationCode: z.string().min(1),
+    idempotencyKey: idempotencyKeySchema.optional()
   })
   .strict();
 

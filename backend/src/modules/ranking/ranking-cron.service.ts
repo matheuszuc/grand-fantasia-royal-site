@@ -38,6 +38,8 @@ export async function runRankingSeasonReset(now = new Date()) {
 // Registrado exclusivamente por server.ts; buildApp() tambem e usado em testes e
 // nao pode deixar timers pendurados.
 export function registerRankingSeasonCron() {
-  cron.schedule(SNAPSHOT_CRON, () => void runRankingSeasonSnapshot(), { timezone: RANKING_TIMEZONE });
-  cron.schedule(RESET_CRON, () => void runRankingSeasonReset(), { timezone: RANKING_TIMEZONE });
+  return [
+    cron.schedule(SNAPSHOT_CRON, () => void runRankingSeasonSnapshot(), { timezone: RANKING_TIMEZONE }),
+    cron.schedule(RESET_CRON, () => void runRankingSeasonReset(), { timezone: RANKING_TIMEZONE })
+  ];
 }

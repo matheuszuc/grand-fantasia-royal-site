@@ -395,8 +395,13 @@ export class GameDeliveryService {
       }
     });
 
+    let externalWriteConfirmed = false;
+
     try {
       await this.processLockedDelivery(lockedDelivery);
+      // A escrita no banco GF terminou com sucesso. A partir deste ponto qualquer
+      // falha e apenas de bookkeeping no site; retentar a entrega duplicaria AP/item.
+      externalWriteConfirmed = true;
       const delivered = await prisma.gameDelivery.update({
         where: {
           id: lockedDelivery.id
@@ -452,6 +457,29 @@ export class GameDeliveryService {
       return delivered;
     } catch (error) {
       const safeError = getSafeErrorMessage(error);
+
+      if (externalWriteConfirmed) {
+        const unknownOutcome = await prisma.gameDelivery.update({
+          where: {
+            id: lockedDelivery.id
+          },
+          data: {
+            status: "unknown_external_outcome",
+            lockedAt: null,
+            lastError: `Escrita no banco GF confirmada; falha posterior no site: ${safeError}`
+          }
+        });
+
+        await this.recordDeliveryAudit(prisma, unknownOutcome, {
+          eventType: "GAME_DELIVERY_UNKNOWN_EXTERNAL_OUTCOME",
+          requestInfo,
+          success: false,
+          reason: safeError
+        });
+
+        return unknownOutcome;
+      }
+
       const failed = await prisma.gameDelivery.update({
         where: {
           id: lockedDelivery.id
@@ -529,6 +557,11 @@ export class GameDeliveryService {
       where: {
         status: {
           in: ["pending", "failed"]
+        },
+        // A comparacao entre colunas acontece no banco. Registros mortos nao ocupam
+        // mais as vagas do lote e, portanto, nao bloqueiam entregas mais recentes.
+        attempts: {
+          lt: prisma.gameDelivery.fields.maxAttempts
         }
       },
       orderBy: {
