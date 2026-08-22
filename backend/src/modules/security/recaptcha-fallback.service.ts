@@ -196,16 +196,23 @@ export class RecaptchaFallbackService {
     const codeMatches = safeHashEquals(challenge.codeHash, tokenService.hashToken(code));
 
     if (!codeMatches) {
-      const nextAttempts = challenge.attempts + 1;
-      const exhausted = nextAttempts >= env.RECAPTCHA_FALLBACK_MAX_ATTEMPTS;
-
-      await prisma.recaptchaFallbackChallenge.updateMany({
-        where: { id: challenge.id, status: "pending" },
-        data: {
-          attempts: nextAttempts,
-          status: exhausted ? "consumed" : "pending"
-        }
-      });
+      // Incremento e decisao de exaustao acontecem no mesmo UPDATE. Duas requisicoes
+      // paralelas nunca conseguem gravar o mesmo contador lido anteriormente.
+      const incremented = await prisma.$queryRaw<Array<{ attempts: number; status: string }>>`
+        UPDATE "recaptcha_fallback_challenges"
+           SET "attempts" = "attempts" + 1,
+               "status" = CASE
+                 WHEN "attempts" + 1 >= ${env.RECAPTCHA_FALLBACK_MAX_ATTEMPTS}
+                 THEN 'consumed'
+                 ELSE 'pending'
+               END
+         WHERE "id" = ${challenge.id}::uuid
+           AND "status" = 'pending'
+           AND "expires_at" > ${now}
+           AND "attempts" < ${env.RECAPTCHA_FALLBACK_MAX_ATTEMPTS}
+        RETURNING "attempts", "status"
+      `;
+      const exhausted = incremented.length === 0 || incremented[0]!.status === "consumed";
 
       await this.recordFailure(
         expectedPurpose,

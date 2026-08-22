@@ -123,13 +123,38 @@ type AccountAccumulator = {
 };
 
 export class SecurityReportService {
-  // Relatorio diario de seguranca interpretado (ferramenta externa). Le TODOS os eventos de
-  // security_events do dia (corte BRT) e devolve: (a) resumo por grupo, (b) IPs/contas
-  // suspeitos, (c) logins bem-sucedidos. Fonte unica: security_events (IP como hash).
+  // Relatorio diario interpretado. Percorre security_events em paginas e mantem apenas
+  // agregados + os 500 logins mais recentes, sem materializar o dia inteiro em memoria.
   async getDailyReport(date: string) {
     const { start, end } = parseBrtDayRange(date);
 
-    const events = await securityReportRepository.findEventsForDay(start, end);
+    const countByEventType = new Map<string, number>();
+    const ipStats = new Map<string, IpAccumulator>();
+    const accountStats = new Map<string, AccountAccumulator>();
+    const successfulLogins: SecurityEventRow[] = [];
+    let totalEvents = 0;
+    let successfulLoginTotal = 0;
+    let afterId: string | undefined;
+
+    do {
+      const page = await securityReportRepository.findEventsPage(
+        start, end, afterId, env.SECURITY_REPORT_PAGE_SIZE
+      );
+      if (page.length === 0) break;
+      for (const event of page) {
+        totalEvents += 1;
+        countByEventType.set(event.eventType, (countByEventType.get(event.eventType) ?? 0) + 1);
+        accumulateSuspectEvent(event, ipStats, accountStats);
+        if (event.eventType === "LOGIN_SUCCESS") {
+          successfulLoginTotal += 1;
+          successfulLogins.push(event);
+          successfulLogins.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+          if (successfulLogins.length > SUCCESSFUL_LOGINS_LIMIT) successfulLogins.pop();
+        }
+      }
+      afterId = page.at(-1)!.id;
+      if (page.length < env.SECURITY_REPORT_PAGE_SIZE) break;
+    } while (afterId);
 
     return {
       date,
@@ -143,9 +168,9 @@ export class SecurityReportService {
         accountFailure: env.SECURITY_REPORT_ACCOUNT_FAILURE_THRESHOLD,
         recaptchaIp: env.SECURITY_REPORT_RECAPTCHA_IP_THRESHOLD
       },
-      summary: buildSummary(events),
-      suspects: buildSuspects(events),
-      successfulLogins: buildSuccessfulLogins(events)
+      summary: buildSummary(countByEventType, totalEvents),
+      suspects: buildSuspects(ipStats, accountStats),
+      successfulLogins: buildSuccessfulLogins(successfulLogins, successfulLoginTotal)
     };
   }
 }
@@ -199,13 +224,7 @@ function toBrtString(date: Date): string {
 
 // (a) Resumo geral: total por grupo amigavel + sub-contagem por eventType. Grupos vazios
 // sao omitidos; a ordem segue GROUP_ORDER ("Outros" por ultimo).
-function buildSummary(events: SecurityEventRow[]) {
-  const countByEventType = new Map<string, number>();
-
-  for (const event of events) {
-    countByEventType.set(event.eventType, (countByEventType.get(event.eventType) ?? 0) + 1);
-  }
-
+function buildSummary(countByEventType: Map<string, number>, totalEvents: number) {
   const groups = new Map<string, { total: number; byEventType: Map<string, number> }>();
 
   for (const [eventType, count] of countByEventType) {
@@ -229,7 +248,7 @@ function buildSummary(events: SecurityEventRow[]) {
   });
 
   return {
-    totalEvents: events.length,
+    totalEvents,
     byGroup
   };
 }
@@ -237,12 +256,12 @@ function buildSummary(events: SecurityEventRow[]) {
 // (b) Suspeitos: agrega por ip_hash e por userId e destaca quando cruza os limiares (por env)
 // ou em condicoes sempre-destacadas (conta travada, CSRF/origem). Cada item traz contagens,
 // ip_hash/userAgent, e-mail/nome (via join quando userId presente) e os motivos do destaque.
-function buildSuspects(events: SecurityEventRow[]) {
-  const ipStats = new Map<string, IpAccumulator>();
-  const accountStats = new Map<string, AccountAccumulator>();
-
-  for (const event of events) {
-    if (event.ipHash) {
+function accumulateSuspectEvent(
+  event: SecurityEventRow,
+  ipStats: Map<string, IpAccumulator>,
+  accountStats: Map<string, AccountAccumulator>
+) {
+  if (event.ipHash) {
       const ip = ipStats.get(event.ipHash) ?? {
         ipHash: event.ipHash,
         loginFailed: 0,
@@ -261,9 +280,9 @@ function buildSuspects(events: SecurityEventRow[]) {
         ip.lastUserAgent = event.userAgent ?? ip.lastUserAgent;
       }
       ipStats.set(event.ipHash, ip);
-    }
+  }
 
-    if (event.userId) {
+  if (event.userId) {
       const account = accountStats.get(event.userId) ?? {
         userId: event.userId,
         email: event.user?.email ?? null,
@@ -282,9 +301,13 @@ function buildSuspects(events: SecurityEventRow[]) {
         account.lastUserAgent = event.userAgent ?? account.lastUserAgent;
       }
       accountStats.set(event.userId, account);
-    }
   }
+}
 
+function buildSuspects(
+  ipStats: Map<string, IpAccumulator>,
+  accountStats: Map<string, AccountAccumulator>
+) {
   const ipFailureThreshold = env.SECURITY_REPORT_IP_FAILURE_THRESHOLD;
   const accountFailureThreshold = env.SECURITY_REPORT_ACCOUNT_FAILURE_THRESHOLD;
   const recaptchaThreshold = env.SECURITY_REPORT_RECAPTCHA_IP_THRESHOLD;
@@ -371,14 +394,9 @@ function buildSuspects(events: SecurityEventRow[]) {
 
 // (c) Logins bem-sucedidos do dia (visao de atividade normal). Mais recentes primeiro, com
 // limite defensivo de 500 (truncated=true quando estourado). e-mail/nome via join.
-function buildSuccessfulLogins(events: SecurityEventRow[]) {
-  const successful = events.filter((event) => event.eventType === "LOGIN_SUCCESS");
-  const truncated = successful.length > SUCCESSFUL_LOGINS_LIMIT;
-
-  // events vem asc; queremos os mais recentes primeiro, limitados a 500.
+function buildSuccessfulLogins(successful: SecurityEventRow[], total: number) {
+  const truncated = total > SUCCESSFUL_LOGINS_LIMIT;
   const items = successful
-    .slice(-SUCCESSFUL_LOGINS_LIMIT)
-    .reverse()
     .map((event) => ({
       at: event.createdAt.toISOString(),
       atBrt: toBrtString(event.createdAt),
@@ -389,7 +407,7 @@ function buildSuccessfulLogins(events: SecurityEventRow[]) {
     }));
 
   return {
-    total: successful.length,
+    total,
     limit: SUCCESSFUL_LOGINS_LIMIT,
     truncated,
     items

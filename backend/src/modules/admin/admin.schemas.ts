@@ -444,13 +444,18 @@ export const createApiKeyBodySchema = z
   .object({
     userId: z.string().uuid(),
     label: z.string().trim().min(1).max(120),
-    scope: adminApiKeyScopeSchema
+    scope: adminApiKeyScopeSchema,
+    expiresInDays: z.number().int().min(1).max(365).optional()
   })
   .strict();
 
 export const apiKeyIdParamsSchema = z.object({
   id: z.string().uuid()
 });
+
+export const renewApiKeyBodySchema = z
+  .object({ expiresInDays: z.number().int().min(1).max(365).optional() })
+  .strict();
 
 export type ResetRewardScaleBody = z.infer<typeof resetRewardScaleBodySchema>;
 export type ResetRewardScaleUserBody = z.infer<typeof resetRewardScaleUserBodySchema>;

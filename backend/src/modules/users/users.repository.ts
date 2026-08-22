@@ -44,12 +44,15 @@ export class UsersRepository {
     return prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const user = await tx.user.findUniqueOrThrow({ where: { id } });
-      const newCount = user.failedLoginCount + 1;
       const now = new Date();
+      // Um lockout vencido inicia uma nova janela. Sem este reset, a primeira falha
+      // posterior herdava o contador antigo e bloqueava a conta imediatamente.
+      const lockoutExpired = Boolean(user.lockedUntil && user.lockedUntil <= now);
+      const newCount = (lockoutExpired ? 0 : user.failedLoginCount) + 1;
       const lockedUntil =
         newCount >= maxFailures
           ? new Date(now.getTime() + lockMinutes * 60 * 1000)
-          : user.lockedUntil;
+          : lockoutExpired ? null : user.lockedUntil;
 
       return tx.user.update({
         where: { id },

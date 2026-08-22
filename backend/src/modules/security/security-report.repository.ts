@@ -4,21 +4,24 @@ import { prisma } from "../../database/prisma.js";
 // e-mail/nome da conta via relacao (quando userId presente). O IP so existe como hash
 // irreversivel (ip_hash) — security_events NAO guarda IP em texto puro.
 export type SecurityEventRow = Awaited<
-  ReturnType<SecurityReportRepository["findEventsForDay"]>
+  ReturnType<SecurityReportRepository["findEventsPage"]>
 >[number];
 
 export class SecurityReportRepository {
   // Todos os eventos de security_events na faixa [start, end) (corte diario BRT calculado
   // pelo service). Somente leitura. Traz a conta relacionada (email/name) num unico round-
-  // trip via include. Ordenado por createdAt asc para amostragem estavel. Para UM dia o
-  // volume e pequeno; agregamos em memoria no service (sem paginacao — decisao do produto).
-  findEventsForDay(start: Date, end: Date) {
+  // trip via include. Pagina por id para manter cursor estavel e memoria limitada mesmo
+  // sob ataque; o service agrega cada lote e descarta as linhas cruas em seguida.
+  findEventsPage(start: Date, end: Date, afterId: string | undefined, take: number) {
     return prisma.securityEvent.findMany({
       where: {
         createdAt: { gte: start, lt: end }
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: { id: "asc" },
+      take,
+      ...(afterId ? { cursor: { id: afterId }, skip: 1 } : {}),
       select: {
+        id: true,
         eventType: true,
         userId: true,
         ipHash: true,

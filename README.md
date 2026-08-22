@@ -163,6 +163,21 @@ Backend:
 
 ## Como rodar localmente
 
+### Checklist obrigatório de hardening
+
+- Restrinja os arquivos `.env` ao usuário que executa o processo. No Linux/VPS use
+  `chmod 600 .env backend/.env`. No Windows, remova herança e conceda acesso somente
+  à conta do serviço, por exemplo: `icacls .env /inheritance:r /grant:r "%USERNAME%:F"`
+  e repita para `backend/.env`. Confirme a ACL antes de iniciar o backend.
+- `GF_DB_SSL=false` só é aceitável quando todo o tráfego permanece em rede privada e
+  confiável (mesma VPC/VLAN ou túnel SSH). Se qualquer trecho atravessar rede pública
+  ou não confiável, configure `GF_DB_SSL=true` e certificados válidos no PostgreSQL GF.
+- Em produção, `ADMIN_RESET_CONFIRMATION_CODE` deve ter no mínimo 20 caracteres,
+  incluindo número e caractere especial. O segredo permanece único por compatibilidade
+  com Life Admin Tool Royal/GF Studio; separar códigos por categoria é hardening futuro.
+- Novas API keys administrativas expiram por padrão em 90 dias e devem ser renovadas
+  antes do vencimento. Keys legadas sem expiração continuam válidas para compatibilidade.
+
 Banco:
 
 - PostgreSQL precisa estar rodando.

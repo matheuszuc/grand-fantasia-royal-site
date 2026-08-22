@@ -26,6 +26,10 @@ const booleanStringSchema = z
   .optional()
   .transform((value) => value === "true");
 
+export function isStrongAdminConfirmationCode(value: string) {
+  return value.length >= 20 && /\d/.test(value) && /[^A-Za-z0-9]/.test(value);
+}
+
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
@@ -156,6 +160,7 @@ const envSchema = z.object({
   // e zera o progresso de todos os usuarios. Opcional em dev; obrigatorio em producao
   // (validado no bloco isProduction). Sem este valor, o endpoint falha fechado (403).
   ADMIN_RESET_CONFIRMATION_CODE: z.string().optional(),
+  ADMIN_API_KEY_DEFAULT_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   // Lista (CSV) de userIds autorizados a EMITIR/revogar API keys admin
   // (POST/GET /admin/api-keys). Vazio = ninguem pode emitir. Nao confundir com
   // quem USA a key: qualquer key valida com escopo compativel autentica nas rotas
@@ -188,6 +193,9 @@ const envSchema = z.object({
   SECURITY_REPORT_ACCOUNT_FAILURE_THRESHOLD: z.coerce.number().int().positive().default(3),
   // >= N rejeicoes de reCAPTCHA do mesmo ip_hash no dia -> "trafego automatizado".
   SECURITY_REPORT_RECAPTCHA_IP_THRESHOLD: z.coerce.number().int().positive().default(10),
+  SECURITY_EVENT_WRITE_LIMIT: z.coerce.number().int().positive().default(20),
+  SECURITY_EVENT_WRITE_WINDOW_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
+  SECURITY_REPORT_PAGE_SIZE: z.coerce.number().int().min(100).max(5000).default(1000),
   CITEM_PATH: z.string().optional(),
   CITEM_MALL_PATH: z.string().optional(),
   TITEM_PATH: z.string().optional(),
@@ -261,6 +269,10 @@ if (isProduction) {
   // Reset em massa da Escala de Recompensas exige codigo de confirmacao em producao.
   if (!env.ADMIN_RESET_CONFIRMATION_CODE) {
     productionErrors.push("ADMIN_RESET_CONFIRMATION_CODE is required in production");
+  } else if (!isStrongAdminConfirmationCode(env.ADMIN_RESET_CONFIRMATION_CODE)) {
+    productionErrors.push(
+      "ADMIN_RESET_CONFIRMATION_CODE must have at least 20 characters, one number and one special character in production"
+    );
   }
 
   // Webhook do watcher externo de missoes: se o secret nao estiver definido em prod,
