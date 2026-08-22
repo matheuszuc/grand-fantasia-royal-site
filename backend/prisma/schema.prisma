@@ -172,12 +172,14 @@ model AdminApiKey {
   createdAt       DateTime  @default(now()) @map("created_at")
   revokedAt       DateTime? @map("revoked_at")
   revokedReason   String?   @map("revoked_reason")
+  expiresAt       DateTime? @map("expires_at")
 
   user      User @relation("AdminApiKeyOwner", fields: [userId], references: [id], onDelete: Restrict)
   createdBy User @relation("AdminApiKeyIssuer", fields: [createdByUserId], references: [id], onDelete: Restrict)
 
   @@index([userId])
   @@index([revokedAt])
+  @@index([expiresAt])
   @@map("admin_api_keys")
 }
 
@@ -253,6 +255,18 @@ model SecurityEvent {
   @@index([eventType])
   @@index([createdAt])
   @@map("security_events")
+}
+
+model SecurityEventWriteBucket {
+  eventType   String   @map("event_type")
+  ipHash      String   @map("ip_hash")
+  bucketStart DateTime @map("bucket_start")
+  eventCount  Int      @default(0) @map("event_count")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@id([eventType, ipHash, bucketStart])
+  @@index([bucketStart])
+  @@map("security_event_write_buckets")
 }
 
 model StorePackage {

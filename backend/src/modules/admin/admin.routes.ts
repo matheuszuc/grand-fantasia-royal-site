@@ -17,6 +17,7 @@ import {
   postAdminCreateApiKeyController,
   postAdminReplaceTierItemsController,
   postAdminRevokeApiKeyController,
+  postAdminRenewApiKeyController,
   postAdminUpdateTierBoxController
 } from "./admin.controller.js";
 
@@ -62,5 +63,10 @@ export async function adminRoutes(app: FastifyInstance) {
     "/api-keys/:id/revoke",
     { preHandler: issuerWritePreHandler },
     postAdminRevokeApiKeyController
+  );
+  app.post(
+    "/api-keys/:id/renew",
+    { preHandler: issuerWritePreHandler },
+    postAdminRenewApiKeyController
   );
 }

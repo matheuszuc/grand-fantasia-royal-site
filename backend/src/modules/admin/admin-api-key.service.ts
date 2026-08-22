@@ -1,3 +1,4 @@
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { tokenService } from "../security/token.service.js";
@@ -15,6 +16,7 @@ export class AdminApiKeyService {
     label: string;
     scope: string;
     createdByUserId: string;
+    expiresInDays?: number;
   }) {
     const owner = await prisma.user.findUnique({
       where: { id: input.userId },
@@ -32,7 +34,10 @@ export class AdminApiKeyService {
         scope: input.scope,
         keyHash: tokenService.hashToken(secret),
         keyPrefix: secret.slice(0, KEY_PREFIX_DISPLAY_LENGTH),
-        createdByUserId: input.createdByUserId
+        createdByUserId: input.createdByUserId,
+        expiresAt: new Date(
+          Date.now() + (input.expiresInDays ?? env.ADMIN_API_KEY_DEFAULT_TTL_DAYS) * 86_400_000
+        )
       }
     });
 
@@ -54,7 +59,8 @@ export class AdminApiKeyService {
     return prisma.adminApiKey.findFirst({
       where: {
         keyHash,
-        revokedAt: null
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
       },
       include: {
         user: {
@@ -88,7 +94,8 @@ export class AdminApiKeyService {
         lastUsedAt: true,
         createdAt: true,
         revokedAt: true,
-        revokedReason: true
+        revokedReason: true,
+        expiresAt: true
       }
     });
   }
@@ -111,6 +118,18 @@ export class AdminApiKeyService {
         revokedAt: new Date(),
         revokedReason: reason
       }
+    });
+  }
+
+  async renew(id: string, expiresInDays = env.ADMIN_API_KEY_DEFAULT_TTL_DAYS) {
+    const now = new Date();
+    const existing = await prisma.adminApiKey.findUnique({ where: { id } });
+    if (!existing || existing.revokedAt || (existing.expiresAt && existing.expiresAt <= now)) {
+      return null;
+    }
+    return prisma.adminApiKey.update({
+      where: { id },
+      data: { expiresAt: new Date(now.getTime() + expiresInDays * 86_400_000) }
     });
   }
 }

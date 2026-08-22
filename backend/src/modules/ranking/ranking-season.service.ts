@@ -60,8 +60,8 @@ export class RankingSeasonService {
       throw new AppError(409, "CONFLICT", "O ranking foi resetado ha menos de cinco minutos.");
     }
 
-    await this.captureRankingSeasonSnapshot(input);
-    return this.resetRankingBaseline(input);
+    const captured = await this.captureRankingSeasonSnapshot(input);
+    return this.resetRankingBaseline({ ...input, requiredSnapshotAt: captured.savedAt });
   }
 
   // Fecha somente a classificacao. O cron chama no domingo anterior ao reset do GF;
@@ -82,21 +82,39 @@ export class RankingSeasonService {
     return { historyEntries: snapshot.length, savedAt: now };
   }
 
-  // Atualiza somente os baselines. No caminho automatico, alerta se o snapshot do
-  // domingo imediatamente anterior estiver ausente, mas ainda reseta para evitar que
-  // o ranking fique preso por uma falha momentanea do job anterior.
-  async resetRankingBaseline(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
+  // Atualiza somente os baselines, mas nunca sem a fotografia final esperada.
+  async resetRankingBaseline(input: {
+    source: ResetSource;
+    initiatedBy?: string;
+    now?: Date;
+    requiredSnapshotAt?: Date;
+  }) {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
       throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
     }
     const now = input.now ?? new Date();
-    const [characters, latest] = await Promise.all([
-      gfDatabaseService.getActiveRankingCharacters(null),
-      prisma.rankingSeasonHistory.findFirst({ orderBy: { savedAt: "desc" }, select: { savedAt: true } })
-    ]);
-    if (input.source === "automatic" && (!latest || !isSameDay(toRankingCalendarDate(latest.savedAt), expectedSnapshotDate(toRankingCalendarDate(now))))) {
-      console.warn("ranking season reset proceeding without snapshot from the expected previous Sunday");
+    const latest = await prisma.rankingSeasonHistory.findFirst({
+      orderBy: { savedAt: "desc" },
+      select: { savedAt: true }
+    });
+    const snapshotValid = input.requiredSnapshotAt
+      ? Boolean(latest && latest.savedAt.getTime() === input.requiredSnapshotAt.getTime())
+      : Boolean(
+          latest &&
+            isSameDay(
+              toRankingCalendarDate(latest.savedAt),
+              expectedSnapshotDate(toRankingCalendarDate(now))
+            )
+        );
+    if (!snapshotValid) {
+      console.error("ranking season reset blocked: expected snapshot is missing or stale");
+      throw new AppError(
+        409,
+        "CONFLICT",
+        "Snapshot final da temporada ausente ou desatualizado. Execute o snapshot antes do reset."
+      );
     }
+    const characters = await gfDatabaseService.getActiveRankingCharacters(null);
     const startedAt = now;
     await prisma.$transaction(async (tx) => {
       for (const character of characters) {

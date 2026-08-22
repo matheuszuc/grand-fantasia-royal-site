@@ -17,6 +17,7 @@ import {
   adminUsersQuerySchema,
   apiKeyIdParamsSchema,
   createApiKeyBodySchema,
+  renewApiKeyBodySchema,
   replaceTierItemsBodySchema,
   updateTierBoxBodySchema
 } from "./admin.schemas.js";
@@ -574,7 +575,8 @@ export async function postAdminCreateApiKeyController(
     userId: body.userId,
     label: body.label,
     scope: body.scope,
-    createdByUserId: issuer.id
+    createdByUserId: issuer.id,
+    expiresInDays: body.expiresInDays
   });
 
   await recordPaymentAudit(prisma, {
@@ -603,7 +605,8 @@ export async function postAdminCreateApiKeyController(
       label: record.label,
       scope: record.scope,
       keyPrefix: record.keyPrefix,
-      createdAt: record.createdAt.toISOString()
+      createdAt: record.createdAt.toISOString(),
+      expiresAt: record.expiresAt?.toISOString() ?? null
     }
   });
 }
@@ -624,7 +627,8 @@ export async function getAdminApiKeysController(
       lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
       createdAt: key.createdAt.toISOString(),
       revokedAt: key.revokedAt?.toISOString() ?? null,
-      revokedReason: key.revokedReason ?? null
+      revokedReason: key.revokedReason ?? null,
+      expiresAt: key.expiresAt?.toISOString() ?? null
     }))
   });
 }
@@ -665,5 +669,40 @@ export async function postAdminRevokeApiKeyController(
       id: revoked.id,
       revokedAt: revoked.revokedAt?.toISOString() ?? null
     }
+  });
+}
+
+export async function postAdminRenewApiKeyController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const issuer = await authService.getCurrentUser(
+    request.cookies[sessionCookieName],
+    getRequestInfo(request)
+  );
+  const params = apiKeyIdParamsSchema.parse(request.params);
+  const body = renewApiKeyBodySchema.parse(request.body ?? {});
+  const renewed = await adminApiKeyService.renew(params.id, body.expiresInDays);
+  if (!renewed) {
+    throw new AppError(
+      409,
+      "CONFLICT",
+      "API key revogada, expirada ou inexistente; emita uma nova chave."
+    );
+  }
+  await recordPaymentAudit(prisma, {
+    actorType: "admin_future",
+    actorId: issuer.id,
+    eventType: "ADMIN_API_KEY_RENEWED",
+    entityType: "admin_api_key",
+    entityId: renewed.id,
+    userId: renewed.userId,
+    requestInfo: getRequestInfo(request),
+    success: true,
+    metadata: { expiresAt: renewed.expiresAt?.toISOString() ?? null }
+  });
+  reply.send({
+    ok: true,
+    apiKey: { id: renewed.id, expiresAt: renewed.expiresAt?.toISOString() ?? null }
   });
 }
