@@ -66,10 +66,10 @@ export default function RegisterDiscord() {
   return (
     <AuthLayout
       eyebrow="Etapa 2 de 3"
-      title="Conecte seu Discord."
-      subtitle="Seu cadastro só fica completo depois deste vínculo."
+      title="Conecte seu Discord, se quiser."
+      subtitle="Você pode vincular agora ou continuar sem Discord."
     >
-      <h1 className={formStyles.title}>Discord obrigatório no cadastro</h1>
+      <h1 className={formStyles.title}>Discord opcional no cadastro</h1>
       <p className={formStyles.description}>
         Use a conta Discord que ficará vinculada a este usuário. Um Discord só pode pertencer a uma conta do site.
       </p>
@@ -89,7 +89,13 @@ export default function RegisterDiscord() {
           {linked ? 'Discord conectado' : 'Conectar Discord'}
         </RoyalButton>
 
-        {linked && (
+        {!linked && !isLoading && email && (
+          <AuthAlert tone="info">
+            Sem vincular o Discord, você não poderá participar do Login Diário nem do Passe de Batalha (ideal para conta "mula").
+          </AuthAlert>
+        )}
+
+        {!isLoading && email && (
           <RoyalButton
             block
             isLoading={isCompleting}
@@ -97,7 +103,7 @@ export default function RegisterDiscord() {
             onClick={() => void handleContinue()}
             type="button"
           >
-            Continuar para verificar o e-mail
+            {linked ? 'Continuar para verificar o e-mail' : 'Não conectar agora'}
           </RoyalButton>
         )}
 
