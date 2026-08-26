@@ -89,6 +89,41 @@ test("falha no site depois da escrita GF vira unknown e nunca reentrega automati
   }
 });
 
+test("falha da chamada GF antes do ACK vira unknown e nao failed retentavel", async () => {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  const initial = creditDelivery();
+  const locked = creditDelivery({ status: "processing", attempts: 1, lockedAt: new Date() });
+  const updates: Array<Record<string, unknown>> = [];
+
+  const restores = [
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => initial),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => locked),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 1 })),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "update", async (args: any) => {
+      updates.push(args.data);
+      return creditDelivery({ ...locked, ...args.data });
+    }),
+    replaceMethod(prisma.paymentAuditLog as unknown as Record<string, unknown>, "create", async () => ({}))
+  ];
+  const creditAp = mock.method(gfDatabaseService, "creditAp", async () => {
+    throw new Error("conexao caiu antes do ACK");
+  });
+
+  try {
+    const result = await gameDeliveryService.processDeliveryById(initial.id);
+
+    assert.equal(result?.status, "unknown_external_outcome");
+    assert.equal(creditAp.mock.callCount(), 1);
+    assert.equal(updates.some((data) => data.status === "failed"), false);
+    assert.match(result?.lastError ?? "", /enviada sem confirmacao/i);
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+    mock.restoreAll();
+  }
+});
+
 test("selecao da fila exclui attempts esgotados antes de aplicar o limite", async () => {
   let findArgs: any;
   const candidate = creditDelivery({ id: "10000000-0000-4000-8000-000000000003" });

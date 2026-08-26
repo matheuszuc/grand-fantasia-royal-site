@@ -1,4 +1,5 @@
 import { parseDelete, parseMessage } from "./parser.js";
+import { authorizeMessage } from "./message-policy.js";
 import { sendWebhook } from "./webhook.js";
 
 function ascending(messages) {
@@ -34,6 +35,17 @@ export async function fetchAfterCheckpoint(channel, checkpoint) {
 }
 
 export async function processMessage(message, channelConfig, dependencies) {
+  const authorization = authorizeMessage(message, dependencies.config);
+  if (!authorization.authorized) {
+    await dependencies.logger.warn("Mensagem rejeitada pela policy de autorizacao.", {
+      channelId: message.channelId,
+      messageId: message.id,
+      reason: authorization.reason
+    });
+    await dependencies.checkpoints.set(message.channelId, message.id);
+    return;
+  }
+
   const payload = parseMessage(message, channelConfig);
   if (payload) {
     await sendWebhook(payload, dependencies.config, dependencies.logger, dependencies.fetchImpl);
@@ -54,11 +66,29 @@ export async function syncChannel(channel, channelConfig, dependencies) {
 }
 
 export async function processDelete(message, channelConfig, dependencies) {
+  const authorization = authorizeMessage(message, dependencies.config);
+  if (!authorization.authorized) {
+    await dependencies.logger.warn("Exclusao rejeitada pela policy de autorizacao.", {
+      channelId: message.channelId,
+      messageId: message.id,
+      reason: authorization.reason
+    });
+    return;
+  }
   await sendWebhook(parseDelete(message, channelConfig), dependencies.config, dependencies.logger, dependencies.fetchImpl);
   await dependencies.logger.info("Exclusao sincronizada.", { channelId: message.channelId, messageId: message.id });
 }
 
 export async function processUpdate(message, channelConfig, dependencies) {
+  const authorization = authorizeMessage(message, dependencies.config);
+  if (!authorization.authorized) {
+    await dependencies.logger.warn("Edicao rejeitada pela policy de autorizacao.", {
+      channelId: message.channelId,
+      messageId: message.id,
+      reason: authorization.reason
+    });
+    return;
+  }
   const payload = parseMessage(message, channelConfig) ?? parseDelete(message, channelConfig);
   await sendWebhook(payload, dependencies.config, dependencies.logger, dependencies.fetchImpl);
   await dependencies.logger.info("Edicao sincronizada.", {

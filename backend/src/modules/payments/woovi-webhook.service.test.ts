@@ -40,6 +40,33 @@ function registrationPingPayload() {
   });
 }
 
+function refundPayload() {
+  return JSON.stringify({
+    event: "PIX_TRANSACTION_REFUND_SENT_CONFIRMED",
+    refundTransaction: {
+      value: 5000,
+      endToEndId: "D-refund-1",
+      status: "CONFIRMED",
+      partial: false
+    },
+    originalTransaction: {
+      transactionID: TRANSACTION_ID,
+      endToEndId: "E-original-1"
+    }
+  });
+}
+
+function disputePayload() {
+  return JSON.stringify({
+    event: "OPENPIX:DISPUTE_ACCEPTED",
+    dispute: {
+      status: "ACCEPTED",
+      endToEndId: "E-original-1",
+      value: 5000
+    }
+  });
+}
+
 function signPayload(rawPayload: string) {
   const signer = createSign("RSA-SHA256");
   signer.update(rawPayload, "utf8");
@@ -131,6 +158,39 @@ test("webhook com assinatura RSA valida aprova pela logica compartilhada e dupli
     assert.ok(approvalInput);
     assert.equal(approvalInput.providerPaymentId, CORRELATION_ID);
     assert.equal(approvalInput.providerEventId, TRANSACTION_ID);
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    mock.restoreAll();
+  }
+});
+
+test("refund confirmado e disputa aceita usam os nomes oficiais e bloqueiam a entrega via reversao compartilhada", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const restores = [
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "create", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "update", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findFirst", async () => ({
+      id: "22222222-2222-4222-8222-222222222222"
+    }))
+  ];
+  const reverse = mock.method(ordersService, "reversePaymentFromVerifiedWebhook", async (input: { kind: "refund" | "chargeback" }) => ({
+    alreadyReversed: false,
+    targetStatus: input.kind === "refund" ? "refunded" : "chargeback",
+    requiresManualReconciliation: true
+  }));
+
+  try {
+    const refund = refundPayload();
+    const dispute = disputePayload();
+    const refundResult = await service.handle(refund, signPayload(refund));
+    const disputeResult = await service.handle(dispute, signPayload(dispute));
+
+    assert.equal((refundResult as any).reversed, true);
+    assert.equal((disputeResult as any).reversed, true);
+    assert.equal(reverse.mock.callCount(), 2);
+    assert.equal(reverse.mock.calls[0]?.arguments[0].kind, "refund");
+    assert.equal(reverse.mock.calls[1]?.arguments[0].kind, "chargeback");
   } finally {
     for (const restore of restores.reverse()) restore();
     mock.restoreAll();

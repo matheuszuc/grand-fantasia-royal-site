@@ -22,6 +22,17 @@ function positiveInteger(name, raw, fallback) {
   return value;
 }
 
+function idSet(name, raw) {
+  const values = (raw ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  for (const value of values) {
+    if (!/^\d{15,22}$/.test(value)) throw new Error(`${name} contem um ID Discord invalido.`);
+  }
+  return new Set(values);
+}
+
 export function loadConfig(env = process.env) {
   const channels = new Map();
   for (const [envName, contentType, category, language] of CHANNEL_DEFINITIONS) {
@@ -31,8 +42,21 @@ export function loadConfig(env = process.env) {
     channels.set(id, { contentType, category, language });
   }
 
+  const guildId = required("DISCORD_GUILD_ID", env);
+  if (!/^\d{15,22}$/.test(guildId)) throw new Error("DISCORD_GUILD_ID deve conter um ID valido.");
+  const allowedAuthorIds = idSet("DISCORD_CONTENT_ALLOWED_AUTHOR_IDS", env.DISCORD_CONTENT_ALLOWED_AUTHOR_IDS);
+  const allowedRoleIds = idSet("DISCORD_CONTENT_ALLOWED_ROLE_IDS", env.DISCORD_CONTENT_ALLOWED_ROLE_IDS);
+  const allowedWebhookIds = idSet("DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS", env.DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS);
+  if (allowedAuthorIds.size === 0 && allowedRoleIds.size === 0 && allowedWebhookIds.size === 0) {
+    throw new Error("Configure ao menos uma allowlist de autor, cargo ou webhook para conteudo Discord.");
+  }
+
   return {
     token: required("DISCORD_BOT_TOKEN", env),
+    guildId,
+    allowedAuthorIds,
+    allowedRoleIds,
+    allowedWebhookIds,
     webhookUrl: required("SITE_DISCORD_CONTENT_WEBHOOK_URL", env),
     webhookSecret: required("DISCORD_CONTENT_WEBHOOK_SECRET", env),
     checkpointFile: env.CHECKPOINT_FILE?.trim() || "./data/checkpoints.json",

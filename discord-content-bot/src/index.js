@@ -48,7 +48,7 @@ client.once("ready", async () => {
 
 client.on("messageCreate", async (message) => {
   const channelConfig = config.channels.get(message.channelId);
-  if (!channelConfig || message.author?.bot) return;
+  if (!channelConfig) return;
   await enqueue(message.channelId, "sincronizar nova mensagem", message.id, () => processMessage(message, channelConfig, dependencies));
 });
 
@@ -57,7 +57,7 @@ client.on("messageUpdate", async (_oldMessage, partial) => {
   if (!channelConfig) return;
   await enqueue(partial.channelId, "sincronizar edicao", partial.id, async () => {
     const message = partial.partial ? await partial.fetch() : partial;
-    if (!message.author?.bot) await processUpdate(message, channelConfig, dependencies);
+    await processUpdate(message, channelConfig, dependencies);
   });
 });
 
