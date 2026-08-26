@@ -93,6 +93,16 @@ type ApprovePaymentInput = {
   metadata?: Prisma.InputJsonValue;
 };
 
+type ReversePaymentInput = {
+  paymentId: string;
+  kind: "refund" | "chargeback";
+  providerEventId: string;
+  rawProviderStatus: string;
+  providerPayloadHash: string;
+  requestId?: string | null;
+  metadata?: Prisma.InputJsonValue;
+};
+
 const orderCreateScope = "order_create";
 // Order.status values that count as genuinely paid. Used to fail closed: a pending
 // order must never expose paidAt to the user panel, even if data ever diverged.
@@ -775,6 +785,120 @@ export class OrdersService {
         statusCode: 201,
         body: responseBody
       };
+    });
+  }
+
+  async reversePaymentFromVerifiedWebhook(input: ReversePaymentInput) {
+    return prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${input.paymentId}::uuid FOR UPDATE`;
+
+      const payment = await tx.payment.findUnique({
+        where: { id: input.paymentId },
+        include: {
+          order: { include: { battlePassEntitlements: true } },
+          gameDeliveries: true,
+          rewardDeliveries: true
+        }
+      });
+      if (!payment) throw new AppError(404, "NOT_FOUND", "Pagamento nao encontrado.");
+
+      await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${payment.orderId}::uuid FOR UPDATE`;
+
+      const targetStatus = input.kind === "chargeback" || payment.status === "chargeback"
+        ? "chargeback"
+        : "refunded";
+      const alreadyReversed = payment.status === targetStatus && payment.order.status === targetStatus;
+      const gameDeliveryStatuses = payment.gameDeliveries.map((delivery) => delivery.status);
+      const rewardDeliveryStatuses = payment.rewardDeliveries.map((delivery) => delivery.status);
+      const activePremiumEntitlement = payment.order.battlePassEntitlements.some(
+        (entitlement) => entitlement.status === "ACTIVE"
+      );
+      const requiresManualReconciliation =
+        gameDeliveryStatuses.some((status) => ["processing", "delivered", "unknown_external_outcome"].includes(status)) ||
+        rewardDeliveryStatuses.includes("delivered") ||
+        activePremiumEntitlement;
+
+      if (!alreadyReversed) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: targetStatus,
+            refundedAt: now,
+            providerEventId: input.providerEventId,
+            rawProviderStatus: input.rawProviderStatus,
+            providerPayloadHash: input.providerPayloadHash,
+            failureReason: requiresManualReconciliation
+              ? "Estorno confirmado; entrega ja iniciada ou concluida requer reconciliacao manual."
+              : "Estorno confirmado antes da entrega."
+          }
+        });
+        await tx.order.update({
+          where: { id: payment.orderId },
+          data: {
+            status: targetStatus,
+            cancelledAt: now
+          }
+        });
+
+        // Bloqueia qualquer entrega que ainda nao chegou ao banco GF. Uma entrega em
+        // processamento tem resultado potencialmente ambiguo e vai para reconciliacao.
+        await tx.gameDelivery.updateMany({
+          where: { paymentId: payment.id, status: { in: ["pending", "failed"] } },
+          data: {
+            status: "skipped",
+            lockedAt: null,
+            lastError: `Entrega bloqueada por ${targetStatus} confirmado.`
+          }
+        });
+        await tx.gameDelivery.updateMany({
+          where: { paymentId: payment.id, status: "processing" },
+          data: {
+            status: "unknown_external_outcome",
+            lockedAt: null,
+            lastError: `Estorno confirmado durante processamento; reconciliacao manual obrigatoria.`
+          }
+        });
+        await tx.rewardDelivery.updateMany({
+          where: {
+            paymentId: payment.id,
+            status: { in: ["pending", "processing", "retry_scheduled", "failed"] }
+          },
+          data: {
+            status: "cancelled",
+            cancelledAt: now,
+            lockedAt: null,
+            nextRetryAt: null,
+            lastError: `Entrega cancelada por ${targetStatus} confirmado.`
+          }
+        });
+      }
+
+      await recordPaymentAudit(tx, {
+        actorType: "webhook",
+        eventType: targetStatus === "chargeback" ? "PAYMENT_CHARGEBACK_CONFIRMED" : "PAYMENT_REFUND_CONFIRMED",
+        entityType: "payment",
+        entityId: payment.id,
+        userId: payment.userId,
+        orderId: payment.orderId,
+        paymentId: payment.id,
+        requestInfo: { requestId: input.requestId ?? undefined },
+        success: true,
+        reason: requiresManualReconciliation ? "manual_reconciliation_required" : "delivery_blocked",
+        metadata: {
+          ...(input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata)
+            ? input.metadata
+            : {}),
+          targetStatus,
+          alreadyReversed,
+          requiresManualReconciliation,
+          gameDeliveryStatuses,
+          rewardDeliveryStatuses,
+          activePremiumEntitlement
+        }
+      });
+
+      return { alreadyReversed, targetStatus, requiresManualReconciliation };
     });
   }
 

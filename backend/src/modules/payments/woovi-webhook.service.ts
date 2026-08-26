@@ -14,12 +14,31 @@ const webhookEnvelopeSchema = z.object({
   charge: z.object({
     correlationID: z.string().uuid(),
     transactionID: z.string().min(1).max(200),
+    endToEndId: z.string().min(1).max(200).optional(),
     status: z.string().min(1).max(80),
+    value: z.number().int().positive()
+  }).passthrough().optional(),
+  refundTransaction: z.object({
+    endToEndId: z.string().min(1).max(200),
+    status: z.string().min(1).max(80),
+    value: z.number().int().positive(),
+    partial: z.boolean().optional()
+  }).passthrough().optional(),
+  originalTransaction: z.object({
+    transactionID: z.string().min(1).max(200).optional(),
+    endToEndId: z.string().min(1).max(200).optional(),
+    correlationID: z.string().uuid().optional()
+  }).passthrough().optional(),
+  dispute: z.object({
+    status: z.string().min(1).max(80),
+    endToEndId: z.string().min(1).max(200),
+    transactionID: z.string().min(1).max(200).optional(),
     value: z.number().int().positive()
   }).passthrough().optional()
 }).passthrough();
 
 type WooviChargeCompleted = NonNullable<z.infer<typeof webhookEnvelopeSchema>["charge"]>;
+type WooviEnvelope = z.infer<typeof webhookEnvelopeSchema>;
 
 function isWooviRegistrationPing(envelope: z.infer<typeof webhookEnvelopeSchema>) {
   // Formato do ping de cadastro/teste da Woovi: o mesmo evento configurado,
@@ -76,8 +95,8 @@ export class WooviWebhookService {
       return { accepted: true, ignored: true, test: true };
     }
 
-    // Todo payload com `charge` (inclusive eventos nao processados abaixo) exige
-    // Assinatura RSA valida. Nenhum evento de pagamento pode usar a excecao do ping.
+    // Todo evento real exige assinatura RSA valida. Nenhum evento financeiro pode
+    // usar a excecao estrita do ping de cadastro.
     const publicKey = this.publicKeyProvider();
     if (!publicKey) {
       throw new AppError(503, "WOOVI_NOT_CONFIGURED", "Webhook Pix nao configurado.");
@@ -86,14 +105,22 @@ export class WooviWebhookService {
       throw new AppError(401, "WOOVI_WEBHOOK_INVALID", "Webhook invalido.");
     }
 
-    if (!parsed.data.event.toUpperCase().endsWith(":CHARGE_COMPLETED")) {
-      return { accepted: true, ignored: true };
-    }
-    if (!parsed.data.charge) {
-      return { accepted: true, ignored: true };
+    const event = parsed.data.event.toUpperCase();
+    if (event.endsWith(":CHARGE_COMPLETED") && parsed.data.charge) {
+      return this.handleCompletedCharge(parsed.data.charge, rawPayload, requestId);
     }
 
-    return this.handleCompletedCharge(parsed.data.charge, rawPayload, requestId);
+    if (event === "PIX_TRANSACTION_REFUND_SENT_CONFIRMED") {
+      return this.handleReversal(parsed.data, "refund", rawPayload, requestId);
+    }
+
+    // A pagina de tipos usa OPENPIX; o exemplo oficial historico ainda mostra
+    // WOOVI. Aceitar ambos evita perder um MED durante a transicao da documentacao.
+    if (event === "OPENPIX:DISPUTE_ACCEPTED" || event === "WOOVI:DISPUTE_ACCEPTED") {
+      return this.handleReversal(parsed.data, "chargeback", rawPayload, requestId);
+    }
+
+    return { accepted: true, ignored: true };
   }
 
   private async handleCompletedCharge(charge: WooviChargeCompleted, rawPayload: string, requestId?: string) {
@@ -134,7 +161,7 @@ export class WooviWebhookService {
       const result = await ordersService.approvePaymentFromVerifiedWebhook({
         paymentId: payment.id,
         providerPaymentId: charge.correlationID,
-        providerEventId: eventId,
+        providerEventId: charge.endToEndId ?? eventId,
         rawProviderStatus: charge.status,
         providerPayloadHash: hashRequest(rawPayload),
         requestId,
@@ -147,6 +174,74 @@ export class WooviWebhookService {
       });
       await this.finish(key, { accepted: true, approved: true, alreadyApproved: result.alreadyApproved });
       return { accepted: true, approved: true, alreadyApproved: result.alreadyApproved };
+    } catch (error) {
+      await prisma.idempotencyKey.updateMany({
+        where: { scope: "payment_webhook", key, status: "processing" },
+        data: { status: "failed", lockedUntil: null, responseStatus: null, responseBody: Prisma.JsonNull }
+      });
+      throw error;
+    }
+  }
+
+  private async handleReversal(
+    envelope: WooviEnvelope,
+    kind: "refund" | "chargeback",
+    rawPayload: string,
+    requestId?: string
+  ) {
+    const transaction = kind === "refund" ? envelope.refundTransaction : envelope.dispute;
+    const original = envelope.originalTransaction;
+    if (!transaction || transaction.status.toUpperCase() !== (kind === "refund" ? "CONFIRMED" : "ACCEPTED")) {
+      return { accepted: true, ignored: true };
+    }
+
+    const eventId = transaction.endToEndId;
+    const referenceIds = [
+      original?.transactionID,
+      original?.endToEndId,
+      kind === "chargeback" ? envelope.dispute?.transactionID : undefined,
+      eventId
+    ].filter((value): value is string => Boolean(value));
+    const key = `woovi:${envelope.event.toUpperCase()}:${eventId}`;
+    const acquired = await this.acquire(key, referenceIds.join(":"), eventId);
+    if (!acquired) return { accepted: true, duplicate: true };
+
+    try {
+      const payment = await prisma.payment.findFirst({
+        where: {
+          provider: "woovi",
+          OR: [
+            ...referenceIds.map((value) => ({ providerTxid: value })),
+            ...referenceIds.map((value) => ({ providerEventId: value })),
+            ...(original?.correlationID ? [{ orderId: original.correlationID }] : [])
+          ]
+        }
+      });
+      if (!payment) {
+        await this.finish(key, { accepted: true, ignored: true, reason: "payment_not_found" });
+        return { accepted: true, ignored: true, reason: "payment_not_found" };
+      }
+
+      const result = await ordersService.reversePaymentFromVerifiedWebhook({
+        paymentId: payment.id,
+        kind,
+        providerEventId: eventId,
+        rawProviderStatus: envelope.event,
+        providerPayloadHash: hashRequest(rawPayload),
+        requestId,
+        metadata: {
+          provider: "woovi",
+          event: envelope.event,
+          eventId,
+          referenceIds,
+          amountCents: transaction.value,
+          partial: kind === "refund" ? (envelope.refundTransaction?.partial ?? null) : null,
+          source: "rsa_verified_webhook"
+        }
+      });
+      const response = { accepted: true, reversed: true, ...result };
+      await this.finish(key, response);
+      return response;
     } catch (error) {
       await prisma.idempotencyKey.updateMany({
         where: { scope: "payment_webhook", key, status: "processing" },

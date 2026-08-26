@@ -395,10 +395,13 @@ export class GameDeliveryService {
       }
     });
 
+    let externalWriteDispatched = false;
     let externalWriteConfirmed = false;
 
     try {
-      await this.processLockedDelivery(lockedDelivery);
+      await this.processLockedDelivery(lockedDelivery, () => {
+        externalWriteDispatched = true;
+      });
       // A escrita no banco GF terminou com sucesso. A partir deste ponto qualquer
       // falha e apenas de bookkeeping no site; retentar a entrega duplicaria AP/item.
       externalWriteConfirmed = true;
@@ -458,7 +461,10 @@ export class GameDeliveryService {
     } catch (error) {
       const safeError = getSafeErrorMessage(error);
 
-      if (externalWriteConfirmed) {
+      if (externalWriteDispatched) {
+        const outcomeDescription = externalWriteConfirmed
+          ? "Escrita no banco GF confirmada; falha posterior no site"
+          : "Chamada ao banco GF enviada sem confirmacao; resultado externo desconhecido";
         const unknownOutcome = await prisma.gameDelivery.update({
           where: {
             id: lockedDelivery.id
@@ -466,7 +472,7 @@ export class GameDeliveryService {
           data: {
             status: "unknown_external_outcome",
             lockedAt: null,
-            lastError: `Escrita no banco GF confirmada; falha posterior no site: ${safeError}`
+            lastError: `${outcomeDescription}: ${safeError}`
           }
         });
 
@@ -578,7 +584,7 @@ export class GameDeliveryService {
     return results;
   }
 
-  private async processLockedDelivery(delivery: GameDelivery) {
+  private async processLockedDelivery(delivery: GameDelivery, onExternalDispatch: () => void) {
     let gfAccountName = delivery.gfAccountName;
 
     if (!gfAccountName) {
@@ -605,6 +611,7 @@ export class GameDeliveryService {
         throw new AppError(409, "CONFLICT", "Quantidade de AP invalida.");
       }
 
+      onExternalDispatch();
       await gfDatabaseService.creditAp({
         accountName: gfAccountName,
         apAmount: delivery.apAmount
@@ -621,6 +628,7 @@ export class GameDeliveryService {
       // contra a allowlist dinamica dos catalogos que podem enfileirar itens.
       await this.assertRewardItemAllowed(prisma, delivery.itemId, "delivery");
 
+      onExternalDispatch();
       await gfDatabaseService.insertRewardBox({
         accountName: gfAccountName,
         itemId: delivery.itemId,
