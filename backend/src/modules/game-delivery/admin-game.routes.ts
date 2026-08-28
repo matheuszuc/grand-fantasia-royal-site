@@ -4,7 +4,9 @@ import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.js";
 import {
+  getAdminGameReconciliationController,
   getPrestigeTypesController,
+  postAdminGameReconciliationController,
   postAdminAdjustPrestigeController,
   postAdminBanAccountController,
   postAdminCreditApController,
@@ -29,6 +31,16 @@ export async function adminGameRoutes(app: FastifyInstance) {
 
   app.post("/credit-ap", { preHandler: gameDeliveryWritePreHandler }, postAdminCreditApController);
   app.post("/send-item", { preHandler: gameDeliveryWritePreHandler }, postAdminSendItemController);
+  app.get(
+    "/reconciliation",
+    { preHandler: [requireAdminToolAuth("game_delivery"), adminReadRateLimit] },
+    getAdminGameReconciliationController
+  );
+  app.post(
+    "/reconciliation/:id",
+    { preHandler: gameDeliveryWritePreHandler },
+    postAdminGameReconciliationController
+  );
 
   // Fama/prestigio (scope proprio "game_prestige"): leitura do catalogo de tipos e ajuste
   // de pontos de um personagem. O catalogo e leitura pura (adminReadRateLimit); o ajuste e

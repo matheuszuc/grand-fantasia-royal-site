@@ -14,6 +14,11 @@ type RecaptchaVerifyResponse = {
 
 const recaptchaVerifyUrl = "https://www.google.com/recaptcha/api/siteverify";
 
+function allowedHostnames() {
+  const configured = env.RECAPTCHA_ALLOWED_HOSTNAMES.map((hostname) => hostname.toLowerCase());
+  return new Set(configured.length > 0 ? configured : [new URL(env.FRONTEND_URL).hostname.toLowerCase()]);
+}
+
 // Structured verdict returned by verify() for score-based outcomes (Fase 2):
 //  - "pass": score >= RECAPTCHA_MIN_SCORE, ou reCAPTCHA desabilitado, ou token v2
 //    sem score. Segue o fluxo normalmente.
@@ -48,7 +53,7 @@ export class RecaptchaService {
     return env.RECAPTCHA_ENABLED;
   }
 
-  async verify(token: string | undefined): Promise<RecaptchaVerdict> {
+  async verify(token: string | undefined, expectedAction: "login" | "register"): Promise<RecaptchaVerdict> {
     if (!env.RECAPTCHA_ENABLED) {
       return passthroughVerdict;
     }
@@ -109,7 +114,26 @@ export class RecaptchaService {
       );
     }
 
-    // Tokens v2 (sem score) nao entram na logica de faixas: passam direto.
+    const challengeTimestamp = data.challenge_ts ? Date.parse(data.challenge_ts) : Number.NaN;
+    const tokenAgeMs = Date.now() - challengeTimestamp;
+    const contextIsValid =
+      data.action === expectedAction &&
+      typeof data.hostname === "string" &&
+      allowedHostnames().has(data.hostname.toLowerCase()) &&
+      Number.isFinite(challengeTimestamp) &&
+      tokenAgeMs >= -30_000 &&
+      tokenAgeMs <= env.RECAPTCHA_TOKEN_TTL_SECONDS * 1_000;
+
+    if (!contextIsValid) {
+      throw new RecaptchaError(
+        400,
+        "RECAPTCHA_FAILED",
+        "Verificação de segurança falhou. Tente novamente.",
+        details
+      );
+    }
+
+    // Tokens sem score ainda precisam passar por action, hostname e idade acima.
     if (score === null) {
       return { outcome: "pass", score, action, errorCodes };
     }

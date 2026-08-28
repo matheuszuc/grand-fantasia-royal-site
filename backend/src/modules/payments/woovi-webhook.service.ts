@@ -72,6 +72,9 @@ function isUniqueError(error: unknown) {
 
 const WEBHOOK_PROCESSING_LEASE_MS = 5 * 60 * 1000;
 const WEBHOOK_IDEMPOTENCY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const CHARGE_COMPLETED_EVENTS = new Set(["OPENPIX:CHARGE_COMPLETED", "WOOVI:CHARGE_COMPLETED"]);
+const REFUND_EVENTS = new Set(["PIX_TRANSACTION_REFUND_SENT_CONFIRMED"]);
+const DISPUTE_EVENTS = new Set(["OPENPIX:DISPUTE_ACCEPTED", "WOOVI:DISPUTE_ACCEPTED"]);
 
 export class WooviWebhookService {
   constructor(private readonly publicKeyProvider = () => env.WOOVI_WEBHOOK_PUBLIC_KEY) {}
@@ -106,17 +109,17 @@ export class WooviWebhookService {
     }
 
     const event = parsed.data.event.toUpperCase();
-    if (event.endsWith(":CHARGE_COMPLETED") && parsed.data.charge) {
+    if (CHARGE_COMPLETED_EVENTS.has(event) && parsed.data.charge) {
       return this.handleCompletedCharge(parsed.data.charge, rawPayload, requestId);
     }
 
-    if (event === "PIX_TRANSACTION_REFUND_SENT_CONFIRMED") {
+    if (REFUND_EVENTS.has(event)) {
       return this.handleReversal(parsed.data, "refund", rawPayload, requestId);
     }
 
     // A pagina de tipos usa OPENPIX; o exemplo oficial historico ainda mostra
     // WOOVI. Aceitar ambos evita perder um MED durante a transicao da documentacao.
-    if (event === "OPENPIX:DISPUTE_ACCEPTED" || event === "WOOVI:DISPUTE_ACCEPTED") {
+    if (DISPUTE_EVENTS.has(event)) {
       return this.handleReversal(parsed.data, "chargeback", rawPayload, requestId);
     }
 
@@ -172,8 +175,15 @@ export class WooviWebhookService {
           source: "rsa_verified_webhook"
         }
       });
-      await this.finish(key, { accepted: true, approved: true, alreadyApproved: result.alreadyApproved });
-      return { accepted: true, approved: true, alreadyApproved: result.alreadyApproved };
+      const held = "held" in result && result.held;
+      const response = {
+        accepted: true,
+        approved: true,
+        alreadyApproved: result.alreadyApproved,
+        ...(held ? { held: true, holdReason: result.holdReason } : {})
+      };
+      await this.finish(key, response);
+      return response;
     } catch (error) {
       await prisma.idempotencyKey.updateMany({
         where: { scope: "payment_webhook", key, status: "processing" },

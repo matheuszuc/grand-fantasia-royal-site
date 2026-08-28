@@ -1,8 +1,45 @@
 import { z } from "zod";
 
 const discordId = z.string().regex(/^\d{15,22}$/);
-const discordUrl = z.string().url().refine((url) => /^(?:https?:\/\/)?(?:www\.)?discord\.com\/channels\/\d+\/\d+\/\d+$/i.test(url));
+const discordUrl = z.string().url().refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" &&
+      ["discord.com", "www.discord.com"].includes(url.hostname.toLowerCase()) &&
+      /^\/channels\/\d+\/\d+\/\d+$/.test(url.pathname) &&
+      !url.search && !url.hash;
+  } catch {
+    return false;
+  }
+});
 const publishedAt = z.iso.datetime({ offset: true });
+const discordCdnHosts = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
+
+function isAllowedDiscordImageUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && discordCdnHosts.has(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function isValidYoutubeUrl(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return false;
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === "youtu.be") {
+      return /^[A-Za-z0-9_-]{11}$/.test(url.pathname.slice(1)) && !url.pathname.slice(1).includes("/");
+    }
+    if (hostname === "youtube.com" || hostname === "www.youtube.com") {
+      return url.pathname === "/watch" && /^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get("v") ?? "");
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 const newsUpsert = z.object({
   action: z.literal("upsert"),
@@ -12,7 +49,7 @@ const newsUpsert = z.object({
   language: z.enum(["pt-BR", "en-US", "es", "fr"]),
   title: z.string().trim().min(1).max(300),
   description: z.string().trim().min(1).max(20_000),
-  imageUrl: z.string().url().max(2_000).nullable().optional(),
+  imageUrl: z.string().url().max(2_000).refine(isAllowedDiscordImageUrl).nullable().optional(),
   discordMessageUrl: discordUrl,
   publishedAt
 });
@@ -21,7 +58,7 @@ const videoUpsert = z.object({
   action: z.literal("upsert"),
   contentType: z.literal("video"),
   discordMessageId: discordId,
-  youtubeUrl: z.string().url().max(2_000).refine((url) => /(?:youtube\.com|youtu\.be)/i.test(url)),
+  youtubeUrl: z.string().url().max(2_000).refine(isValidYoutubeUrl),
   description: z.string().trim().max(20_000).nullable().optional(),
   discordMessageUrl: discordUrl,
   publishedAt

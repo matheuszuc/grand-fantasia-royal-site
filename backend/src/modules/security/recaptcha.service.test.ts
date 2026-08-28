@@ -11,7 +11,12 @@ test("reCAPTCHA envia AbortSignal configurado", async () => {
   let capturedSignal: AbortSignal | null | undefined;
   const fetchMock: typeof fetch = async (_input, init) => {
     capturedSignal = init?.signal;
-    return new Response(JSON.stringify({ success: true }), {
+    return new Response(JSON.stringify({
+      success: true,
+      action: "login",
+      hostname: "localhost",
+      challenge_ts: new Date().toISOString()
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json" }
     });
@@ -22,7 +27,7 @@ test("reCAPTCHA envia AbortSignal configurado", async () => {
     env.RECAPTCHA_SECRET_KEY = "test-secret";
     const service = new RecaptchaService(fetchMock, () => 1000);
 
-    assert.equal((await service.verify("token")).outcome, "pass");
+    assert.equal((await service.verify("token", "login")).outcome, "pass");
     assert.ok(capturedSignal instanceof AbortSignal);
   } finally {
     env.RECAPTCHA_ENABLED = previousEnabled;
@@ -46,7 +51,7 @@ test("timeout do reCAPTCHA retorna erro generico e seguro", async () => {
     const service = new RecaptchaService(fetchMock, () => 5);
 
     await assert.rejects(
-      service.verify("token"),
+      service.verify("token", "login"),
       (error) =>
         error instanceof AppError &&
         error.statusCode === 503 &&
@@ -56,5 +61,32 @@ test("timeout do reCAPTCHA retorna erro generico e seguro", async () => {
   } finally {
     env.RECAPTCHA_ENABLED = previousEnabled;
     env.RECAPTCHA_SECRET_KEY = previousSecret;
+  }
+});
+
+test("reCAPTCHA rejeita action, hostname e timestamp fora do contexto esperado", async () => {
+  const previousEnabled = env.RECAPTCHA_ENABLED;
+  const previousSecret = env.RECAPTCHA_SECRET_KEY;
+  const previousHosts = [...env.RECAPTCHA_ALLOWED_HOSTNAMES];
+  env.RECAPTCHA_ENABLED = true;
+  env.RECAPTCHA_SECRET_KEY = "test-secret";
+  env.RECAPTCHA_ALLOWED_HOSTNAMES = ["app.example.com"];
+
+  try {
+    for (const invalid of [
+      { action: "register", hostname: "app.example.com", challenge_ts: new Date().toISOString() },
+      { action: "login", hostname: "evil.example.com", challenge_ts: new Date().toISOString() },
+      { action: "login", hostname: "app.example.com", challenge_ts: new Date(Date.now() - 600_000).toISOString() }
+    ]) {
+      const service = new RecaptchaService(async () => new Response(JSON.stringify({ success: true, ...invalid })));
+      await assert.rejects(
+        service.verify("token", "login"),
+        (error) => error instanceof AppError && error.code === "RECAPTCHA_FAILED"
+      );
+    }
+  } finally {
+    env.RECAPTCHA_ENABLED = previousEnabled;
+    env.RECAPTCHA_SECRET_KEY = previousSecret;
+    env.RECAPTCHA_ALLOWED_HOSTNAMES = previousHosts;
   }
 });

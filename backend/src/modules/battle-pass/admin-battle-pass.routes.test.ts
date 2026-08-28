@@ -332,7 +332,8 @@ test("rota granular da Tool atualiza somente a recompensa informada", async () =
       },
       payload: {
         itemId: 12345,
-        quantity: 2
+        quantity: 2,
+        confirmationCode
       }
     });
     const body = response.json();

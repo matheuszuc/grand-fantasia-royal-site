@@ -9,6 +9,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
 import { recordPaymentAudit } from "../payments/audit.service.js";
+import { ordersService } from "../orders/orders.service.js";
 import { adminApiKeyService } from "./admin-api-key.service.js";
 import {
   adminAuditLogsQuerySchema,
@@ -17,7 +18,9 @@ import {
   adminUsersQuerySchema,
   apiKeyIdParamsSchema,
   createApiKeyBodySchema,
+  heldPaymentParamsSchema,
   renewApiKeyBodySchema,
+  releaseHeldPaymentBodySchema,
   replaceTierItemsBodySchema,
   updateTierBoxBodySchema
 } from "./admin.schemas.js";
@@ -312,6 +315,58 @@ export async function getAdminOrdersController(
     })),
     pagination: toPagination(query.page, query.pageSize, total)
   });
+}
+
+export function assertHighValueConfirmationCode(provided: string | undefined) {
+  const expected = env.ADMIN_HIGH_VALUE_CONFIRMATION_CODE;
+  if (!expected || !provided) {
+    throw new AppError(403, "FORBIDDEN", "Confirmacao adicional de alto valor invalida.");
+  }
+  const providedBuffer = Buffer.from(provided, "utf8");
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  if (
+    providedBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(providedBuffer, expectedBuffer)
+  ) {
+    throw new AppError(403, "FORBIDDEN", "Confirmacao adicional de alto valor invalida.");
+  }
+}
+
+export async function postAdminReleaseHeldPaymentController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const params = heldPaymentParamsSchema.parse(request.params ?? {});
+  const body = releaseHeldPaymentBodySchema.parse(request.body ?? {});
+  const requestInfo = getRequestInfo(request);
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+    const result = await ordersService.releaseHeldPayment(params.paymentId, requestInfo);
+    await recordPaymentAudit(prisma, {
+      actorType: "admin",
+      actorId: request.adminActor?.userId ?? request.adminUserId ?? null,
+      eventType: "PAYMENT_HELD_RELEASED_MANUALLY",
+      entityType: "payment",
+      entityId: params.paymentId,
+      paymentId: params.paymentId,
+      requestInfo,
+      success: true
+    });
+    reply.send({ ok: true, result });
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin",
+      actorId: request.adminActor?.userId ?? request.adminUserId ?? null,
+      eventType: "PAYMENT_HELD_RELEASE_FAILED",
+      entityType: "payment",
+      entityId: params.paymentId,
+      paymentId: params.paymentId,
+      requestInfo,
+      success: false,
+      reason: error instanceof AppError ? error.message : "Falha na liberacao manual."
+    });
+    throw error;
+  }
 }
 
 export async function getAdminGameDeliveriesController(

@@ -67,3 +67,37 @@ test("estorno marca pagamento e pedido, bloqueia entrega pendente e exige reconc
     restore();
   }
 });
+
+test("pagamento aprovado de usuario bloqueado fica retido sem criar entrega", async () => {
+  const paymentUpdates: any[] = [];
+  const orderUpdates: any[] = [];
+  const audits: any[] = [];
+  const tx = {
+    $queryRaw: async () => [],
+    payment: {
+      findUnique: async () => ({
+        id: "22222222-2222-4222-8222-222222222222",
+        orderId: "11111111-1111-4111-8111-111111111111",
+        userId: "33333333-3333-4333-8333-333333333333",
+        status: "pending",
+        providerPaymentId: null,
+        providerEventId: null,
+        rawProviderStatus: null,
+        providerPayloadHash: null,
+        order: { id: "11111111-1111-4111-8111-111111111111", status: "pending_payment" }
+      }),
+      update: async (args: any) => { paymentUpdates.push(args); return args.data; }
+    },
+    order: { update: async (args: any) => { orderUpdates.push(args); return args.data; } },
+    user: { findUnique: async () => ({ id: "33333333-3333-4333-8333-333333333333", status: "suspended", emailVerifiedAt: new Date() }) },
+    paymentAuditLog: { create: async (args: any) => { audits.push(args); return {}; } }
+  };
+  const restore = replaceMethod(prisma as unknown as Record<string, unknown>, "$transaction", async (callback: any) => callback(tx));
+  try {
+    const result = await ordersService.approvePaymentFromVerifiedWebhook({ paymentId: "22222222-2222-4222-8222-222222222222" });
+    assert.equal("held" in result && result.held, true);
+    assert.equal(paymentUpdates[0].data.status, "approved_held");
+    assert.equal(orderUpdates[0].data.status, "approved_held");
+    assert.equal(audits[0].data.eventType, "PAYMENT_APPROVED_HELD");
+  } finally { restore(); }
+});

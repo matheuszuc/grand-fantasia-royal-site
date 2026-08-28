@@ -129,7 +129,7 @@ export class GfDatabaseService {
   // Fonte primaria do Ranking Royal: todo personagem ativo do jogo. battlefield_career
   // e opcional porque o personagem pode nunca ter entrado na arena. O join fica no
   // proprio gf_gs; o baseline mora no banco do site e e combinado no servico de ranking.
-  async getActiveRankingCharacters(search: string | null) {
+  async getActiveRankingCharacters(search: string | null, limit: number | null = null) {
     const result = await this.getStatsPool().query<ActiveRankingCharacterRow>(
       `
         SELECT
@@ -144,8 +144,10 @@ export class GfDatabaseService {
         LEFT JOIN battlefield_career bc ON bc.player_name = pc.given_name
         WHERE pc.deleted_time = 0
           AND ($1::text IS NULL OR pc.given_name ILIKE '%' || $1 || '%')
+        ORDER BY COALESCE(bc.win_count, 0) DESC, pc.id ASC
+        LIMIT $2
       `,
-      [search]
+      [search, limit]
     );
 
     return result.rows;

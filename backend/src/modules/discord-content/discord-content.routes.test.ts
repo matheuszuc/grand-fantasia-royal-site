@@ -10,7 +10,7 @@ const auth = { authorization: `Bearer ${SECRET}`, "content-type": "application/j
 const newsPayload = {
   action: "upsert", contentType: "news", discordMessageId: "123456789012345678",
   category: "anuncio", language: "pt-BR", title: "Manutencao", description: "Detalhes da manutencao",
-  imageUrl: "https://cdn.example/image.png",
+  imageUrl: "https://cdn.discordapp.com/attachments/1/image.png",
   discordMessageUrl: "https://discord.com/channels/223456789012345678/323456789012345678/123456789012345678",
   publishedAt: "2026-08-16T12:00:00.000Z"
 };

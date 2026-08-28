@@ -42,7 +42,6 @@ export default function Login() {
   const [challengeError, setChallengeError] = useState<string>()
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
-  const [keepConnected, setKeepConnected] = useState(true)
 
   useEffect(() => {
     if (resendCooldown <= 0) {
@@ -65,6 +64,7 @@ export default function Login() {
     defaultValues: {
       email: '',
       password: '',
+      rememberMe: false,
     },
   })
 
@@ -248,8 +248,7 @@ export default function Login() {
               <label>
                 <input
                   type="checkbox"
-                  checked={keepConnected}
-                  onChange={(event) => setKeepConnected(event.target.checked)}
+                  {...register('rememberMe')}
                 />
                 Manter conectado
               </label>

@@ -25,17 +25,20 @@ function defaultPeriodStart(now: Date) {
 }
 
 export class RankingSeasonService {
-  async getRanking(search: string | undefined): Promise<SeasonRankingEntry[]> {
+  async getRanking(
+    search: string | undefined,
+    { allowReanchor = false }: { allowReanchor?: boolean } = {}
+  ): Promise<SeasonRankingEntry[]> {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return [];
     const normalized = typeof search === "string" && search.trim() ? search.trim() : null;
     const [characters, baselines] = await Promise.all([
-      gfDatabaseService.getActiveRankingCharacters(normalized),
+      gfDatabaseService.getActiveRankingCharacters(normalized, 5_000),
       prisma.rankingSeasonBaseline.findMany()
     ]);
     const calculated = computeSeasonEntries(characters, baselines);
     const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
 
-    if (calculated.reanchorCharacterIds.length) {
+    if (allowReanchor && calculated.reanchorCharacterIds.length) {
       await prisma.$transaction(calculated.reanchorCharacterIds.map((characterId) => {
         const character = characters.find((row) => row.character_id === characterId)!;
         const values = careerCounts(character);
@@ -72,14 +75,14 @@ export class RankingSeasonService {
     }
     const now = input.now ?? new Date();
     const [ranking, previousBaseline] = await Promise.all([
-      this.getRanking(undefined),
+      this.getRanking(undefined, { allowReanchor: true }),
       prisma.rankingSeasonBaseline.findFirst({ orderBy: { seasonStartedAt: "asc" }, select: { seasonStartedAt: true } })
     ]);
     const snapshot = ranking.slice(0, 50).map((entry, index) => ({ position: index + 1, ...entry }));
-    await prisma.rankingSeasonHistory.create({
+    const history = await prisma.rankingSeasonHistory.create({
       data: { periodStart: previousBaseline?.seasonStartedAt ?? defaultPeriodStart(now), periodEnd: now, snapshot, source: input.source, initiatedBy: input.initiatedBy }
     });
-    return { historyEntries: snapshot.length, savedAt: now };
+    return { historyEntries: snapshot.length, savedAt: history.savedAt };
   }
 
   // Atualiza somente os baselines, mas nunca sem a fotografia final esperada.
@@ -93,20 +96,20 @@ export class RankingSeasonService {
       throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
     }
     const now = input.now ?? new Date();
-    const latest = await prisma.rankingSeasonHistory.findFirst({
+    const preliminaryLatest = await prisma.rankingSeasonHistory.findFirst({
       orderBy: { savedAt: "desc" },
       select: { savedAt: true }
     });
-    const snapshotValid = input.requiredSnapshotAt
-      ? Boolean(latest && latest.savedAt.getTime() === input.requiredSnapshotAt.getTime())
+    const preliminarySnapshotValid = input.requiredSnapshotAt
+      ? Boolean(preliminaryLatest && preliminaryLatest.savedAt.getTime() === input.requiredSnapshotAt.getTime())
       : Boolean(
-          latest &&
+          preliminaryLatest &&
             isSameDay(
-              toRankingCalendarDate(latest.savedAt),
+              toRankingCalendarDate(preliminaryLatest.savedAt),
               expectedSnapshotDate(toRankingCalendarDate(now))
             )
         );
-    if (!snapshotValid) {
+    if (!preliminarySnapshotValid) {
       console.error("ranking season reset blocked: expected snapshot is missing or stale");
       throw new AppError(
         409,
@@ -114,9 +117,49 @@ export class RankingSeasonService {
         "Snapshot final da temporada ausente ou desatualizado. Execute o snapshot antes do reset."
       );
     }
-    const characters = await gfDatabaseService.getActiveRankingCharacters(null);
+
     const startedAt = now;
+    let playerCount = 0;
     await prisma.$transaction(async (tx) => {
+      const [lock] = await tx.$queryRaw<Array<{ acquired: boolean }>>`
+        SELECT pg_try_advisory_xact_lock(hashtext('ranking-season-reset')) AS acquired
+      `;
+      if (!lock?.acquired) {
+        throw new AppError(409, "CONFLICT", "Reset do ranking ja esta em execucao.");
+      }
+
+      const latestBaseline = await tx.rankingSeasonBaseline.findFirst({
+        orderBy: { seasonStartedAt: "desc" },
+        select: { seasonStartedAt: true }
+      });
+      if (latestBaseline && now.getTime() - latestBaseline.seasonStartedAt.getTime() < RESET_COOLDOWN_MS) {
+        throw new AppError(409, "CONFLICT", "O ranking foi resetado ha menos de cinco minutos.");
+      }
+
+      const latest = await tx.rankingSeasonHistory.findFirst({
+        orderBy: { savedAt: "desc" },
+        select: { savedAt: true }
+      });
+      const snapshotValid = input.requiredSnapshotAt
+        ? Boolean(latest && latest.savedAt.getTime() === input.requiredSnapshotAt.getTime())
+        : Boolean(
+            latest &&
+              isSameDay(
+                toRankingCalendarDate(latest.savedAt),
+                expectedSnapshotDate(toRankingCalendarDate(now))
+              )
+          );
+      if (!snapshotValid) {
+        console.error("ranking season reset blocked: expected snapshot is missing or stale");
+        throw new AppError(
+          409,
+          "CONFLICT",
+          "Snapshot final da temporada ausente ou desatualizado. Execute o snapshot antes do reset."
+        );
+      }
+
+      const characters = await gfDatabaseService.getActiveRankingCharacters(null);
+      playerCount = characters.length;
       for (const character of characters) {
         await tx.rankingSeasonBaseline.upsert({
           where: { characterId: character.character_id },
@@ -125,7 +168,7 @@ export class RankingSeasonService {
         });
       }
     });
-    return { seasonStartedAt: startedAt, players: characters.length };
+    return { seasonStartedAt: startedAt, players: playerCount };
   }
 
   async getHistory() {

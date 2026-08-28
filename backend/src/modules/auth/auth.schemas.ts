@@ -64,7 +64,8 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).max(128),
-  recaptchaToken: z.string().optional()
+  recaptchaToken: z.string().optional(),
+  rememberMe: z.boolean().default(false)
 });
 
 export const emailOnlySchema = z.object({

@@ -24,6 +24,7 @@ export class UsersRepository {
       where: { id },
       data: {
         failedLoginCount: 0,
+        lastFailedLoginAt: null,
         lockedUntil: null,
         lastLoginAt: new Date()
       }
@@ -35,28 +36,38 @@ export class UsersRepository {
       where: { id },
       data: {
         failedLoginCount,
+        lastFailedLoginAt: new Date(),
         lockedUntil
       }
     });
   }
 
-  async incrementLoginFailureAtomic(id: string, maxFailures: number, lockMinutes: number) {
+  async incrementLoginFailureAtomic(
+    id: string,
+    maxFailures: number,
+    maxThrottleMinutes: number,
+    baseThrottleSeconds = 2
+  ) {
     return prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const user = await tx.user.findUniqueOrThrow({ where: { id } });
       const now = new Date();
-      // Um lockout vencido inicia uma nova janela. Sem este reset, a primeira falha
-      // posterior herdava o contador antigo e bloqueava a conta imediatamente.
-      const lockoutExpired = Boolean(user.lockedUntil && user.lockedUntil <= now);
-      const newCount = (lockoutExpired ? 0 : user.failedLoginCount) + 1;
-      const lockedUntil =
-        newCount >= maxFailures
-          ? new Date(now.getTime() + lockMinutes * 60 * 1000)
-          : lockoutExpired ? null : user.lockedUntil;
+      // Uma janela longa sem falhas reinicia a progressao; o simples fim do atraso
+      // curto nao reinicia o contador, permitindo backoff exponencial real.
+      const failureWindowExpired = !user.lastFailedLoginAt ||
+        now.getTime() - user.lastFailedLoginAt.getTime() >= maxThrottleMinutes * 60_000;
+      const newCount = (failureWindowExpired ? 0 : user.failedLoginCount) + 1;
+      const throttleStep = Math.max(0, newCount - maxFailures);
+      const throttleSeconds = newCount >= maxFailures
+        ? Math.min(maxThrottleMinutes * 60, baseThrottleSeconds * 2 ** throttleStep)
+        : 0;
+      const lockedUntil = throttleSeconds > 0
+        ? new Date(now.getTime() + throttleSeconds * 1000)
+        : null;
 
       return tx.user.update({
         where: { id },
-        data: { failedLoginCount: newCount, lockedUntil }
+        data: { failedLoginCount: newCount, lockedUntil, lastFailedLoginAt: now }
       });
     });
   }

@@ -107,8 +107,8 @@ const orderCreateScope = "order_create";
 // Order.status values that count as genuinely paid. Used to fail closed: a pending
 // order must never expose paidAt to the user panel, even if data ever diverged.
 const paidOrderStatuses = new Set(["paid", "fulfilled"]);
-const approvablePaymentStatuses = new Set(["pending", "processing", "expired"]);
-const approvableOrderStatuses = new Set(["pending_payment", "expired"]);
+const approvablePaymentStatuses = new Set(["pending", "processing", "expired", "approved_held"]);
+const approvableOrderStatuses = new Set(["pending_payment", "expired", "approved_held"]);
 const simulateApprovedPaymentSchema = z.object({
   orderNumber: z.string().trim().min(1).max(64)
 });
@@ -923,6 +923,45 @@ export class OrdersService {
 
       await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${payment.orderId}::uuid FOR UPDATE`;
 
+      const holdApprovedPayment = async (reason: "user_blocked_or_deleted" | "email_not_verified") => {
+        const heldPayment = await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "approved_held",
+            providerPaymentId: input.providerPaymentId ?? payment.providerPaymentId,
+            providerEventId: input.providerEventId ?? payment.providerEventId,
+            approvedAt: now,
+            failureReason: reason,
+            rawProviderStatus: input.rawProviderStatus ?? payment.rawProviderStatus,
+            providerPayloadHash: input.providerPayloadHash ?? payment.providerPayloadHash
+          }
+        });
+        const heldOrder = await tx.order.update({
+          where: { id: payment.orderId },
+          data: { status: "approved_held", paidAt: now, paymentId: payment.id }
+        });
+        await recordPaymentAudit(tx, {
+          actorType: "webhook",
+          eventType: "PAYMENT_APPROVED_HELD",
+          entityType: "payment",
+          entityId: payment.id,
+          userId: payment.userId,
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          requestInfo: { requestId: input.requestId ?? undefined },
+          success: true,
+          reason,
+          metadata: input.metadata
+        });
+        return {
+          alreadyApproved: false,
+          held: true as const,
+          holdReason: reason,
+          order: heldOrder,
+          payment: heldPayment
+        };
+      };
+
       if (payment.status === "approved") {
         await recordPaymentAudit(tx, {
           actorType: "webhook",
@@ -973,39 +1012,13 @@ export class OrdersService {
       });
 
       if (!user || user.status === "suspended" || user.status === "deleted") {
-        await recordPaymentAudit(tx, {
-          actorType: "webhook",
-          eventType: "PAYMENT_APPROVE_REJECTED_BY_USER_STATUS",
-          entityType: "payment",
-          entityId: payment.id,
-          userId: payment.userId,
-          orderId: payment.orderId,
-          paymentId: payment.id,
-          requestInfo: { requestId: input.requestId ?? undefined },
-          success: false,
-          reason: "user_blocked_or_deleted",
-          metadata: { ...(typeof input.metadata === "object" && input.metadata !== null ? input.metadata : {}), userStatus: user?.status ?? "not_found" }
-        });
-        throw new AppError(409, "CONFLICT", "Usuário não pode receber entrega no status atual.");
+        return holdApprovedPayment("user_blocked_or_deleted");
       }
 
       // Defense in depth: order creation already requires a verified email, but
       // re-check here so a payment can never deliver to an unverified account.
       if (env.EMAIL_REQUIRE_VERIFIED && !user.emailVerifiedAt) {
-        await recordPaymentAudit(tx, {
-          actorType: "webhook",
-          eventType: "PAYMENT_APPROVE_REJECTED_EMAIL_NOT_VERIFIED",
-          entityType: "payment",
-          entityId: payment.id,
-          userId: payment.userId,
-          orderId: payment.orderId,
-          paymentId: payment.id,
-          requestInfo: { requestId: input.requestId ?? undefined },
-          success: false,
-          reason: "email_not_verified",
-          metadata: typeof input.metadata === "object" && input.metadata !== null ? input.metadata : {}
-        });
-        throw new AppError(409, "CONFLICT", "Usuário precisa confirmar o e-mail antes da entrega.");
+        return holdApprovedPayment("email_not_verified");
       }
 
       const confirmedAfterLocalExpiry =
@@ -1296,6 +1309,19 @@ export class OrdersService {
     }
 
     return approval;
+  }
+
+  async releaseHeldPayment(paymentId: string, requestInfo: RequestInfo = {}) {
+    const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment) throw new AppError(404, "NOT_FOUND", "Pagamento nao encontrado.");
+    if (payment.status !== "approved_held") {
+      throw new AppError(409, "CONFLICT", "Pagamento nao esta aguardando reconciliacao.");
+    }
+    return this.approvePaymentFromVerifiedWebhook({
+      paymentId,
+      requestId: requestInfo.requestId,
+      metadata: { source: "manual_held_reconciliation" }
+    });
   }
 
   async simulateApprovedPaymentForCurrentUser(

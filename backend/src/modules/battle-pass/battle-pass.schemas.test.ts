@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { replaceBattlePassRewardsBodySchema } from "./battle-pass.schemas.js";
+import { replaceBattlePassRewardsBodySchema, updateBattlePassRewardBodySchema } from "./battle-pass.schemas.js";
+
+test("alteracao individual exige codigo de confirmacao", () => {
+  assert.equal(updateBattlePassRewardBodySchema.safeParse({ itemId: 1, quantity: 2 }).success, false);
+  assert.equal(updateBattlePassRewardBodySchema.safeParse({ itemId: 1, quantity: 2, confirmationCode: "confirm" }).success, true);
+});
 
 function buildRewards() {
   return Array.from({ length: 25 }, (_, index) => index + 1).flatMap((level) => [

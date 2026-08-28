@@ -46,8 +46,15 @@ function stubPaymentAuditLogCreate() {
 function stubAdminGameIdempotencyStore() {
   const rows: Array<Record<string, any>> = [];
   const originalFindUnique = prisma.idempotencyKey.findUnique;
+  const originalFindFirst = prisma.idempotencyKey.findFirst;
   const originalCreate = prisma.idempotencyKey.create;
   const originalUpdate = prisma.idempotencyKey.update;
+  const originalUpdateMany = prisma.idempotencyKey.updateMany;
+
+  prisma.idempotencyKey.findFirst = (async (args: any) => rows.find((row) =>
+    row.scope === args.where.scope && row.userId === args.where.userId &&
+    row.requestHash === args.where.requestHash && row.status === args.where.status
+  ) ?? null) as typeof prisma.idempotencyKey.findFirst;
 
   prisma.idempotencyKey.findUnique = (async (args: any) => {
     const { scope, key } = args.where.scope_key;
@@ -64,13 +71,21 @@ function stubAdminGameIdempotencyStore() {
     Object.assign(row, args.data);
     return row;
   }) as typeof prisma.idempotencyKey.update;
+  prisma.idempotencyKey.updateMany = (async (args: any) => {
+    const row = rows.find((entry) => entry.id === args.where.id && (!args.where.status || entry.status === args.where.status));
+    if (!row) return { count: 0 };
+    Object.assign(row, args.data);
+    return { count: 1 };
+  }) as typeof prisma.idempotencyKey.updateMany;
 
   return {
     rows,
     restore: () => {
       prisma.idempotencyKey.findUnique = originalFindUnique;
+      prisma.idempotencyKey.findFirst = originalFindFirst;
       prisma.idempotencyKey.create = originalCreate;
       prisma.idempotencyKey.update = originalUpdate;
+      prisma.idempotencyKey.updateMany = originalUpdateMany;
     }
   };
 }
