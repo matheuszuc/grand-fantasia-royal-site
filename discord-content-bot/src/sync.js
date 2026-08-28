@@ -6,32 +6,52 @@ function ascending(messages) {
   return [...messages].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
 }
 
-export async function fetchAllHistory(channel) {
-  const messages = [];
-  let before;
-  do {
-    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
-    if (batch.size === 0) break;
-    messages.push(...batch.values());
-    before = batch.last().id;
-    if (batch.size < 100) break;
-  } while (true);
-  return ascending(messages);
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function fetchAfterCheckpoint(channel, checkpoint) {
-  const messages = [];
-  let after = checkpoint;
-  do {
-    const batch = await channel.messages.fetch({ limit: 100, after });
-    if (batch.size === 0) break;
+function getRateLimitDelay(error) {
+  const status = error?.status ?? error?.statusCode ?? error?.response?.status;
+  if (status !== 429) return null;
+
+  const headers = error?.response?.headers ?? error?.headers;
+  const headerValue = typeof headers?.get === "function"
+    ? headers.get("retry-after")
+    : headers?.["retry-after"];
+  const bodyValue = error?.data?.retry_after ?? error?.body?.retry_after ?? error?.rawError?.retry_after;
+  const seconds = Number(headerValue ?? bodyValue);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds * 1_000) : 1_000;
+}
+
+async function fetchPage(channel, options, dependencies) {
+  while (true) {
+    try {
+      return await channel.messages.fetch(options);
+    } catch (error) {
+      const delay = getRateLimitDelay(error);
+      if (delay === null) throw error;
+      await dependencies.logger.warn("Rate limit do Discord; nova tentativa agendada.", {
+        channelId: channel.id,
+        delay
+      });
+      await (dependencies.sleep ?? wait)(delay);
+    }
+  }
+}
+
+export async function* fetchHistoryBatches(channel, checkpoint, dependencies) {
+  let after = checkpoint ?? "0";
+  while (true) {
+    const batch = await fetchPage(channel, { limit: 100, after }, dependencies);
+    if (batch.size === 0) return;
+
     const ordered = ascending(batch.values());
-    messages.push(...ordered);
+    yield ordered;
+
     const next = ordered.at(-1).id;
-    if (next === after || batch.size < 100) break;
+    if (next === after || batch.size < 100) return;
     after = next;
-  } while (true);
-  return ascending(messages);
+  }
 }
 
 export async function processMessage(message, channelConfig, dependencies) {
@@ -58,11 +78,14 @@ export async function processMessage(message, channelConfig, dependencies) {
 
 export async function syncChannel(channel, channelConfig, dependencies) {
   const checkpoint = dependencies.checkpoints.get(channel.id);
-  const messages = checkpoint
-    ? await fetchAfterCheckpoint(channel, checkpoint)
-    : await fetchAllHistory(channel);
-  await dependencies.logger.info("Historico carregado.", { channelId: channel.id, checkpoint, count: messages.length });
-  for (const message of messages) await processMessage(message, channelConfig, dependencies);
+  let count = 0;
+  for await (const messages of fetchHistoryBatches(channel, checkpoint, dependencies)) {
+    for (const message of messages) {
+      await processMessage(message, channelConfig, dependencies);
+      count += 1;
+    }
+  }
+  await dependencies.logger.info("Historico processado.", { channelId: channel.id, checkpoint, count });
 }
 
 export async function processDelete(message, channelConfig, dependencies) {

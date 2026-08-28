@@ -28,6 +28,16 @@ Copie `.env.example` para `.env` e preencha:
 
 Na primeira execucao, cada canal sem checkpoint e lido integralmente da mensagem mais antiga para a mais nova. Depois, o arquivo de checkpoint permite buscar somente mensagens posteriores. O checkpoint e salvo atomicamente e so avanca depois da confirmacao do backend.
 
+### Protecao dos segredos locais
+
+O processo Node.js precisa ler o token do Discord e o Bearer do webhook em texto plano. Por isso, alem de nunca versionar o `.env`, restrinja sua ACL ao usuario que executa o bot:
+
+```cmd
+icacls .env /inheritance:r /grant:r "%USERNAME%:F"
+```
+
+Em Linux/VPS, use `chmod 600 .env` e mantenha o arquivo pertencente ao usuario de servico. Antes de levar o bot para producao na VPS, planeje migrar esses valores para um gerenciador de segredos, como credenciais do systemd (`LoadCredential=`), Vault ou servico equivalente.
+
 ## Rodar e testar
 
 Requer Node.js 20 ou mais recente.
@@ -55,4 +65,4 @@ sudo systemctl status gf-royal-discord-content
 journalctl -u gf-royal-discord-content -f
 ```
 
-O log estruturado tambem e gravado no caminho definido por `LOG_FILE`. Edicoes e exclusoes emitidas pelo Discord enquanto o bot esta conectado sao encaminhadas ao backend. Mensagens novas criadas durante uma indisponibilidade sao recuperadas na retomada; edicoes ou exclusoes de mensagens antigas ja checkpointadas durante esse periodo nao aparecem na busca incremental da API do Discord e nao podem ser detectadas automaticamente.
+O log estruturado tambem e gravado no caminho definido por `LOG_FILE` e tem rotacao automatica por tamanho: 10 MiB por arquivo, mantendo ate cinco arquivos anteriores (`.1` a `.5`). Edicoes e exclusoes emitidas pelo Discord enquanto o bot esta conectado sao encaminhadas ao backend. Mensagens novas criadas durante uma indisponibilidade sao recuperadas na retomada; edicoes ou exclusoes de mensagens antigas ja checkpointadas durante esse periodo nao aparecem na busca incremental da API do Discord e nao podem ser detectadas automaticamente.

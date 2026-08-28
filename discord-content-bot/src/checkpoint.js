@@ -1,10 +1,12 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
 
 export class CheckpointStore {
   constructor(file) {
     this.file = file;
     this.data = {};
+    this.pendingWrite = Promise.resolve();
   }
 
   async load() {
@@ -19,10 +21,19 @@ export class CheckpointStore {
   get(channelId) { return this.data[channelId] ?? null; }
 
   async set(channelId, messageId) {
-    this.data[channelId] = messageId;
-    await mkdir(dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(this.data, null, 2)}\n`, "utf8");
-    await rename(temporary, this.file);
+    const write = this.pendingWrite.then(async () => {
+      this.data[channelId] = messageId;
+      await mkdir(dirname(this.file), { recursive: true });
+      const temporary = `${this.file}.${process.pid}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, `${JSON.stringify(this.data, null, 2)}\n`, "utf8");
+        await rename(temporary, this.file);
+      } catch (error) {
+        await rm(temporary, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    });
+    this.pendingWrite = write.catch(() => undefined);
+    return write;
   }
 }
