@@ -100,12 +100,7 @@ export async function completeRegistrationDiscordController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const grant = getRegistrationGrant(request);
-  const status = await discordIntegrationService.getStatus(grant.userId);
-
-  if (!status.linked) {
-    throw new AppError(409, "DISCORD_NOT_LINKED", "Conecte seu Discord para concluir o cadastro.");
-  }
+  getRegistrationGrant(request);
 
   reply
     .clearCookie(
