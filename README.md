@@ -172,9 +172,10 @@ Backend:
 - `GF_DB_SSL=false` só é aceitável quando todo o tráfego permanece em rede privada e
   confiável (mesma VPC/VLAN ou túnel SSH). Se qualquer trecho atravessar rede pública
   ou não confiável, configure `GF_DB_SSL=true` e certificados válidos no PostgreSQL GF.
-- Em produção, `ADMIN_RESET_CONFIRMATION_CODE` deve ter no mínimo 20 caracteres,
-  incluindo número e caractere especial. O segredo permanece único por compatibilidade
-  com Life Admin Tool Royal/GF Studio; separar códigos por categoria é hardening futuro.
+- Em produção, `ADMIN_RESET_CONFIRMATION_CODE` e `ADMIN_HIGH_VALUE_CONFIRMATION_CODE`
+  devem ter no mínimo 20 caracteres, incluindo número e caractere especial, e precisam
+  ser diferentes. O segundo código protege recargas de AP acima de 1.000.000 e envios
+  acima de 100 unidades; os limites absolutos são 10.000.000 AP e 1.000 itens.
 - Novas API keys administrativas expiram por padrão em 90 dias e devem ser renovadas
   antes do vencimento. Keys legadas sem expiração continuam válidas para compatibilidade.
 
@@ -199,6 +200,39 @@ npm run dev
 ```
 
 Depois abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
+
+### Checklist obrigatório de deploy em produção
+
+1. Faça e valide um backup restaurável do PostgreSQL do site.
+2. No artefato exato que será publicado, rode `cd backend` e `npx prisma migrate deploy`.
+3. Se a migration falhar, interrompa o deploy; não inicie o processo com schema antigo.
+4. Só depois das migrations concluídas inicie/reinicie backend e frontend e faça o smoke test.
+
+O arquivo `public/_headers` é copiado pelo Vite para o artefato estático e define CSP,
+HSTS, proteção contra framing, `nosniff`, política de referenciador e permissões. O proxy
+ou provedor estático precisa honrar esse arquivo; confirme os headers com `curl -I` após
+cada deploy. O rate limit adicional em memória pressupõe uma única instância Node. Antes
+de escalar horizontalmente, migre os buckets para Redis ou outro armazenamento compartilhado.
+
+### Retenção e decisões operacionais de segurança
+
+- O cron diário `DATA_RETENTION_CRON_EXPRESSION` remove tokens expirados após 30 dias,
+  sessões expiradas/revogadas após 90 dias, buckets após 2 dias e eventos operacionais
+  de convite após 400 dias. Dados de IP/user-agent são anonimizados após 180 dias nos
+  eventos de segurança, 1 ano na auditoria administrativa e 5 anos na auditoria financeira.
+- Pedidos, pagamentos, entregas, resgates e vínculos de convite não são apagados pelo cron:
+  podem sustentar saldo, reconciliação, antifraude, defesa de direitos e obrigações legais.
+  Exclusões desses registros exigem procedimento revisado pelo responsável jurídico.
+- O vínculo de convite permanece 1:1 e permanente por desenho do produto. Permitir troca
+  afetaria atribuição histórica e recompensas; qualquer mudança futura exige regra de
+  negócio, migração e trilha de auditoria próprias (SEC-32, sem alteração de schema agora).
+- Falhas de login usam throttling progressivo e eventos de segurança. Não há e-mail
+  automático a cada bloqueio para não criar um vetor de spam disparável por atacante.
+- Pagamentos aprovados para conta bloqueada/excluída ou e-mail não verificado ficam em
+  `approved_held`, sem entrega, e só são liberados pela rota administrativa auditada.
+- Escritas administrativas no GF com resultado externo incerto ficam em
+  `unknown_external_outcome`; o operador deve reconciliar como confirmado ou não aplicado
+  antes que uma nova tentativa seja aceita.
 
 ## Variáveis de ambiente
 

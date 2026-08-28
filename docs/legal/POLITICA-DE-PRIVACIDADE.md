@@ -9,7 +9,7 @@ O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoai
 - **Nome do projeto:** GF Royal
 - **Razão Social:** **[PENDENTE]**
 - **CNPJ:** **[PENDENTE]**
-- **Contato de privacidade:** **contato@[dominio].com**
+- **Contato de privacidade:** pendente de definição pelo responsável pelo projeto antes da publicação
 
 <!-- PENDENTE — preencher antes de producao, assim que o CNPJ/MEI estiver disponivel. -->
 
@@ -222,21 +222,24 @@ Nenhum sistema é totalmente imune a incidentes. Estas medidas não constituem p
 
 O código define alguns prazos operacionais:
 
-- sessão: validade padrão de 7 dias, embora o registro seja revogado e não apagado automaticamente;
+- sessão: validade curta de 12 horas sem “manter conectado” ou 7 dias com essa opção; registros expirados/revogados são removidos após 90 dias;
 - estado OAuth Discord: 10 minutos;
 - concessão temporária do cadastro Discord: 30 minutos;
 - verificação de e-mail: prazos configuráveis, atualmente com referências de 30 minutos e 24 horas conforme o tipo de fluxo;
 - recuperação de senha: 30 minutos;
 - desafio alternativo do reCAPTCHA: 10 minutos;
 - cobrança Pix: 30 minutos;
-- registro de idempotência do pedido: marca de expiração de 24 horas, embora não tenha sido localizada uma rotina que apague fisicamente o registro após esse prazo;
-- snapshots mensais do ranking: limpeza após 13 meses.
+- tokens de verificação, recuperação, desafios reCAPTCHA e idempotência expirados: remoção após 30 dias;
+- buckets técnicos de limitação de eventos: remoção após 2 dias;
+- snapshots e eventos operacionais de convites: remoção após 400 dias;
+- snapshots mensais do ranking: limpeza após 13 meses;
+- IP e user-agent em eventos de segurança: anonimização após 180 dias; auditoria administrativa: após 1 ano; auditoria financeira: após 5 anos.
 
-Fora da limpeza dos snapshots de ranking, a auditoria não encontrou uma política geral automatizada que apague contas, pedidos, pagamentos, logs, tokens expirados ou históricos depois de um período definido. Esses registros podem permanecer no banco até que exista uma rotina de retenção ou uma solicitação seja analisada, respeitadas necessidades de segurança, defesa de direitos e obrigações legais ou regulatórias.
+Pedidos, pagamentos, entregas, resgates, vínculos permanentes de convite e o conteúdo não pessoal das trilhas de auditoria não são apagados automaticamente, pois podem sustentar saldo, reconciliação, prevenção de fraude, defesa de direitos e obrigações legais ou regulatórias. Uma solicitação de exclusão desses registros exige análise individual.
 
 Também não existe hoje uma função de **autoexclusão da conta** no painel. O estado técnico `deleted` bloqueia a conta, mas não equivale, por si só, à eliminação física de todos os registros relacionados.
 
-Enquanto não houver um fluxo automatizado, pedidos de acesso, correção, anonimização, bloqueio ou exclusão deverão ser enviados para **contato@[dominio].com**. O pedido será verificado e atendido na medida tecnicamente possível, observadas as hipóteses legais de conservação.
+Enquanto não houver um fluxo automatizado, pedidos de acesso, correção, anonimização, bloqueio ou exclusão dependerão do canal oficial de privacidade. **O endereço definitivo desse canal ainda precisa ser fornecido pelo responsável pelo projeto antes da publicação desta política**; o placeholder `contato@[dominio].com` não deve ser publicado como se fosse um endereço funcional.
 
 ## 9. Direitos do titular
 
@@ -260,7 +263,7 @@ O exercício desses direitos não significa que todo registro possa ser apagado 
 
 Esta política poderá ser atualizada para refletir mudanças técnicas, operacionais ou legais. A versão e a data de revisão deverão ser atualizadas junto com o texto.
 
-Para dúvidas ou solicitações de privacidade, utilize **contato@[dominio].com**.
+Para dúvidas ou solicitações de privacidade, utilize o canal oficial a ser informado pelo responsável pelo projeto. O contato definitivo está pendente e deve ser preenchido antes da publicação.
 
 ## Referências legais consultadas
 

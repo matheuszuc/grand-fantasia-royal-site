@@ -8,6 +8,7 @@ import {
   consumePaymentCreationRateLimit,
   consumeRateLimit,
   loginRateLimit,
+  getRateLimitBucketCountForTests,
   resetRateLimitsForTests
 } from "./rate-limit.js";
 import { securityEventsService } from "./security-events.service.js";
@@ -46,6 +47,15 @@ test("login bloqueia depois do limite sem revelar se a conta existe", async () =
     securityEventsService.record = previousRecord;
     resetRateLimitsForTests();
   }
+});
+
+test("mapa de rate limit permanece limitado sob chaves hostis", () => {
+  resetRateLimitsForTests();
+  for (let index = 0; index < 12_000; index += 1) {
+    consumeRateLimit({ key: `hostile:${index}`, max: 1, window: "1 hour", now: 1_000 + index });
+  }
+  assert.equal(getRateLimitBucketCountForTests(), 10_000);
+  resetRateLimitsForTests();
 });
 
 test("bucket volta a aceitar requisicoes depois da janela", () => {

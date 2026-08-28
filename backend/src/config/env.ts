@@ -43,6 +43,7 @@ const envSchema = z.object({
   APP_PUBLIC_URL: z.string().url().default("http://localhost:5173"),
   SESSION_COOKIE_NAME: z.string().min(1).default("site_universe_session"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  SESSION_SHORT_TTL_HOURS: z.coerce.number().int().positive().default(12),
   DISCORD_CLIENT_ID: z.string().min(1).optional(),
   DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   DISCORD_REDIRECT_URI: z.string().url().optional(),
@@ -63,6 +64,7 @@ const envSchema = z.object({
   LOGIN_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   LOGIN_ACCOUNT_LOCK_MAX_FAILURES: z.coerce.number().int().positive().default(5),
   LOGIN_ACCOUNT_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
+  LOGIN_SOFT_THROTTLE_BASE_SECONDS: z.coerce.number().int().min(1).max(60).default(2),
   REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   REGISTER_RATE_LIMIT_WINDOW: z.string().min(1).default("10 minutes"),
   PASSWORD_RESET_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
@@ -77,6 +79,8 @@ const envSchema = z.object({
   CODEX_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   RECAPTCHA_ENABLED: booleanStringSchema.default(false),
   RECAPTCHA_SECRET_KEY: z.string().optional(),
+  RECAPTCHA_ALLOWED_HOSTNAMES: z.string().default("").transform((value) => value.split(",").map((item) => item.trim()).filter(Boolean)),
+  RECAPTCHA_TOKEN_TTL_SECONDS: z.coerce.number().int().min(30).max(600).default(120),
   // reCAPTCHA v3 devolve um "score" entre 0 e 1. Requisicoes com score abaixo
   // deste limite sao rejeitadas (RECAPTCHA_FAILED). Tokens v2 (sem score) nao
   // sao afetados por esta verificacao.
@@ -160,6 +164,9 @@ const envSchema = z.object({
   // e zera o progresso de todos os usuarios. Opcional em dev; obrigatorio em producao
   // (validado no bloco isProduction). Sem este valor, o endpoint falha fechado (403).
   ADMIN_RESET_CONFIRMATION_CODE: z.string().optional(),
+  // Segundo fator operacional para recargas/envios acima dos limiares de alto valor.
+  // Deve ser diferente do codigo geral de confirmacao em producao.
+  ADMIN_HIGH_VALUE_CONFIRMATION_CODE: z.string().optional(),
   ADMIN_API_KEY_DEFAULT_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   // Lista (CSV) de userIds autorizados a EMITIR/revogar API keys admin
   // (POST/GET /admin/api-keys). Vazio = ninguem pode emitir. Nao confundir com
@@ -196,6 +203,7 @@ const envSchema = z.object({
   SECURITY_EVENT_WRITE_LIMIT: z.coerce.number().int().positive().default(20),
   SECURITY_EVENT_WRITE_WINDOW_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
   SECURITY_REPORT_PAGE_SIZE: z.coerce.number().int().min(100).max(5000).default(1000),
+  DATA_RETENTION_CRON_EXPRESSION: z.string().min(1).default("17 3 * * *"),
   CITEM_PATH: z.string().optional(),
   CITEM_MALL_PATH: z.string().optional(),
   TITEM_PATH: z.string().optional(),
@@ -226,6 +234,16 @@ export const serverHost = env.HOST ?? (isDevelopment ? "127.0.0.1" : "0.0.0.0");
 if (isProduction) {
   const productionErrors: string[] = [];
   const usesLocalhost = (value: string) => /localhost|127\.0\.0\.1/i.test(value);
+  const usesHttps = (value: string) => {
+    try { return new URL(value).protocol === "https:"; } catch { return false; }
+  };
+  const isPrivateGfHost = (value: string | undefined) => {
+    if (!value) return true;
+    const host = value.toLowerCase().replace(/^\[|\]$/g, "");
+    if (host === "localhost" || host === "::1" || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)) return true;
+    const match = host.match(/^172\.(\d+)\./);
+    return Boolean(match && Number(match[1]) >= 16 && Number(match[1]) <= 31);
+  };
 
   // O simulador de pagamento NUNCA pode estar ligado em producao.
   if (env.ALLOW_PAYMENT_SIMULATOR) {
@@ -239,6 +257,10 @@ if (isProduction) {
   if (usesLocalhost(env.APP_PUBLIC_URL)) {
     productionErrors.push("APP_PUBLIC_URL must not point to localhost in production");
   }
+  if (!usesHttps(env.FRONTEND_URL)) productionErrors.push("FRONTEND_URL must use HTTPS in production");
+  if (!usesHttps(env.APP_PUBLIC_URL)) productionErrors.push("APP_PUBLIC_URL must use HTTPS in production");
+  const corsOrigins = env.CORS_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean);
+  if (corsOrigins.some((origin) => !usesHttps(origin))) productionErrors.push("CORS_ORIGIN entries must use HTTPS in production");
 
   if (!env.DISCORD_CLIENT_ID) {
     productionErrors.push("DISCORD_CLIENT_ID is required in production");
@@ -248,6 +270,12 @@ if (isProduction) {
   }
   if (!env.DISCORD_REDIRECT_URI) {
     productionErrors.push("DISCORD_REDIRECT_URI is required in production");
+  } else if (!usesHttps(env.DISCORD_REDIRECT_URI)) {
+    productionErrors.push("DISCORD_REDIRECT_URI must use HTTPS in production");
+  }
+
+  if (!env.GF_DB_SSL && !isPrivateGfHost(env.GF_DB_HOST)) {
+    productionErrors.push("GF_DB_SSL must be true when GF_DB_HOST is not a proven private or loopback address");
   }
 
   // E-mail real obrigatorio: "console" e um mock de desenvolvimento.
@@ -273,6 +301,15 @@ if (isProduction) {
     productionErrors.push(
       "ADMIN_RESET_CONFIRMATION_CODE must have at least 20 characters, one number and one special character in production"
     );
+  }
+  if (!env.ADMIN_HIGH_VALUE_CONFIRMATION_CODE) {
+    productionErrors.push("ADMIN_HIGH_VALUE_CONFIRMATION_CODE is required in production");
+  } else if (!isStrongAdminConfirmationCode(env.ADMIN_HIGH_VALUE_CONFIRMATION_CODE)) {
+    productionErrors.push(
+      "ADMIN_HIGH_VALUE_CONFIRMATION_CODE must have at least 20 characters, one number and one special character in production"
+    );
+  } else if (env.ADMIN_HIGH_VALUE_CONFIRMATION_CODE === env.ADMIN_RESET_CONFIRMATION_CODE) {
+    productionErrors.push("ADMIN_HIGH_VALUE_CONFIRMATION_CODE must differ from ADMIN_RESET_CONFIRMATION_CODE");
   }
 
   // Webhook do watcher externo de missoes: se o secret nao estiver definido em prod,

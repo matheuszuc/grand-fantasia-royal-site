@@ -49,6 +49,7 @@ model User {
   status            String    @default("pending_verification")
   emailVerifiedAt   DateTime? @map("email_verified_at")
   failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lastFailedLoginAt DateTime? @map("last_failed_login_at")
   lockedUntil       DateTime? @map("locked_until")
   lastLoginAt       DateTime? @map("last_login_at")
   discordUserId     String?   @unique @map("discord_user_id")

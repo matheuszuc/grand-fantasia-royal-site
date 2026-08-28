@@ -20,4 +20,5 @@ export async function requireAdmin(request: FastifyRequest) {
   if (user.role !== "ADMIN") {
     throw new AppError(403, "FORBIDDEN", "Acesso negado.");
   }
+  request.adminUserId = user.id;
 }

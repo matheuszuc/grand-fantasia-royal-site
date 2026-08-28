@@ -7,6 +7,7 @@ import { registerInvitationActivityCron } from "./modules/invitations/invitation
 import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.service.js";
 import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
 import { stopScheduledTasks } from "./utils/scheduled-task-shutdown.js";
+import { registerDataRetentionCron } from "./modules/security/data-retention-cron.service.js";
 
 async function start() {
   const app = await buildApp();
@@ -28,9 +29,11 @@ async function start() {
   const arenaTask = registerArenaWinsCron();
   const invitationTask = registerInvitationActivityCron();
   const gameDeliveryTask = registerGameDeliveryCron();
+  const dataRetentionTask = registerDataRetentionCron();
   if (arenaTask) scheduledTasks.push(arenaTask);
   if (invitationTask) scheduledTasks.push(invitationTask);
   if (gameDeliveryTask) scheduledTasks.push(gameDeliveryTask);
+  if (dataRetentionTask) scheduledTasks.push(dataRetentionTask);
   scheduledTasks.push(...registerRankingSeasonCron());
 
   let shuttingDown = false;

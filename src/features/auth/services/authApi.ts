@@ -59,6 +59,7 @@ export const authApi = {
         email: payload.email,
         password: payload.password,
         recaptchaToken: payload.recaptchaToken,
+        rememberMe: payload.rememberMe,
       },
     })
   },

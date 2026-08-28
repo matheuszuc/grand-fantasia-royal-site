@@ -254,7 +254,7 @@ export class AuthService {
 
     let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
-      verdict = await recaptchaService.verify(parsedInput.recaptchaToken);
+      verdict = await recaptchaService.verify(parsedInput.recaptchaToken, "register");
     } catch (error) {
       // Token invalido/ausente/servico indisponivel: bloqueio imediato (Fase 1).
       await recordRecaptchaRejection("REGISTER_REJECTED_RECAPTCHA", error, requestInfo);
@@ -671,7 +671,7 @@ export class AuthService {
 
     let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
-      verdict = await recaptchaService.verify(parsedInput.recaptchaToken);
+      verdict = await recaptchaService.verify(parsedInput.recaptchaToken, "login");
     } catch (error) {
       // Token invalido/ausente/servico indisponivel: bloqueio imediato (Fase 1).
       await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo);
@@ -679,12 +679,9 @@ export class AuthService {
     }
     const emailNormalized = normalizeEmail(parsedInput.email);
     const user = await usersService.findByEmail(emailNormalized);
-    const passwordMatches = await passwordService.verifyLoginPassword(
-      user?.passwordHash,
-      parsedInput.password
-    );
 
     if (!user) {
+      await passwordService.verifyLoginPassword(undefined, parsedInput.password);
       await securityEventsService.record({
         eventType: "LOGIN_FAILED",
         ip: requestInfo.ip,
@@ -720,11 +717,17 @@ export class AuthService {
       throw invalidCredentialsError;
     }
 
+    const passwordMatches = await passwordService.verifyLoginPassword(
+      user.passwordHash,
+      parsedInput.password
+    );
+
     if (!passwordMatches) {
       const updatedUser = await usersRepository.incrementLoginFailureAtomic(
         user.id,
         env.LOGIN_ACCOUNT_LOCK_MAX_FAILURES,
-        env.LOGIN_ACCOUNT_LOCK_MINUTES
+        env.LOGIN_ACCOUNT_LOCK_MINUTES,
+        env.LOGIN_SOFT_THROTTLE_BASE_SECONDS
       );
       const lockedNow = Boolean(updatedUser.lockedUntil && updatedUser.lockedUntil > new Date());
 
@@ -771,24 +774,24 @@ export class AuthService {
       const challenge = await recaptchaFallbackService.createChallenge({
         email: user.email,
         score: verdict.score,
-        payload: { purpose: "login", userId: user.id },
+        payload: { purpose: "login", userId: user.id, rememberMe: parsedInput.rememberMe },
         requestInfo
       });
 
       return toChallengeResult(challenge);
     }
 
-    return this.finalizeLogin(user, requestInfo);
+    return this.finalizeLogin(user, requestInfo, parsedInput.rememberMe);
   }
 
   // Issues the session and marks the successful login. Shared by the direct login
   // path and completeLoginFallback.
-  private async finalizeLogin(user: User, requestInfo: RequestInfo): Promise<LoginResult> {
+  private async finalizeLogin(user: User, requestInfo: RequestInfo, rememberMe = false): Promise<LoginResult> {
     if (env.SINGLE_ACTIVE_SESSION) {
       await sessionsService.revokeActiveSessionsForUser(user.id, "new_login");
     }
 
-    const session = await sessionsService.createSession(user.id, requestInfo);
+    const session = await sessionsService.createSession(user.id, requestInfo, rememberMe);
     const updatedUser = await usersService.markLoginSuccess(user.id);
 
     await securityEventsService.record({
@@ -801,7 +804,7 @@ export class AuthService {
     return {
       user: getSafeUser(updatedUser),
       sessionToken: session.sessionToken,
-      cookieOptions: getSessionCookieOptions()
+      cookieOptions: getSessionCookieOptions(rememberMe)
     };
   }
 
@@ -835,7 +838,7 @@ export class AuthService {
       throw invalidCredentialsError;
     }
 
-    return this.finalizeLogin(user, requestInfo);
+    return this.finalizeLogin(user, requestInfo, payload.rememberMe);
   }
 
   async logout(

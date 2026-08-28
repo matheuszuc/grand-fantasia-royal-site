@@ -135,14 +135,14 @@ test("API keys novas expiram, legadas sem expiracao continuam validas e podem se
   }
 });
 
-test("falha apos lockout vencido reinicia o contador em um", async () => {
+test("falha apos janela de throttle vencida reinicia o contador em um", async () => {
   const repository = new UsersRepository();
   const update = mock.fn(async (args: { data: unknown }) => args.data);
   const originalTransaction = prisma.$transaction;
   prisma.$transaction = (async (callback: (tx: unknown) => unknown) => callback({
     $executeRaw: async () => 1,
     user: {
-      findUniqueOrThrow: async () => ({ failedLoginCount: 5, lockedUntil: new Date(Date.now() - 60_000) }),
+      findUniqueOrThrow: async () => ({ failedLoginCount: 5, lockedUntil: null, lastFailedLoginAt: new Date(Date.now() - 16 * 60_000) }),
       update
     }
   }) as never) as unknown as typeof prisma.$transaction;
@@ -151,4 +151,50 @@ test("falha apos lockout vencido reinicia o contador em um", async () => {
     assert.equal(result.failedLoginCount, 1);
     assert.equal(result.lockedUntil, null);
   } finally { prisma.$transaction = originalTransaction; mock.restoreAll(); }
+});
+
+test("throttle de login cresce entre falhas proximas sem lockout longo fixo", async () => {
+  const repository = new UsersRepository();
+  const update = mock.fn(async (args: { data: unknown }) => args.data);
+  const originalTransaction = prisma.$transaction;
+  prisma.$transaction = (async (callback: (tx: unknown) => unknown) => callback({
+    $executeRaw: async () => 1,
+    user: {
+      findUniqueOrThrow: async () => ({ failedLoginCount: 5, lockedUntil: null, lastFailedLoginAt: new Date() }),
+      update
+    }
+  }) as never) as unknown as typeof prisma.$transaction;
+  try {
+    const result = await repository.incrementLoginFailureAtomic("00000000-0000-4000-8000-000000000001", 5, 15, 2) as unknown as { failedLoginCount: number; lockedUntil: Date | null };
+    assert.equal(result.failedLoginCount, 6);
+    assert.ok(result.lockedUntil && result.lockedUntil.getTime() - Date.now() <= 4_100);
+    assert.ok(result.lockedUntil && result.lockedUntil.getTime() - Date.now() >= 3_500);
+  } finally { prisma.$transaction = originalTransaction; mock.restoreAll(); }
+});
+
+test("leitura publica do ranking nao reancora nem grava baseline", async () => {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  mock.method(gfDatabaseService, "isConfigured", () => true);
+  mock.method(gfDatabaseService, "getActiveRankingCharacters", async () => [{
+    character_id: 1, player_name: "Alpha", player_class: 1,
+    join_count: 1, win_count: 1, lose_count: 0, mvp_count: 0
+  }]);
+  const originalFindMany = prisma.rankingSeasonBaseline.findMany;
+  const originalTransaction = prisma.$transaction;
+  let transactionCalls = 0;
+  prisma.rankingSeasonBaseline.findMany = (async () => [{
+    characterId: 1, winCount: 5, loseCount: 0, mvpCount: 0, quitCount: 0,
+    seasonStartedAt: new Date(), createdAt: new Date(), updatedAt: new Date()
+  }] as never) as typeof prisma.rankingSeasonBaseline.findMany;
+  prisma.$transaction = (async () => { transactionCalls += 1; return []; }) as typeof prisma.$transaction;
+  try {
+    await rankingSeasonService.getRanking(undefined);
+    assert.equal(transactionCalls, 0);
+  } finally {
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+    prisma.rankingSeasonBaseline.findMany = originalFindMany;
+    prisma.$transaction = originalTransaction;
+    mock.restoreAll();
+  }
 });

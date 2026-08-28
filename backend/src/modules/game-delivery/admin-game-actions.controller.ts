@@ -2,9 +2,16 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
-import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import {
+  assertHighValueConfirmationCode,
+  assertResetConfirmationCode
+} from "../admin/admin.controller.js";
+import {
+  ADMIN_AP_HIGH_VALUE_THRESHOLD,
+  ADMIN_ITEM_HIGH_VALUE_THRESHOLD,
   adjustPrestigeBodySchema,
+  adminGameReconciliationBodySchema,
+  adminGameReconciliationParamsSchema,
   banAccountBodySchema,
   creditApBodySchema,
   sendItemBodySchema
@@ -45,10 +52,15 @@ export async function postAdminCreditApController(
   const requestInfo = getRequestInfo(request);
   const metadata = { accountName: body.accountName, apAmount: body.apAmount };
   let resolvedIdempotencyKey: string | null = null;
+  let claimedIdempotencyId: string | null = null;
+  let externalWriteDispatched = false;
 
   try {
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
     assertResetConfirmationCode(body.confirmationCode);
+    if (body.apAmount > ADMIN_AP_HIGH_VALUE_THRESHOLD) {
+      assertHighValueConfirmationCode(body.highValueConfirmationCode);
+    }
 
     if (!(await gfDatabaseService.accountExists(body.accountName))) {
       throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
@@ -68,6 +80,8 @@ export async function postAdminCreditApController(
       return;
     }
 
+    claimedIdempotencyId = idempotency.id;
+    externalWriteDispatched = true;
     await gfDatabaseService.creditAp({
       accountName: body.accountName,
       apAmount: body.apAmount
@@ -93,6 +107,11 @@ export async function postAdminCreditApController(
     await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
     reply.send(responseBody);
   } catch (error) {
+    if (externalWriteDispatched && claimedIdempotencyId) {
+      await adminGameIdempotencyService
+        .markUnknownExternalOutcome(claimedIdempotencyId, "Falha apos iniciar escrita de AP no GF.")
+        .catch(() => undefined);
+    }
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
       actorId,
@@ -125,10 +144,15 @@ export async function postAdminSendItemController(
     quantity: body.quantity
   };
   let resolvedIdempotencyKey: string | null = null;
+  let claimedIdempotencyId: string | null = null;
+  let externalWriteDispatched = false;
 
   try {
     // Dentro do bloco auditado: um codigo invalido tambem gera audit success:false.
     assertResetConfirmationCode(body.confirmationCode);
+    if (body.quantity > ADMIN_ITEM_HIGH_VALUE_THRESHOLD) {
+      assertHighValueConfirmationCode(body.highValueConfirmationCode);
+    }
 
     if (!(await gfDatabaseService.accountExists(body.accountName))) {
       throw new AppError(404, "NOT_FOUND", "Conta do jogo nao encontrada.");
@@ -148,6 +172,8 @@ export async function postAdminSendItemController(
       return;
     }
 
+    claimedIdempotencyId = idempotency.id;
+    externalWriteDispatched = true;
     await gfDatabaseService.insertRewardBox({
       accountName: body.accountName,
       itemId: body.itemId,
@@ -176,6 +202,11 @@ export async function postAdminSendItemController(
     await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
     reply.send(responseBody);
   } catch (error) {
+    if (externalWriteDispatched && claimedIdempotencyId) {
+      await adminGameIdempotencyService
+        .markUnknownExternalOutcome(claimedIdempotencyId, "Falha apos iniciar envio de item no GF.")
+        .catch(() => undefined);
+    }
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
       actorId,
@@ -189,6 +220,35 @@ export async function postAdminSendItemController(
     });
     throw error;
   }
+}
+
+export async function getAdminGameReconciliationController(
+  _request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const items = await adminGameIdempotencyService.listUnknownExternalOutcomes();
+  reply.send({ items });
+}
+
+export async function postAdminGameReconciliationController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const { id } = adminGameReconciliationParamsSchema.parse(request.params ?? {});
+  const body = adminGameReconciliationBodySchema.parse(request.body ?? {});
+  assertResetConfirmationCode(body.confirmationCode);
+  const result = await adminGameIdempotencyService.reconcile(id, body.decision);
+  await recordPaymentAudit(prisma, {
+    actorType: "admin_future",
+    actorId: request.adminActor?.userId ?? null,
+    eventType: "ADMIN_GAME_RECONCILED",
+    entityType: "idempotency_key",
+    entityId: id,
+    requestInfo: getRequestInfo(request),
+    success: true,
+    metadata: { decision: body.decision }
+  });
+  reply.send({ ok: true, ...result });
 }
 
 // Niveis de autoridade em gf_ms.tb_user.byauthority relevantes para a moderacao.

@@ -10,6 +10,7 @@ import { securityEventsService } from "./security-events.service.js";
 type RateLimitBucket = {
   count: number;
   resetAt: number;
+  lastSeenAt: number;
 };
 
 type ConsumeRateLimitInput = {
@@ -20,6 +21,24 @@ type ConsumeRateLimitInput = {
 };
 
 const buckets = new Map<string, RateLimitBucket>();
+const MAX_BUCKETS = 10_000;
+const BUCKET_TTL_MS = 60 * 60 * 1000;
+const CLEANUP_INTERVAL_MS = 60 * 1000;
+let lastCleanupAt = 0;
+
+function cleanupBuckets(now: number) {
+  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS && buckets.size <= MAX_BUCKETS) return;
+  lastCleanupAt = now;
+
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now || bucket.lastSeenAt + BUCKET_TTL_MS <= now) buckets.delete(key);
+  }
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    buckets.delete(oldestKey);
+  }
+}
 
 function parseWindowToMs(window: string) {
   const normalizedWindow = window.trim().toLowerCase();
@@ -50,12 +69,14 @@ function parseWindowToMs(window: string) {
 export function consumeRateLimit(input: ConsumeRateLimitInput) {
   const now = input.now ?? Date.now();
   const windowMs = parseWindowToMs(input.window);
+  cleanupBuckets(now);
   const currentBucket = buckets.get(input.key);
 
   if (!currentBucket || currentBucket.resetAt <= now) {
     buckets.set(input.key, {
       count: 1,
-      resetAt: now + windowMs
+      resetAt: now + windowMs,
+      lastSeenAt: now
     });
     return true;
   }
@@ -65,11 +86,19 @@ export function consumeRateLimit(input: ConsumeRateLimitInput) {
   }
 
   currentBucket.count += 1;
+  currentBucket.lastSeenAt = now;
+  buckets.delete(input.key);
+  buckets.set(input.key, currentBucket);
   return true;
 }
 
 export function resetRateLimitsForTests() {
   buckets.clear();
+  lastCleanupAt = 0;
+}
+
+export function getRateLimitBucketCountForTests() {
+  return buckets.size;
 }
 
 function getEmailFromBody(body: unknown) {

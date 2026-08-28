@@ -33,6 +33,8 @@ type PreparedAdminGameAction =
       body: Prisma.JsonValue;
     };
 
+export type AdminGameReconciliationDecision = "confirmed" | "not_applied";
+
 function isUniqueError(error: unknown) {
   return (
     (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") ||
@@ -65,6 +67,21 @@ export class AdminGameIdempotencyService {
       payload: input.payload
     });
 
+    // A chave automatica muda por janela, mas um resultado externo desconhecido nao
+    // pode ser contornado esperando a janela seguinte ou omitindo o header.
+    const unresolved = await prisma.idempotencyKey.findFirst({
+      where: {
+        scope: ADMIN_GAME_ACTION_SCOPE,
+        userId: input.actorId,
+        requestHash,
+        status: "unknown_external_outcome"
+      },
+      select: { id: true }
+    });
+    if (unresolved) {
+      throw new AppError(409, "CONFLICT", "Acao requer reconciliacao manual antes de nova tentativa.");
+    }
+
     const existing = await prisma.idempotencyKey.findUnique({
       where: {
         scope_key: {
@@ -90,6 +107,16 @@ export class AdminGameIdempotencyService {
           statusCode: existing.responseStatus,
           body: existing.responseBody
         };
+      }
+
+
+      if (existing.status === "manual_retry_allowed") {
+        const claimed = await prisma.idempotencyKey.updateMany({
+          where: { id: existing.id, status: "manual_retry_allowed" },
+          data: { status: "processing", responseStatus: null, responseBody: Prisma.JsonNull }
+        });
+        if (claimed.count === 1) return { kind: "claimed", id: existing.id, key };
+        return this.prepare(input);
       }
 
       // Uma acao externa iniciada nunca e retomada automaticamente: se o processo caiu
@@ -131,6 +158,51 @@ export class AdminGameIdempotencyService {
         lockedUntil: null
       }
     });
+  }
+
+  markUnknownExternalOutcome(id: string, reason: string) {
+    return prisma.idempotencyKey.updateMany({
+      where: { id, status: "processing" },
+      data: {
+        status: "unknown_external_outcome",
+        responseStatus: null,
+        responseBody: { reason, markedAt: new Date().toISOString() }
+      }
+    });
+  }
+
+  listUnknownExternalOutcomes() {
+    return prisma.idempotencyKey.findMany({
+      where: { scope: ADMIN_GAME_ACTION_SCOPE, status: "unknown_external_outcome" },
+      orderBy: { updatedAt: "asc" },
+      take: 100,
+      select: {
+        id: true,
+        key: true,
+        userId: true,
+        requestMethod: true,
+        requestPath: true,
+        responseBody: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    });
+  }
+
+  async reconcile(id: string, decision: AdminGameReconciliationDecision) {
+    const status = decision === "confirmed" ? "succeeded" : "manual_retry_allowed";
+    const responseStatus = decision === "confirmed" ? 200 : null;
+    const responseBody = decision === "confirmed"
+      ? { ok: true, reconciledManually: true }
+      : Prisma.JsonNull;
+    const updated = await prisma.idempotencyKey.updateMany({
+      where: { id, scope: ADMIN_GAME_ACTION_SCOPE, status: "unknown_external_outcome" },
+      data: { status, responseStatus, responseBody }
+    });
+    if (updated.count !== 1) {
+      throw new AppError(409, "CONFLICT", "Acao nao esta pendente de reconciliacao.");
+    }
+    return { id, status, retryAllowed: decision === "not_applied" };
   }
 }
 

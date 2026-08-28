@@ -117,6 +117,13 @@ test("webhook com charge sem assinatura continua rejeitado", async () => {
   );
 });
 
+test("allowlist de eventos exige nome exato e nao aceita sufixos", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const malicious = completedPayload().replace("woovi:CHARGE_COMPLETED", "evil:CHARGE_COMPLETED");
+  const result = await service.handle(malicious, signPayload(malicious));
+  assert.deepEqual(result, { accepted: true, ignored: true });
+});
+
 test("webhook com assinatura RSA valida aprova pela logica compartilhada e duplicata nao credita novamente", async () => {
   const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
   const rawPayload = completedPayload();

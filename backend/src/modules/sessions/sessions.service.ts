@@ -19,10 +19,13 @@ export class SessionsService {
     return sessionsRepository.touch(sessionId);
   }
 
-  async createSession(userId: string, requestInfo: RequestInfo) {
+  async createSession(userId: string, requestInfo: RequestInfo, rememberMe = false) {
     const sessionToken = tokenService.generateOpaqueToken();
     const sessionTokenHash = tokenService.hashToken(sessionToken);
-    const expiresAt = new Date(Date.now() + env.SESSION_TTL_DAYS * millisecondsPerDay);
+    const durationMs = rememberMe
+      ? env.SESSION_TTL_DAYS * millisecondsPerDay
+      : env.SESSION_SHORT_TTL_HOURS * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + durationMs);
 
     await sessionsRepository.create({
       userId,

@@ -43,7 +43,8 @@ export type ReplaceBattlePassRewardsBody = z.infer<typeof replaceBattlePassRewar
 export const updateBattlePassRewardBodySchema = z
   .object({
     itemId: z.number().int().positive(),
-    quantity: z.number().int().positive()
+    quantity: z.number().int().positive(),
+    confirmationCode: z.string().min(1)
   })
   .strict();
 

@@ -319,7 +319,7 @@ export class BattlePassService {
 
   async updateCurrentRewardById(
     rewardId: string,
-    input: UpdateBattlePassRewardBody
+    input: Pick<UpdateBattlePassRewardBody, "itemId" | "quantity">
   ) {
     return prisma.$transaction(async (tx) => {
       const season = await this.resolveCurrentActiveSeasonTx(tx);

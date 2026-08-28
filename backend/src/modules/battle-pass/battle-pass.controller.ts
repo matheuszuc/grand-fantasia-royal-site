@@ -194,9 +194,11 @@ export async function putBattlePassRewardController(
   const audit = getRequestAuditData(request);
 
   try {
+    assertResetConfirmationCode(body.confirmationCode);
+
     const { season, previous, reward } = await battlePassService.updateCurrentRewardById(
       params.rewardId,
-      body
+      { itemId: body.itemId, quantity: body.quantity }
     );
 
     await battlePassService.recordRewardUpdateAudit({

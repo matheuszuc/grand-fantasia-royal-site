@@ -18,8 +18,8 @@ export class UsersService {
     return usersRepository.recordLoginFailure(id, failedLoginCount, lockedUntil);
   }
 
-  incrementLoginFailureAtomic(id: string, maxFailures: number, lockMinutes: number) {
-    return usersRepository.incrementLoginFailureAtomic(id, maxFailures, lockMinutes);
+  incrementLoginFailureAtomic(id: string, maxFailures: number, lockMinutes: number, baseThrottleSeconds?: number) {
+    return usersRepository.incrementLoginFailureAtomic(id, maxFailures, lockMinutes, baseThrottleSeconds);
   }
 
   markEmailVerified(id: string, verifiedAt: Date) {

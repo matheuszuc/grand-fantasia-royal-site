@@ -18,12 +18,12 @@ function getCookieSameSiteOptions() {
   return { sameSite: "lax" as const, secure: isProduction };
 }
 
-export function getSessionCookieOptions() {
+export function getSessionCookieOptions(rememberMe = false) {
   return {
     httpOnly: true,
     ...getCookieSameSiteOptions(),
     path: "/",
-    maxAge: env.SESSION_TTL_DAYS * secondsPerDay
+    maxAge: rememberMe ? env.SESSION_TTL_DAYS * secondsPerDay : env.SESSION_SHORT_TTL_HOURS * 60 * 60
   };
 }
 

@@ -361,16 +361,34 @@ export const adminApiKeyScopeSchema = z.enum([
   "*"
 ]);
 
+export const heldPaymentParamsSchema = z.object({ paymentId: z.uuid() }).strict();
+export const releaseHeldPaymentBodySchema = z.object({ confirmationCode: z.string().min(1) }).strict();
+
+export const ADMIN_AP_AMOUNT_MAX = 10_000_000;
+export const ADMIN_AP_HIGH_VALUE_THRESHOLD = 1_000_000;
+export const ADMIN_ITEM_QUANTITY_MAX = 1_000;
+export const ADMIN_ITEM_HIGH_VALUE_THRESHOLD = 100;
+
 // Recarga manual de AP numa conta do jogo (POST /admin/game/credit-ap). accountName =
 // mid em gf_ms.tb_user. confirmationCode validado contra ADMIN_RESET_CONFIRMATION_CODE.
 export const creditApBodySchema = z
   .object({
     accountName: z.string().trim().min(1).max(60),
-    apAmount: z.number().int().positive(),
+    apAmount: z.number().int().positive().max(ADMIN_AP_AMOUNT_MAX),
     confirmationCode: z.string().min(1),
+    highValueConfirmationCode: z.string().min(1).optional(),
     idempotencyKey: idempotencyKeySchema.optional()
   })
-  .strict();
+  .strict()
+  .superRefine((body, context) => {
+    if (body.apAmount > ADMIN_AP_HIGH_VALUE_THRESHOLD && !body.highValueConfirmationCode) {
+      context.addIssue({
+        code: "custom",
+        path: ["highValueConfirmationCode"],
+        message: "Codigo adicional obrigatorio para recarga de alto valor."
+      });
+    }
+  });
 
 // Envio manual de item via Itemmall (POST /admin/game/send-item). Sem allowlist de item:
 // itemId pode ser qualquer inteiro positivo. confirmationCode: mesma protecao acima.
@@ -378,11 +396,27 @@ export const sendItemBodySchema = z
   .object({
     accountName: z.string().trim().min(1).max(60),
     itemId: z.number().int().positive(),
-    quantity: z.number().int().positive(),
+    quantity: z.number().int().positive().max(ADMIN_ITEM_QUANTITY_MAX),
     confirmationCode: z.string().min(1),
+    highValueConfirmationCode: z.string().min(1).optional(),
     idempotencyKey: idempotencyKeySchema.optional()
   })
-  .strict();
+  .strict()
+  .superRefine((body, context) => {
+    if (body.quantity > ADMIN_ITEM_HIGH_VALUE_THRESHOLD && !body.highValueConfirmationCode) {
+      context.addIssue({
+        code: "custom",
+        path: ["highValueConfirmationCode"],
+        message: "Codigo adicional obrigatorio para envio de alto valor."
+      });
+    }
+  });
+
+export const adminGameReconciliationParamsSchema = z.object({ id: z.uuid() }).strict();
+export const adminGameReconciliationBodySchema = z.object({
+  decision: z.enum(["confirmed", "not_applied"]),
+  confirmationCode: z.string().min(1)
+}).strict();
 
 // Ajuste manual de pontos de fama/prestigio de um personagem (POST /admin/game/adjust-prestige).
 // characterName = given_name em gf_gs.player_characters (personagem, nao a conta). prestigeId

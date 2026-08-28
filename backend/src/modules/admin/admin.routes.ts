@@ -14,6 +14,7 @@ import {
   getAdminOrdersController,
   getAdminSummaryController,
   getAdminUsersController,
+  postAdminReleaseHeldPaymentController,
   postAdminCreateApiKeyController,
   postAdminReplaceTierItemsController,
   postAdminRevokeApiKeyController,
@@ -43,6 +44,11 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get("/summary", { preHandler }, getAdminSummaryController);
   app.get("/users", { preHandler }, getAdminUsersController);
   app.get("/orders", { preHandler }, getAdminOrdersController);
+  app.post(
+    "/orders/:paymentId/release-held",
+    { preHandler: writePreHandler },
+    postAdminReleaseHeldPaymentController
+  );
   app.get("/game-deliveries", { preHandler }, getAdminGameDeliveriesController);
   app.get("/audit-logs", { preHandler }, getAdminAuditLogsController);
   app.post(

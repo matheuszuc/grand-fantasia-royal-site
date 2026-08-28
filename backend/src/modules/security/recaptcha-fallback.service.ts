@@ -18,7 +18,7 @@ type RequestInfo = {
 // The register payload carries an Argon2id verifier, never a plaintext password.
 // Registration is finalized only after the client submits the password again.
 export type RecaptchaFallbackPayload =
-  | { purpose: "login"; userId: string }
+  | { purpose: "login"; userId: string; rememberMe?: boolean }
   | {
       purpose: "register";
       gameLogin: string;
