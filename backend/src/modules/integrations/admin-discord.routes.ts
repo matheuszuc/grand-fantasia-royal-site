@@ -10,7 +10,7 @@ import {
 
 // Rotas admin do vinculo Discord de um usuario do site (scope "discord_link"). Acessadas
 // SOMENTE pela ferramenta externa via API key (X-Admin-Api-Key), sem cookie/CSRF/Origin —
-// mesmo padrao das demais rotas /admin/* consumidas pela Life Admin Tool. Usadas para
+// mesmo padrao das demais rotas /admin/* consumidas pela Life Admin Tool Node/Electron. Usadas para
 // resolver casos em que o usuario perdeu acesso ao Discord antigo e precisa desvincular
 // antes de vincular um novo.
 export async function adminDiscordRoutes(app: FastifyInstance) {

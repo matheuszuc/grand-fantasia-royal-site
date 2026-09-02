@@ -40,5 +40,5 @@ oficial atual `48906`. Ele nao altera claims ou entregas historicas.
 
 O Passe de Batalha nao recria itemIds administrativos automaticamente. Se
 `battle_pass_rewards` estiver vazio depois de um reset e nao houver backup, a
-Life Admin Tool deve exibir a temporada vazia para recadastro manual dos 25
+A Life Admin Tool Royal em Node/Electron deve exibir a temporada vazia para recadastro manual dos 25
 niveis FREE e 25 PREMIUM. Nao use IDs de preview como dados reais.

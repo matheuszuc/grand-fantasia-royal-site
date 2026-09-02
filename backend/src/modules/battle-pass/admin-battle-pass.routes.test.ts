@@ -30,7 +30,7 @@ const battlePassApiKey = {
 };
 const confirmationCode = env.ADMIN_RESET_CONFIRMATION_CODE ?? "confirm";
 
-test("rota de compatibilidade do Life Admin Tool esta registrada e exige API key", async () => {
+test("rota da Life Admin Tool Node/Electron esta registrada e exige API key", async () => {
   const app = await buildApp();
 
   try {
@@ -192,7 +192,7 @@ test("rota de catalogo rejeita API key sem scope battle_pass", async () => {
   }
 });
 
-test("Life Admin Tool alterna a visibilidade publica da temporada atual", async () => {
+test("Life Admin Tool Node/Electron alterna a visibilidade publica da temporada atual", async () => {
   const seasonId = "22222222-2222-4222-8222-222222222222";
   const findActiveBySecret = mock.method(
     adminApiKeyService,
