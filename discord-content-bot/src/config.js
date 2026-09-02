@@ -42,8 +42,6 @@ export function loadConfig(env = process.env) {
     channels.set(id, { contentType, category, language });
   }
 
-  const guildId = required("DISCORD_GUILD_ID", env);
-  if (!/^\d{15,22}$/.test(guildId)) throw new Error("DISCORD_GUILD_ID deve conter um ID valido.");
   const allowedAuthorIds = idSet("DISCORD_CONTENT_ALLOWED_AUTHOR_IDS", env.DISCORD_CONTENT_ALLOWED_AUTHOR_IDS);
   const allowedRoleIds = idSet("DISCORD_CONTENT_ALLOWED_ROLE_IDS", env.DISCORD_CONTENT_ALLOWED_ROLE_IDS);
   const allowedWebhookIds = idSet("DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS", env.DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS);
@@ -53,7 +51,6 @@ export function loadConfig(env = process.env) {
 
   return {
     token: required("DISCORD_BOT_TOKEN", env),
-    guildId,
     allowedAuthorIds,
     allowedRoleIds,
     allowedWebhookIds,

@@ -1,17 +1,15 @@
 # Política de Privacidade — GF Royal
 
-> **Versão para revisão humana — 16 de agosto de 2026.** Este documento foi elaborado a partir de uma auditoria do código atual. Ele não deve ser publicado antes do preenchimento dos campos pendentes e de revisão jurídica.
+> **Versão para revisão humana — 2 de setembro de 2026.** Este documento foi elaborado a partir de uma auditoria do código atual e ainda depende de revisão jurídica antes da publicação.
 
 ## 1. Quem trata os dados
 
 O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoais realizado pelo portal, pelo painel do jogador e pelos serviços associados ao servidor.
 
 - **Nome do projeto:** GF Royal
-- **Razão Social:** **[PENDENTE]**
-- **CNPJ:** **[PENDENTE]**
-- **Contato de privacidade:** pendente de definição pelo responsável pelo projeto antes da publicação
-
-<!-- PENDENTE — preencher antes de producao, assim que o CNPJ/MEI estiver disponivel. -->
+- **Razão Social:** Alisson Gomes de Santana
+- **CNPJ:** 67.593.966/0001-50
+- **Contato de privacidade:** **gfroyal2@gmail.com**
 
 ## 2. A quem e a que esta política se aplica
 
@@ -239,7 +237,7 @@ Pedidos, pagamentos, entregas, resgates, vínculos permanentes de convite e o co
 
 Também não existe hoje uma função de **autoexclusão da conta** no painel. O estado técnico `deleted` bloqueia a conta, mas não equivale, por si só, à eliminação física de todos os registros relacionados.
 
-Enquanto não houver um fluxo automatizado, pedidos de acesso, correção, anonimização, bloqueio ou exclusão dependerão do canal oficial de privacidade. **O endereço definitivo desse canal ainda precisa ser fornecido pelo responsável pelo projeto antes da publicação desta política**; o placeholder `contato@[dominio].com` não deve ser publicado como se fosse um endereço funcional.
+Enquanto não houver um fluxo automatizado, pedidos de acesso, correção, anonimização, bloqueio ou exclusão dependerão do canal oficial de privacidade: **gfroyal2@gmail.com**.
 
 ## 9. Direitos do titular
 
@@ -263,7 +261,7 @@ O exercício desses direitos não significa que todo registro possa ser apagado 
 
 Esta política poderá ser atualizada para refletir mudanças técnicas, operacionais ou legais. A versão e a data de revisão deverão ser atualizadas junto com o texto.
 
-Para dúvidas ou solicitações de privacidade, utilize o canal oficial a ser informado pelo responsável pelo projeto. O contato definitivo está pendente e deve ser preenchido antes da publicação.
+Para dúvidas ou solicitações de privacidade, utilize **gfroyal2@gmail.com**.
 
 ## Referências legais consultadas
 
