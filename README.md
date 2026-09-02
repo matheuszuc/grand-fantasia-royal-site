@@ -17,6 +17,17 @@ Este módulo cobre:
 
 Não inclui Stripe, Banco Inter, carrinho, painel admin, OAuth, 2FA/MFA ou provedor real de e-mail.
 
+## Ferramenta administrativa
+
+A ferramenta administrativa oficial e a **Life Admin Tool Royal em Node/Electron**.
+Ela consome as rotas HTTP administrativas do backend com `X-Admin-Api-Key` e os
+escopos exigidos por cada operacao. Esses contratos nao dependem de runtime, bridge
+desktop ou framework de interface: permanecem APIs HTTP genericas e podem ser usados
+pelo cliente Node/Electron sem adaptacoes especificas no backend.
+
+O codigo da ferramenta desktop vive fora deste repositorio. Este repositorio mantem
+somente os endpoints, autenticacao, validacao e auditoria do lado servidor.
+
 ## Loja de AP e Escala
 
 - A Loja usa `store_packages` como fonte da verdade de preco, moeda e quantidade de AP.
