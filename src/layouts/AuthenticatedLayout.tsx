@@ -40,6 +40,7 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       { label: 'Convites', to: '/painel/convites', icon: 'users' },
       { label: t.panel.nav.news, to: '/#noticias', icon: 'news' },
       { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' },
+      { label: t.register.privacyLink, to: '/privacidade', icon: 'shield' },
       { label: t.panel.nav.support, href: BRAND.discord, icon: 'discord' },
     ],
     [isRewardScaleEnabled, t],

@@ -14,8 +14,10 @@ function memberHasAllowedRole(member, allowedRoleIds) {
 // edits, deletes and historical backfill. Discord webhooks appear as bot authors,
 // so they are accepted only through their own explicit webhook allowlist.
 export function authorizeMessage(message, config) {
-  if (!message || message.guildId !== config.guildId) {
-    return { authorized: false, reason: "wrong_guild" };
+  // IDs de canal do Discord sao globais. Restringir a lista exata configurada mantem
+  // a policy fechada sem exigir um segundo identificador do operador.
+  if (!message || !config.channels?.has(message.channelId)) {
+    return { authorized: false, reason: "unconfigured_channel" };
   }
 
   if (message.webhookId) {

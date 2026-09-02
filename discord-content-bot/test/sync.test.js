@@ -23,7 +23,7 @@ function dependencies(events, delays) {
   return {
     value: {
       config: {
-        guildId: "guild",
+        channels: new Map([["channel", {}]]),
         allowedAuthorIds: new Set(["trusted"]),
         allowedRoleIds: new Set(),
         allowedWebhookIds: new Set()

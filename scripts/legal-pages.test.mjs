@@ -14,6 +14,7 @@ const [
   registerPage,
   registerSchema,
   authApi,
+  authenticatedLayout,
   termsDocument,
   privacyDocument,
 ] = await Promise.all([
@@ -26,6 +27,7 @@ const [
   read('../src/pages/Register.tsx'),
   read('../src/features/auth/schemas/registerSchema.ts'),
   read('../src/features/auth/services/authApi.ts'),
+  read('../src/layouts/AuthenticatedLayout.tsx'),
   read('../docs/legal/TERMOS-DE-USO.md'),
   read('../docs/legal/POLITICA-DE-PRIVACIDADE.md'),
 ])
@@ -41,10 +43,13 @@ test('rotas publicas renderizam diretamente os documentos legais revisados', () 
   assert.match(privacyDocument, /# Política de Privacidade — GF Royal/)
 })
 
-test('pendencias de Razao Social e CNPJ continuam presentes e recebem destaque visual', () => {
+test('documentos legais identificam a empresa sem placeholders de Razao Social ou CNPJ', () => {
   for (const document of [termsDocument, privacyDocument]) {
-    assert.match(document, /\*\*Razão Social:\*\* \*\*\[PENDENTE\]\*\*/)
-    assert.match(document, /\*\*CNPJ:\*\* \*\*\[PENDENTE\]\*\*/)
+    assert.match(document, /\*\*Razão Social:\*\* Alisson Gomes de Santana/)
+    assert.match(document, /\*\*CNPJ:\*\* 67\.593\.966\/0001-50/)
+    assert.match(document, /\*\*(?:Contato|Contato de privacidade):\*\* \*\*gfroyal2@gmail\.com\*\*/)
+    assert.doesNotMatch(document, /\*\*(?:Razão Social|CNPJ):\*\* \*\*\[PENDENTE\]\*\*/)
+    assert.doesNotMatch(document, /contato@\[dominio\]\.com/)
   }
   assert.match(legalRenderer, /includes\('\[PENDENTE'\)/)
   assert.match(legalRenderer, /legal-pending/)
@@ -58,9 +63,13 @@ test('footer compartilhado oferece links legais inclusive na Home', () => {
 })
 
 test('cadastro bloqueia falta de aceite, abre documentos em nova aba e envia o aceite', () => {
-  assert.match(registerSchema, /terms: z\.boolean\(\)\.refine\(\(value\) => value, 'Você precisa aceitar os termos\.'\)/)
+  assert.match(registerSchema, /Você precisa aceitar os Termos de Uso e a Política de Privacidade\./)
   assert.match(registerPage, /target="_blank" to="\/termos"/)
   assert.match(registerPage, /target="_blank" to="\/privacidade"/)
   assert.match(registerPage, /errors\.terms\?\.message/)
   assert.match(authApi, /termsAccepted: payload\.terms/)
+})
+
+test('menu do painel autenticado oferece acesso a Politica de Privacidade', () => {
+  assert.match(authenticatedLayout, /label: t\.register\.privacyLink, to: '\/privacidade', icon: 'shield'/)
 })

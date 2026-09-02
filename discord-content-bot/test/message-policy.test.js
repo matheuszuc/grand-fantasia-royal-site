@@ -4,11 +4,10 @@ import test from "node:test";
 import { authorizeMessage } from "../src/message-policy.js";
 import { processDelete, processMessage, processUpdate, syncChannel } from "../src/sync.js";
 
-const guildId = "223456789012345678";
 const channelId = "323456789012345678";
 const allowedAuthorId = "423456789012345678";
 const config = {
-  guildId,
+  channels: new Map([[channelId, { contentType: "video", category: null, language: null }]]),
   allowedAuthorIds: new Set([allowedAuthorId]),
   allowedRoleIds: new Set(["523456789012345678"]),
   allowedWebhookIds: new Set(["623456789012345678"]),
@@ -22,7 +21,7 @@ const channelConfig = { contentType: "video", category: null, language: null };
 function message(overrides = {}) {
   return {
     id: "723456789012345678",
-    guildId,
+    guildId: "223456789012345678",
     channelId,
     createdTimestamp: Date.parse("2026-08-26T12:00:00.000Z"),
     content: "https://youtu.be/abcdefghijk",
@@ -61,8 +60,8 @@ function dependencies() {
   };
 }
 
-test("policy rejeita guild e autores nao autorizados e aceita autor, cargo ou webhook allowlisted", () => {
-  assert.equal(authorizeMessage(message({ guildId: "999999999999999999" }), config).authorized, false);
+test("policy rejeita canal e autores nao autorizados e aceita autor, cargo ou webhook allowlisted", () => {
+  assert.equal(authorizeMessage(message({ channelId: "999999999999999999" }), config).authorized, false);
   assert.equal(authorizeMessage(message({ author: { id: "999999999999999999", bot: false } }), config).authorized, false);
   assert.equal(authorizeMessage(message(), config).authorized, true);
   assert.equal(authorizeMessage(message({ author: { id: "999999999999999999", bot: false }, member: { roles: ["523456789012345678"] } }), config).authorized, true);
@@ -78,17 +77,17 @@ test("bot nao autorizado e rejeitado no fluxo em tempo real", async () => {
 
 test("create, update e delete em tempo real passam pela mesma policy central", async () => {
   const deps = dependencies();
-  const wrongGuildMessage = message({ guildId: "999999999999999999" });
+  const unconfiguredChannelMessage = message({ channelId: "999999999999999999" });
 
-  await processMessage(wrongGuildMessage, channelConfig, deps.value);
-  await processUpdate(wrongGuildMessage, channelConfig, deps.value);
-  await processDelete(wrongGuildMessage, channelConfig, deps.value);
+  await processMessage(unconfiguredChannelMessage, channelConfig, deps.value);
+  await processUpdate(unconfiguredChannelMessage, channelConfig, deps.value);
+  await processDelete(unconfiguredChannelMessage, channelConfig, deps.value);
 
   assert.equal(deps.webhookCalls, 0);
   assert.deepEqual(deps.warnings.map((warning) => warning.reason), [
-    "wrong_guild",
-    "wrong_guild",
-    "wrong_guild"
+    "unconfigured_channel",
+    "unconfigured_channel",
+    "unconfigured_channel"
   ]);
 });
 

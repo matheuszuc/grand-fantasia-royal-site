@@ -16,7 +16,9 @@ export const registerSchema = z
     email: z.string().min(1, formMessages.requiredEmail).email(formMessages.invalidEmail),
     password: z.string().min(1, formMessages.requiredPassword).regex(PASSWORD_REGEX, formMessages.passwordStrength),
     confirmPassword: z.string().min(1, 'Confirme sua senha.'),
-    terms: z.boolean().refine((value) => value, 'Você precisa aceitar os termos.'),
+    terms: z
+      .boolean()
+      .refine((value) => value, 'Você precisa aceitar os Termos de Uso e a Política de Privacidade.'),
     recaptchaToken: z.string().optional(),
     invitationCode: z.string().optional(),
   })

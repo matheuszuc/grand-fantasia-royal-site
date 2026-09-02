@@ -1,15 +1,13 @@
 # Termos de Uso — GF Royal
 
-> **Versão para revisão humana — 16 de agosto de 2026.** Este documento não deve ser publicado antes do preenchimento dos campos pendentes, da definição da política de reembolso e de revisão jurídica.
+> **Versão para revisão humana — 2 de setembro de 2026.** Este documento não deve ser publicado antes da definição da política de reembolso e de revisão jurídica.
 
 ## 1. Identificação do responsável
 
 - **Nome do projeto:** GF Royal
-- **Razão Social:** **[PENDENTE]**
-- **CNPJ:** **[PENDENTE]**
-- **Contato:** **contato@[dominio].com**
-
-<!-- PENDENTE — preencher antes de producao, assim que o CNPJ/MEI estiver disponivel. -->
+- **Razão Social:** Alisson Gomes de Santana
+- **CNPJ:** 67.593.966/0001-50
+- **Contato:** **gfroyal2@gmail.com**
 
 ## 2. Aceitação
 
@@ -59,7 +57,7 @@ O código atual permite bloquear contas do site com estados como `suspended` ou 
 
 O GF Royal poderá advertir, limitar, suspender ou banir contas em caso de violação destes Termos, fraude, risco à segurança, obrigação legal ou necessidade de proteger o serviço e outros usuários. A medida deverá ser proporcional às circunstâncias, sem prejuízo de obrigações legais e direitos do consumidor.
 
-Quando a segurança permitir, o usuário poderá pedir esclarecimento ou revisão pelo contato **contato@[dominio].com**.
+Quando a segurança permitir, o usuário poderá pedir esclarecimento ou revisão pelo contato **gfroyal2@gmail.com**.
 
 ## 7. Royal Coin
 
@@ -109,7 +107,7 @@ O projeto poderá interromper ou modificar funcionalidades para corrigir falhas,
 
 O usuário não pode tentar obter acesso a contas, dados, áreas administrativas, APIs, bancos ou infraestrutura sem autorização. Credenciais, tokens e códigos recebidos são pessoais e não devem ser compartilhados.
 
-Ao descobrir uma possível vulnerabilidade, o usuário deverá interromper qualquer exploração e comunicá-la de forma responsável a **contato@[dominio].com**.
+Ao descobrir uma possível vulnerabilidade, o usuário deverá interromper qualquer exploração e comunicá-la de forma responsável a **gfroyal2@gmail.com**.
 
 ## 13. Integrações e links externos
 
@@ -131,6 +129,6 @@ Estes Termos poderão ser atualizados para acompanhar mudanças técnicas, opera
 
 Aplicam-se as leis da República Federativa do Brasil, inclusive as normas obrigatórias de proteção de dados e de defesa do consumidor quando cabíveis.
 
-Nenhum foro específico é definido neste rascunho. Essa escolha depende da futura Razão Social, endereço e revisão jurídica.
+Nenhum foro específico é definido neste rascunho. Essa escolha depende do endereço aplicável e de revisão jurídica.
 
-Para suporte, contestação de medida ou dúvida sobre estes Termos, utilize **contato@[dominio].com**.
+Para suporte, contestação de medida ou dúvida sobre estes Termos, utilize **gfroyal2@gmail.com**.
