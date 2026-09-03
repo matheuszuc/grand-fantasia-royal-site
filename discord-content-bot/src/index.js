@@ -5,14 +5,17 @@ import { CheckpointStore } from "./checkpoint.js";
 import { loadConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { processDelete, processMessage, processUpdate, syncChannel } from "./sync.js";
+import { gracefulShutdown } from "./shutdown.js";
 
 const config = loadConfig();
 const logger = createLogger(config.logFile);
 const checkpoints = new CheckpointStore(config.checkpointFile);
 const dependencies = { config, logger, checkpoints };
 const channelQueues = new Map();
+let shuttingDown = false;
 
 function enqueue(channelId, description, messageId, task) {
+  if (shuttingDown) return Promise.resolve();
   const previous = channelQueues.get(channelId) ?? Promise.resolve();
   const next = previous.then(task, task).catch((error) =>
     logger.error(`Falha ao ${description}.`, { messageId, error: String(error) })
@@ -69,8 +72,24 @@ client.on("messageDelete", async (message) => {
 
 client.on("error", (error) => { void logger.error("Erro do cliente Discord.", { error: String(error) }); });
 
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  await logger.info("Sinal de encerramento recebido; drenando operacoes.", { signal });
+  const { timedOut } = await gracefulShutdown({
+    client,
+    queues: channelQueues,
+    checkpoints,
+    logger,
+    timeoutMs: config.shutdownTimeoutMs
+  });
+  // Depois da janela de drenagem, a saida forcada e intencional: nenhuma operacao
+  // de I/O pode manter o processo preso indefinidamente durante stop/restart.
+  if (timedOut) process.exit(1);
+}
+
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => { client.destroy(); process.exit(0); });
+  process.once(signal, () => { void shutdown(signal); });
 }
 
 await client.login(config.token);

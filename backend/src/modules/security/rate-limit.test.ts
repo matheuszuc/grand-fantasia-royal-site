@@ -49,6 +49,26 @@ test("login bloqueia depois do limite sem revelar se a conta existe", async () =
   }
 });
 
+test("evento de rate limit armazena HMAC do email, nunca o email em claro", async () => {
+  resetRateLimitsForTests();
+  const previousMax = env.LOGIN_RATE_LIMIT_MAX;
+  const previousRecord = securityEventsService.record;
+  env.LOGIN_RATE_LIMIT_MAX = 1;
+  let metadata: unknown;
+  securityEventsService.record = (async (input) => { metadata = input.metadata; }) as typeof securityEventsService.record;
+  const request = { ip: "203.0.113.11", body: { email: "Player@Example.com" }, headers: {} } as FastifyRequest;
+  try {
+    await loginRateLimit(request, {} as FastifyReply);
+    await assert.rejects(() => loginRateLimit(request, {} as FastifyReply));
+    assert.deepEqual(metadata, { emailHmac: securityEventsService.hashSensitiveValue("player@example.com") });
+    assert.equal(JSON.stringify(metadata).includes("player@example.com"), false);
+  } finally {
+    env.LOGIN_RATE_LIMIT_MAX = previousMax;
+    securityEventsService.record = previousRecord;
+    resetRateLimitsForTests();
+  }
+});
+
 test("mapa de rate limit permanece limitado sob chaves hostis", () => {
   resetRateLimitsForTests();
   for (let index = 0; index < 12_000; index += 1) {

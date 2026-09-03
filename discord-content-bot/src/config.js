@@ -16,10 +16,38 @@ function required(name, env) {
   return value;
 }
 
-function positiveInteger(name, raw, fallback) {
-  const value = Number.parseInt(raw || String(fallback), 10);
-  if (!Number.isInteger(value) || value < 1) throw new Error(`${name} deve ser um inteiro positivo.`);
+function boundedInteger(name, raw, fallback, { min, max }) {
+  const serialized = raw?.trim() || String(fallback);
+  if (!/^\d+$/.test(serialized)) throw new Error(`${name} deve ser um inteiro completo.`);
+  const value = Number(serialized);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`${name} deve estar entre ${min} e ${max}.`);
+  }
   return value;
+}
+
+function webhookUrl(env) {
+  const rawUrl = required("SITE_DISCORD_CONTENT_WEBHOOK_URL", env);
+  const rawOrigin = required("SITE_BACKEND_ORIGIN", env);
+  let url;
+  let origin;
+  try {
+    url = new URL(rawUrl);
+    origin = new URL(rawOrigin);
+  } catch {
+    throw new Error("SITE_DISCORD_CONTENT_WEBHOOK_URL e SITE_BACKEND_ORIGIN devem ser URLs validas.");
+  }
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+    throw new Error("SITE_DISCORD_CONTENT_WEBHOOK_URL deve usar HTTPS (HTTP apenas em loopback local).");
+  }
+  if (origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new Error("SITE_BACKEND_ORIGIN deve conter somente protocolo, host e porta.");
+  }
+  if (url.origin !== origin.origin || url.pathname !== "/webhooks/discord-content" || url.search || url.hash) {
+    throw new Error("Webhook deve usar a origem oficial e o caminho /webhooks/discord-content.");
+  }
+  return url.href;
 }
 
 function idSet(name, raw) {
@@ -54,12 +82,14 @@ export function loadConfig(env = process.env) {
     allowedAuthorIds,
     allowedRoleIds,
     allowedWebhookIds,
-    webhookUrl: required("SITE_DISCORD_CONTENT_WEBHOOK_URL", env),
+    webhookUrl: webhookUrl(env),
     webhookSecret: required("DISCORD_CONTENT_WEBHOOK_SECRET", env),
     checkpointFile: env.CHECKPOINT_FILE?.trim() || "./data/checkpoints.json",
     logFile: env.LOG_FILE?.trim() || "./logs/discord-content-bot.log",
-    maxRetries: positiveInteger("WEBHOOK_MAX_RETRIES", env.WEBHOOK_MAX_RETRIES, 5),
-    retryBaseMs: positiveInteger("WEBHOOK_RETRY_BASE_MS", env.WEBHOOK_RETRY_BASE_MS, 1000),
+    maxRetries: boundedInteger("WEBHOOK_MAX_RETRIES", env.WEBHOOK_MAX_RETRIES, 5, { min: 1, max: 10 }),
+    retryBaseMs: boundedInteger("WEBHOOK_RETRY_BASE_MS", env.WEBHOOK_RETRY_BASE_MS, 1000, { min: 100, max: 30_000 }),
+    retryMaxMs: boundedInteger("WEBHOOK_RETRY_MAX_MS", env.WEBHOOK_RETRY_MAX_MS, 60_000, { min: 1_000, max: 300_000 }),
+    shutdownTimeoutMs: boundedInteger("SHUTDOWN_TIMEOUT_MS", env.SHUTDOWN_TIMEOUT_MS, 15_000, { min: 1_000, max: 60_000 }),
     channels
   };
 }

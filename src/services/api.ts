@@ -1,4 +1,5 @@
 const DEFAULT_API_URL = 'http://localhost:3333'
+export const DEFAULT_API_TIMEOUT_MS = 20_000
 const FALLBACK_ERROR_MESSAGE = 'Não foi possível concluir a ação. Tente novamente.'
 
 type BackendErrorPayload = {
@@ -13,8 +14,8 @@ type ApiRequestOptions = Omit<RequestInit, 'body'> & {
   // Quando true, busca um token CSRF em POST /auth/csrf e o envia no header
   // X-CSRF-Token. Use em mutações autenticadas (criar pedido, resgatar escala).
   csrf?: boolean
-  // Cancela a requisição após N ms via AbortController. Use em chamadas que podem
-  // depender de um provedor externo lento (ex: criar pedido -> Pix na Asaas) para o
+  // Substitui o timeout padrao de 20 s. Use em chamadas que podem
+  // depender de um provedor externo lento (ex: criar pedido -> Pix na Woovi) para o
   // frontend nunca ficar preso "Gerando Pix..." indefinidamente. O valor deve ser
   // FOLGADAMENTE maior que o pior caso do backend, senão abortamos um pedido que o
   // servidor ainda está criando e o usuário acaba gerando pedidos duplicados.
@@ -141,12 +142,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     headers.set('X-CSRF-Token', csrfToken)
   }
 
-  // Timeout opt-in: aborta a requisição após timeoutMs para a UI nunca ficar presa.
-  const controller = typeof timeoutMs === 'number' ? new AbortController() : undefined
-  const timeoutId =
-    controller !== undefined
-      ? setTimeout(() => controller.abort(), timeoutMs)
-      : undefined
+  const effectiveTimeoutMs = timeoutMs ?? DEFAULT_API_TIMEOUT_MS
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), effectiveTimeoutMs)
 
   let response: Response
 
@@ -156,18 +154,18 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       body: hasBody ? JSON.stringify(requestOptions.body) : undefined,
       credentials: 'include',
       headers,
-      signal: controller?.signal ?? requestOptions.signal,
+      signal: requestOptions.signal
+        ? AbortSignal.any([controller.signal, requestOptions.signal])
+        : controller.signal,
     })
   } catch (error) {
-    if (controller?.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+    if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
       throw new ApiTimeoutError()
     }
 
     throw error
   } finally {
-    if (timeoutId !== undefined) {
-      clearTimeout(timeoutId)
-    }
+    clearTimeout(timeoutId)
   }
 
   const payload = (await parseJsonResponse(response)) as T | BackendErrorPayload | undefined

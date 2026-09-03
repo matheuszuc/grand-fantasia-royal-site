@@ -15,7 +15,7 @@ Este módulo cobre:
 - Painel do usuário protegido por sessão real
 - Atualização segura de contas antigas, com sessão temporária httpOnly
 
-Não inclui Stripe, Banco Inter, carrinho, painel admin, OAuth, 2FA/MFA ou provedor real de e-mail.
+Não inclui Stripe, carrinho, OAuth ou 2FA/MFA.
 
 ## Ferramenta administrativa
 
@@ -38,12 +38,12 @@ somente os endpoints, autenticacao, validacao e auditoria do lado servidor.
 - `GET /orders` lista somente os últimos pedidos do usuário logado, sem aceitar `userId` do frontend.
 - A tela de Histórico/Atividades mostra pedidos reais de AP e estado vazio quando não houver pedidos.
 - O painel mostra saldo AP a partir de `/users/me/dashboard`.
-- O Site Universe aceita **somente Pix**, via **Asaas** (`PAYMENT_PROVIDER=asaas`). Não há cartão, boleto, link com múltiplos métodos nem seletor de método. O método oficial é sempre Pix (`billingType=PIX`), definido no backend.
-- A cobrança Pix fica habilitada quando `ASAAS_ACCESS_TOKEN` e `ASAAS_BASE_URL` estão configurados no backend. Em produção, a ausência de `ASAAS_ACCESS_TOKEN` derruba o startup.
-- Quando a cobrança Pix é criada no Asaas, `POST /orders` retorna apenas dados públicos do Pix, como `pix.pixCopiaECola` (copia e cola), `pix.qrCodeImage` (QR Code), `pix.status`, `order.orderNumber` e `pix.expiresAt`; caso contrário, o pedido fica pendente e a UI mostra pagamento Pix indisponível.
-- O `externalReference` da cobrança Asaas é sempre o `orderNumber` interno, usado para reconciliar o webhook ao pedido local sem confiar no cliente.
+- O Site Universe aceita **somente Pix**, via **Woovi/OpenPix**. Não há cartão, boleto, link com múltiplos métodos nem seletor de método.
+- A cobrança Pix fica habilitada quando `WOOVI_APP_ID`, `WOOVI_BASE_URL` e `WOOVI_WEBHOOK_PUBLIC_KEY` estão configurados no backend; a configuração de produção é validada no boot.
+- Quando a cobrança Pix é criada na Woovi, `POST /orders` retorna somente os dados públicos necessários para pagamento e acompanhamento; caso contrário, o pedido permanece pendente e a UI informa a indisponibilidade.
+- O `correlationID` da cobrança Woovi deriva do pedido interno e é usado para reconciliar o webhook sem confiar no cliente.
 - `GET /orders/:orderNumber/status` permite ao usuário atualizar o status do próprio pedido; a confirmação continua sendo server-to-server no backend.
-- O webhook público `POST /webhooks/asaas` valida o header `asaas-access-token` (quando `ASAAS_WEBHOOK_TOKEN` está configurado), reconsulta a cobrança server-to-server no Asaas e só então chama `approvePaymentFromVerifiedWebhook`. Eventos que não sejam Pix recebido/confirmado não aprovam nada.
+- O webhook público `POST /webhooks/woovi` valida `x-webhook-signature` com RSA-SHA256 e a chave pública configurada, reconcilia a cobrança server-to-server e só então chama `approvePaymentFromVerifiedWebhook`.
 - A aprovacao de pagamento fica somente na funcao interna `approvePaymentFromVerifiedWebhook`, após validação real do provider.
 - Compras aprovadas no Site Universe somam AP ao ciclo ativo da escala por `user_reward_cycle_progress_events`.
 - Compras aprovadas tambem criam `game_deliveries` do tipo `CREDIT_AP` para credito em `gf_ms.tb_user.pvalues`.
@@ -59,7 +59,7 @@ somente os endpoints, autenticacao, validacao e auditoria do lado servidor.
 - Com `GAME_DELIVERY_ENABLED=false`, o backend registra `game_deliveries`, mas nao escreve no banco GF.
 - Com `GAME_DELIVERY_ENABLED=true`, o backend processa `CREDIT_AP` em `gf_ms.tb_user` e `REWARD_BOX` em `gf_ls.item_receivable`.
 - Os nomes internos `up_amount`, `required_up_total` e `accumulated_up` continuam por compatibilidade de schema, mas a exibicao publica usa AP.
-- Nao ha gateway alternativo, Banco Inter, painel admin ou integracao com FFAccount nesta etapa.
+- Nao ha gateway de pagamento alternativo nem integracao com FFAccount nesta etapa.
 
 ## Hardening transacional (pagamento, Unicoin, resgate, entrega)
 
@@ -194,19 +194,23 @@ Banco:
 
 - PostgreSQL precisa estar rodando.
 - Configure `DATABASE_URL` em `backend/.env`.
+- No `postgresql.conf`, restrinja `listen_addresses` a `localhost` (ou ao IP privado
+  específico realmente necessário), nunca a `0.0.0.0` sem firewall e justificativa.
+  Revise também o `pg_hba.conf`: permita somente bancos, usuários e redes necessários,
+  use autenticação forte e reinicie/recarregue o serviço após validar a configuração.
 
 Backend:
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run dev
 ```
 
 Frontend:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -214,16 +218,24 @@ Depois abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 
 ### Checklist obrigatório de deploy em produção
 
-1. Faça e valide um backup restaurável do PostgreSQL do site.
-2. No artefato exato que será publicado, rode `cd backend` e `npx prisma migrate deploy`.
-3. Se a migration falhar, interrompa o deploy; não inicie o processo com schema antigo.
-4. Só depois das migrations concluídas inicie/reinicie backend e frontend e faça o smoke test.
+1. Instale exatamente o lockfile com `npm ci --omit=dev` em cada artefato de runtime
+   (ou `npm ci` quando o build exigir dependências de desenvolvimento); não use `npm install`.
+2. Faça e valide um backup restaurável do PostgreSQL do site.
+3. No artefato exato que será publicado, rode `cd backend` e `npx prisma migrate deploy`.
+4. Se a migration falhar, interrompa o deploy; não inicie o processo com schema antigo.
+5. Só depois das migrations concluídas inicie/reinicie backend e frontend e faça o smoke test.
 
 O arquivo `public/_headers` é copiado pelo Vite para o artefato estático e define CSP,
 HSTS, proteção contra framing, `nosniff`, política de referenciador e permissões. O proxy
 ou provedor estático precisa honrar esse arquivo; confirme os headers com `curl -I` após
 cada deploy. O rate limit adicional em memória pressupõe uma única instância Node. Antes
-de escalar horizontalmente, migre os buckets para Redis ou outro armazenamento compartilhado.
+de escalar horizontalmente ou executar qualquer segunda réplica, migre **todos** os
+buckets para Redis ou outro armazenamento compartilhado; múltiplas instâncias com os
+Maps atuais multiplicariam os limites e não coordenariam bloqueios.
+
+O frontend chama a API pela mesma origem em produção (proxy reverso), permitindo que a
+CSP mantenha `connect-src 'self'` mais somente os endpoints do Google reCAPTCHA. Se a API
+for separada no futuro, inclua exclusivamente a origem exata em `public/_headers`.
 
 ### Retenção e decisões operacionais de segurança
 
@@ -265,6 +277,7 @@ APP_PUBLIC_URL=http://localhost:5173
 TRUSTED_PROXY_CIDRS=103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,104.16.0.0/13,104.24.0.0/14,108.162.192.0/18,131.0.72.0/22,141.101.64.0/18,162.158.0.0/15,172.64.0.0/13,173.245.48.0/20,188.114.96.0/20,190.93.240.0/20,197.234.240.0/22,198.41.128.0/17,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
 SESSION_COOKIE_NAME=site_universe_session
 SESSION_TTL_DAYS=7
+SECURITY_EVENT_HMAC_KEY=gere-um-segredo-aleatorio-de-pelo-menos-32-caracteres
 # OAuth2 oficial do Discord. O secret existe somente no backend.
 DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
@@ -303,14 +316,19 @@ GAME_DELIVERY_LEASE_MINUTES=10
 PENDING_GAME_ACCOUNT_ENCRYPTION_KEY=
 ```
 
-As variáveis do Banco Inter Pix ficam documentadas em `backend/.env.example`, sem valores reais. Certificados, chaves e secrets existem somente no backend. O sistema aceita **somente Pix via Banco Inter**.
+As variáveis da Woovi ficam documentadas em `backend/.env.example`, sem valores reais.
+App ID e chave pública existem somente no backend. O sistema aceita **somente Pix via Woovi/OpenPix**.
 
-#### Webhook e teste de Pix (Banco Inter)
+#### Webhook e teste de Pix (Woovi/OpenPix)
 
-- Configure certificado e chave mTLS por arquivo montado, nunca em variável exposta ao frontend.
-- O webhook ativo é `POST {APP_PUBLIC_API}/webhooks/inter/pix`; cada evento é confirmado por consulta autenticada ao Inter antes de aprovar o pedido.
+- Configure `WOOVI_APP_ID`, `WOOVI_BASE_URL` e a chave pública PEM em
+  `WOOVI_WEBHOOK_PUBLIC_KEY`; nunca exponha essas configurações ao frontend.
+- O webhook ativo é `POST {APP_PUBLIC_API}/webhooks/woovi`; a assinatura
+  `x-webhook-signature` é validada com RSA-SHA256 e a cobrança é reconciliada antes da aprovação.
 - O simulador exige `NODE_ENV=development`, `ALLOW_PAYMENT_SIMULATOR=true`, bind local e origem de rede loopback. Um ambiente de desenvolvimento nunca deve ser publicado por proxy ou porta externa.
-- Em desenvolvimento, `HOST` assume `127.0.0.1`; produção assume `0.0.0.0` para uso atrás da infraestrutura configurada.
+- Em desenvolvimento, `HOST` assume `127.0.0.1`. Em produção, `HOST` é obrigatório e o
+  boot falha se estiver ausente; use `127.0.0.1` quando Nginx ou Cloudflare Tunnel estiver
+  na mesma máquina. Só use outro endereço após revisar firewall e topologia.
 
 ### Produção atrás da Cloudflare
 

@@ -21,9 +21,13 @@ Copie `.env.example` para `.env` e preencha:
 - `DISCORD_EVENT_PT_BR_CHANNEL_ID`, `DISCORD_EVENT_EN_US_CHANNEL_ID`, `DISCORD_EVENT_ES_CHANNEL_ID`, `DISCORD_EVENT_FR_CHANNEL_ID`
 - `DISCORD_VIDEO_CHANNEL_ID`
 - `SITE_DISCORD_CONTENT_WEBHOOK_URL` (por exemplo, `https://api.seudominio.com/webhooks/discord-content`)
+- `SITE_BACKEND_ORIGIN`, contendo somente a origem oficial esperada (protocolo, host e
+  porta, por exemplo `https://api.seudominio.com`). O bot exige correspondencia exata;
+  HTTP so e aceito para loopback no desenvolvimento.
 - `DISCORD_CONTENT_WEBHOOK_SECRET`, igual ao segredo configurado no backend, com no minimo 16 caracteres
 - `CHECKPOINT_FILE` e `LOG_FILE` (opcionais)
-- `WEBHOOK_MAX_RETRIES` e `WEBHOOK_RETRY_BASE_MS` (opcionais)
+- `WEBHOOK_MAX_RETRIES`, `WEBHOOK_RETRY_BASE_MS`, `WEBHOOK_RETRY_MAX_MS` e
+  `SHUTDOWN_TIMEOUT_MS` (opcionais e limitados a faixas seguras)
 
 Na primeira execucao, cada canal sem checkpoint e lido integralmente da mensagem mais antiga para a mais nova. Depois, o arquivo de checkpoint permite buscar somente mensagens posteriores. O checkpoint e salvo atomicamente e so avanca depois da confirmacao do backend.
 
@@ -65,3 +69,8 @@ journalctl -u gf-royal-discord-content -f
 ```
 
 O log estruturado tambem e gravado no caminho definido por `LOG_FILE` e tem rotacao automatica por tamanho: 10 MiB por arquivo, mantendo ate cinco arquivos anteriores (`.1` a `.5`). Edicoes e exclusoes emitidas pelo Discord enquanto o bot esta conectado sao encaminhadas ao backend. Mensagens novas criadas durante uma indisponibilidade sao recuperadas na retomada; edicoes ou exclusoes de mensagens antigas ja checkpointadas durante esse periodo nao aparecem na busca incremental da API do Discord e nao podem ser detectadas automaticamente.
+
+Em `SIGINT`/`SIGTERM`, o bot para de aceitar novos trabalhos, aguarda as filas por canal,
+o checkpoint e o log serem drenados, limitado por `SHUTDOWN_TIMEOUT_MS`. Respostas 429
+respeitam o maior valor entre `Retry-After` e o backoff exponencial com jitter, limitado
+por `WEBHOOK_RETRY_MAX_MS`.
