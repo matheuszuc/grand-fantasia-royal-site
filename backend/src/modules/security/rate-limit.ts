@@ -140,7 +140,7 @@ export async function loginRateLimit(request: FastifyRequest, _reply: FastifyRep
       eventType: "LOGIN_BLOCKED_RATE_LIMIT",
       ip: request.ip,
       userAgent: request.headers["user-agent"],
-      metadata: email ? { email } : undefined
+      metadata: email ? { emailHmac: securityEventsService.hashSensitiveValue(email) } : undefined
     });
 
     throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");

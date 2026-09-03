@@ -693,8 +693,10 @@ export class AuthService {
       throw invalidCredentialsError;
     }
 
-    // Check locked/blocked status BEFORE expensive Argon2id to save CPU
+    // Conta inexistente, bloqueada e suspensa pagam o mesmo custo Argon2id para
+    // nao criar um oraculo temporal de enumeracao.
     if (isAccountLocked(user)) {
+      await passwordService.verifyLoginPassword(undefined, parsedInput.password);
       await securityEventsService.record({
         userId: user.id,
         eventType: "LOGIN_BLOCKED_ACCOUNT_LOCKED",
@@ -705,6 +707,7 @@ export class AuthService {
     }
 
     if (isBlockedUserStatus(user.status)) {
+      await passwordService.verifyLoginPassword(undefined, parsedInput.password);
       await securityEventsService.record({
         userId: user.id,
         eventType: "LOGIN_FAILED",

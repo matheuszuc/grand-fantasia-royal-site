@@ -44,6 +44,7 @@ const envSchema = z.object({
   SESSION_COOKIE_NAME: z.string().min(1).default("site_universe_session"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
   SESSION_SHORT_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  SECURITY_EVENT_HMAC_KEY: z.string().min(32).optional(),
   DISCORD_CLIENT_ID: z.string().min(1).optional(),
   DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   DISCORD_REDIRECT_URI: z.string().url().optional(),
@@ -225,7 +226,7 @@ export const isProduction = env.NODE_ENV === "production";
 // Gate unico do simulador de pagamento. Exige ambiente de desenvolvimento E a flag
 // dedicada. Em producao e sempre false (o boot abaixo proibe a flag em prod).
 export const isPaymentSimulatorEnabled = isDevelopment && env.ALLOW_PAYMENT_SIMULATOR;
-export const serverHost = env.HOST ?? (isDevelopment ? "127.0.0.1" : "0.0.0.0");
+export const serverHost = env.HOST ?? "127.0.0.1";
 
 // Em producao, configuracao insegura/incompleta deve impedir o boot. Evita rodar
 // com pagamento mock/sandbox, e-mail mock, reCAPTCHA desligado por engano, CORS
@@ -233,6 +234,10 @@ export const serverHost = env.HOST ?? (isDevelopment ? "127.0.0.1" : "0.0.0.0");
 // (todo este bloco so roda quando NODE_ENV=production).
 if (isProduction) {
   const productionErrors: string[] = [];
+  if (!env.HOST) productionErrors.push("HOST is required in production");
+  if (!env.SECURITY_EVENT_HMAC_KEY) {
+    productionErrors.push("SECURITY_EVENT_HMAC_KEY is required in production");
+  }
   const usesLocalhost = (value: string) => /localhost|127\.0\.0\.1/i.test(value);
   const usesHttps = (value: string) => {
     try { return new URL(value).protocol === "https:"; } catch { return false; }

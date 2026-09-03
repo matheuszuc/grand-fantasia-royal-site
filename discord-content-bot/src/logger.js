@@ -49,6 +49,7 @@ export function createLogger(file, { maxBytes = DEFAULT_MAX_BYTES, maxFiles = DE
   return {
     info: (message, details) => log("info", message, details),
     warn: (message, details) => log("warn", message, details),
-    error: (message, details) => log("error", message, details)
+    error: (message, details) => log("error", message, details),
+    flush: async () => { await pendingWrite; }
   };
 }

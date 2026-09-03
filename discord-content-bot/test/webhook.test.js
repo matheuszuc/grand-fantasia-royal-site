@@ -26,3 +26,18 @@ test("repete erro transitorio e finaliza quando o backend responde", async () =>
   });
   assert.equal(attempts, 2);
 });
+
+test("429 aguarda o maior valor entre Retry-After e backoff com teto", async () => {
+  const delays = [];
+  let attempts = 0;
+  const retryConfig = { ...config, retryBaseMs: 1000, retryMaxMs: 5000 };
+  await sendWebhook({}, retryConfig, logger, async () => {
+    attempts += 1;
+    return new Response(attempts === 1 ? "limite" : "{}", {
+      status: attempts === 1 ? 429 : 200,
+      headers: attempts === 1 ? { "retry-after": "10" } : undefined
+    });
+  }, async (delay) => { delays.push(delay); }, () => 0);
+  assert.deepEqual(delays, [5000]);
+  assert.equal(attempts, 2);
+});

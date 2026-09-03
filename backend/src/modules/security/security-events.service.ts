@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { createHmac } from "node:crypto";
 
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
@@ -27,6 +28,13 @@ type RecordSecurityEventInput = {
 };
 
 export class SecurityEventsService {
+  hashSensitiveValue(value: string) {
+    // A chave dedicada e obrigatoria em producao. O fallback conserva a ergonomia
+    // de ambientes efemeros de desenvolvimento/teste sem persistir PII em claro.
+    const key = env.SECURITY_EVENT_HMAC_KEY ?? `development-only:${env.DATABASE_URL}`;
+    return createHmac("sha256", key).update(value, "utf8").digest("hex");
+  }
+
   async record(input: RecordSecurityEventInput) {
     try {
       const ipHash = tokenService.hashOptionalValue(input.ip);

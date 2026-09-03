@@ -36,4 +36,6 @@ export class CheckpointStore {
     this.pendingWrite = write.catch(() => undefined);
     return write;
   }
+
+  async flush() { await this.pendingWrite; }
 }
