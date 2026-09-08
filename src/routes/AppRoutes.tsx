@@ -5,6 +5,7 @@ import Header from '../components/layout/Header'
 import AdminRoute from './AdminRoute'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
+import WikiPublicRoute from './WikiPublicRoute'
 import RewardScaleRoute from './RewardScaleRoute'
 
 const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs'))
@@ -46,9 +47,9 @@ export default function AppRoutes() {
       <Header />
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/codex" element={<Navigate to="/wiki" replace />} />
-        <Route path="/wiki" element={<WikiRoyal />} />
-        <Route path="/wiki/:id" element={<WikiRoyalItem />} />
+        <Route path="/codex" element={<WikiPublicRoute><Navigate to="/wiki" replace /></WikiPublicRoute>} />
+        <Route path="/wiki" element={<WikiPublicRoute><WikiRoyal /></WikiPublicRoute>} />
+        <Route path="/wiki/:id" element={<WikiPublicRoute><WikiRoyalItem /></WikiPublicRoute>} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
         <Route path="/escala" element={<UnderConstruction />} />
