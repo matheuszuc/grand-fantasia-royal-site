@@ -40,6 +40,15 @@ function stubPrismaMethod<T extends object, K extends keyof T>(target: T, method
   };
 }
 
+// receivedAt agora e validado contra o relogio do servidor (janela
+// BATTLE_PASS_MISSION_MAX_SKEW_MINUTES), entao os fixtures precisam ser
+// relativos ao "agora" em vez de uma data fixa no passado. serverTimestamp
+// continua fixo: e o horario local do jogo, usado so como discriminador de
+// dedup, e nunca e comparado ao relogio do backend.
+function recentIso(offsetMs = 0) {
+  return new Date(Date.now() + offsetMs).toISOString();
+}
+
 const VALID_PAYLOAD = {
   event: "mission_completed",
   missionId: 8011,
@@ -49,7 +58,7 @@ const VALID_PAYLOAD = {
   level: 52,
   familyId: 1,
   serverTimestamp: "2026/07/31 22:14:05",
-  receivedAt: "2026-07-31T22:14:07.123Z"
+  receivedAt: recentIso()
 };
 
 test("mission webhook: 401 sem header Authorization", async () => {
@@ -227,13 +236,13 @@ test("mission webhook: missao repetivel concede XP em entregas distintas (timest
       method: "POST",
       url: "/api/battle-pass/mission-completed",
       headers: AUTHORIZED,
-      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:14:05", receivedAt: "2026-07-31T22:14:07.123Z" }
+      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:14:05", receivedAt: recentIso() }
     });
     const second = await app.inject({
       method: "POST",
       url: "/api/battle-pass/mission-completed",
       headers: AUTHORIZED,
-      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:21:54", receivedAt: "2026-07-31T22:21:56.456Z" }
+      payload: { ...VALID_PAYLOAD, serverTimestamp: "2026/07/31 22:21:54", receivedAt: recentIso(1000) }
     });
     assert.equal(first.statusCode, 200);
     assert.equal(second.statusCode, 200);
@@ -323,3 +332,63 @@ test("mission webhook: evento duplicado retorna no-op sem duplicar", async () =>
   }
 });
 
+
+// Item 13 da auditoria de 2026-09-08 — o discriminador de dedup vem do proprio
+// corpo da requisicao, entao quem tivesse BATTLE_PASS_WEBHOOK_SECRET podia cunhar
+// eventos "novos" indefinidamente so variando o timestamp e preencher uma
+// temporada inteira de XP de uma vez. Amarrar receivedAt ao relogio do servidor
+// obriga o atacante a operar em tempo real, dentro dos limites diarios ja
+// existentes.
+test("mission webhook: receivedAt antigo e recusado sem conceder XP", async () => {
+  const restore = withMissionWebhookEnv();
+  const restoreFindFirst = stubPrismaMethod(
+    prisma.gameAccount,
+    "findFirst",
+    (async () => ({ userId: "00000000-0000-0000-0000-000000000042" })) as typeof prisma.gameAccount.findFirst
+  );
+  const grant = mock.method(
+    battlePassService,
+    "grantQuestXpForCompletion",
+    async () => ({ grantedXp: 30, duplicate: false, status: {} }) as never
+  );
+  const app = await buildApp();
+  try {
+    // Backfill: um evento datado de 30 dias atras.
+    const stale = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: { ...VALID_PAYLOAD, receivedAt: recentIso(-30 * 24 * 60 * 60 * 1000) }
+    });
+    assert.equal(stale.statusCode, 200);
+    assert.equal(stale.json().applied, false);
+    assert.equal(stale.json().reason, "stale_timestamp");
+
+    // Relogio adiantado tambem nao vale.
+    const future = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: { ...VALID_PAYLOAD, receivedAt: recentIso(60 * 60 * 1000) }
+    });
+    assert.equal(future.json().reason, "stale_timestamp");
+
+    // Nenhuma das duas chegou a conceder XP.
+    assert.equal(grant.mock.callCount(), 0);
+
+    // O trafego legitimo, em tempo real, continua passando.
+    const fresh = await app.inject({
+      method: "POST",
+      url: "/api/battle-pass/mission-completed",
+      headers: AUTHORIZED,
+      payload: { ...VALID_PAYLOAD, receivedAt: recentIso() }
+    });
+    assert.equal(fresh.json().applied, true);
+    assert.equal(grant.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+    restoreFindFirst();
+    restore();
+  }
+});

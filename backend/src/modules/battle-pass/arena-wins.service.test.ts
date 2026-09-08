@@ -70,7 +70,29 @@ function baselineStore() {
     return row;
   }) as typeof prisma.arenaWinBaseline.update);
 
-  return { rows, restoreUpsert, restoreUpdate };
+  // A escrita final de blocksGranted usa updateMany com concorrencia otimista
+  // (WHERE blocksGranted = <valor lido>), para que duas execucoes sobrepostas do
+  // cron nao sobrescrevam o contador uma da outra. O stub replica esse WHERE.
+  const restoreUpdateMany = stubPrismaMethod(prisma.arenaWinBaseline, "updateMany", (async (args: any) => {
+    const row = rows.find((entry) => entry.id === args.where.id);
+    if (!row) return { count: 0 };
+    if (
+      args.where.blocksGranted !== undefined &&
+      row.blocksGranted !== args.where.blocksGranted
+    ) {
+      return { count: 0 };
+    }
+    Object.assign(row, args.data);
+    row.updatedAt = new Date(row.createdAt.getTime() + 5000);
+    return { count: 1 };
+  }) as typeof prisma.arenaWinBaseline.updateMany);
+
+  const restoreUpdateAll = () => {
+    restoreUpdate();
+    restoreUpdateMany();
+  };
+
+  return { rows, restoreUpsert, restoreUpdate: restoreUpdateAll };
 }
 
 // Stub padrao: uma conta linkada, dois personagens no gf_gs. Returns restore fns

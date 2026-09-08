@@ -5,6 +5,12 @@ import { codexService, type CodexItemSource } from "./codex.service.js";
 
 const DEFAULT_LIMIT = 60;
 const MAX_LIMIT = 120;
+// `page` so era validado como > 0, entao ?page=50000000 virava um OFFSET gigante
+// e forcava um sort/scan completo por requisicao. O catalogo tem ordens de
+// grandeza menos itens que isto; o teto e folgado e limita o custo por chamada.
+const MAX_PAGE = 1_000;
+// Mesmo raciocinio para o IN (...): o numero de ItemTypes reais e pequeno.
+const MAX_ITEM_TYPES = 32;
 
 function getStringQueryParam(query: unknown, key: string) {
   if (!query || typeof query !== "object" || !(key in query)) {
@@ -42,7 +48,7 @@ function getItemTypesParam(query: unknown): number[] | undefined {
     .map((entry) => Number.parseInt(entry.trim(), 10))
     .filter((parsed) => Number.isInteger(parsed) && parsed >= 0);
 
-  return types.length > 0 ? types : undefined;
+  return types.length > 0 ? types.slice(0, MAX_ITEM_TYPES) : undefined;
 }
 
 function getSourceParam(query: unknown): CodexItemSource | undefined {
@@ -67,7 +73,7 @@ function getItemIdParam(params: unknown) {
 }
 
 export async function listCodexItemsController(request: FastifyRequest, reply: FastifyReply) {
-  const page = getIntQueryParam(request.query, "page", 1);
+  const page = Math.min(getIntQueryParam(request.query, "page", 1), MAX_PAGE);
   const limit = Math.min(getIntQueryParam(request.query, "limit", DEFAULT_LIMIT), MAX_LIMIT);
   const search = getStringQueryParam(request.query, "search");
   const source = getSourceParam(request.query);

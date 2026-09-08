@@ -1,4 +1,11 @@
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
+
+const millisecondsPerHour = 60 * 60 * 1000;
+
+export function getIdleCutoff(now: Date) {
+  return new Date(now.getTime() - env.SESSION_IDLE_TIMEOUT_HOURS * millisecondsPerHour);
+}
 
 type CreateSessionInput = {
   userId: string;
@@ -10,6 +17,10 @@ type CreateSessionInput = {
 };
 
 export class SessionsRepository {
+  // Uma sessao so e valida se satisfizer AS DUAS janelas: a absoluta (expiresAt,
+  // 7 dias / 12h) e a de inatividade (lastSeenAt dentro de
+  // SESSION_IDLE_TIMEOUT_HOURS). Antes so a absoluta era checada, entao um cookie
+  // vazado valia a janela inteira mesmo com a conta parada por dias.
   findActiveByTokenHash(sessionTokenHash: string, now = new Date()) {
     return prisma.session.findFirst({
       where: {
@@ -17,6 +28,9 @@ export class SessionsRepository {
         revokedAt: null,
         expiresAt: {
           gt: now
+        },
+        lastSeenAt: {
+          gt: getIdleCutoff(now)
         }
       },
       include: {
@@ -83,9 +97,7 @@ export class SessionsRepository {
     return prisma.session.updateMany({
       where: {
         revokedAt: null,
-        expiresAt: {
-          lte: now
-        }
+        OR: [{ expiresAt: { lte: now } }, { lastSeenAt: { lte: getIdleCutoff(now) } }]
       },
       data: {
         revokedAt: now,

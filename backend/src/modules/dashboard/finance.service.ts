@@ -221,7 +221,10 @@ function parseDateBoundary(value: string, endOfDay: boolean) {
   return parsed;
 }
 
-function resolvePeriod(input: FinanceQueryInput = {}) {
+export const MAX_FINANCE_PERIOD_DAYS = 366;
+const MAX_FINANCE_PERIOD_MS = MAX_FINANCE_PERIOD_DAYS * 24 * 60 * 60 * 1000;
+
+export function resolvePeriod(input: FinanceQueryInput = {}) {
   const timezone = assertTimezone(input.timezone);
 
   if (input.from || input.to) {
@@ -230,6 +233,18 @@ function resolvePeriod(input: FinanceQueryInput = {}) {
 
     if (from > to) {
       throw new AppError(400, "BAD_REQUEST", "Periodo financeiro invalido.");
+    }
+
+    // fetchFinancePayments materializa em memoria todos os pagamentos do periodo.
+    // Sem um teto, ?from=2000-01-01&to=2100-01-01 repetido carrega a tabela
+    // inteira e esgota a heap. O teto de um ano cobre qualquer relatorio real
+    // (o consumo normal e mensal) e torna a requisicao limitada por construcao.
+    if (to.getTime() - from.getTime() > MAX_FINANCE_PERIOD_MS) {
+      throw new AppError(
+        400,
+        "BAD_REQUEST",
+        "Periodo financeiro muito longo (maximo de 366 dias por consulta)."
+      );
     }
 
     return { from, to, timezone };

@@ -9,6 +9,7 @@ import { fromDatabaseDate, getSaoPauloDateKey, toDatabaseDate } from "../daily-l
 import { calculateInvitationActivity, previousDateKey } from "./invitation-activity.logic.js";
 
 export const INVITATION_VALID_STREAK_DAYS = 5;
+export const ADMIN_SUMMARY_MAX_INVITERS = 500;
 
 export function generateOpaqueInvitationCode() {
   return randomBytes(24).toString("base64url");
@@ -164,10 +165,14 @@ export class InvitationsService {
     return { activityDate: activityDateKey, processed, validated, errors };
   }
 
-  async getAdminSummary() {
+  // Teto de paginacao: a listagem era ilimitada. O corte e generoso; se algum dia
+  // for atingido, o aviso no log sinaliza que o relatorio precisa de paginacao de
+  // verdade em vez de ficar silenciosamente parcial.
+  async getAdminSummary(limit = ADMIN_SUMMARY_MAX_INVITERS) {
     const inviters = await prisma.invitationCode.findMany({
       where: { invitations: { some: { invited: { status: "active" } } } },
       orderBy: { createdAt: "asc" },
+      take: limit + 1,
       include: {
         inviter: { select: { id: true, name: true } },
         invitations: {
@@ -180,8 +185,11 @@ export class InvitationsService {
         }
       }
     });
+    if (inviters.length > limit) {
+      console.warn("invitation admin summary truncated", { limit });
+    }
     return {
-      inviters: inviters.map((entry) => ({
+      inviters: inviters.slice(0, limit).map((entry) => ({
         userId: entry.inviter.id,
         username: entry.inviter.name,
         totalInvited: entry.invitations.length,

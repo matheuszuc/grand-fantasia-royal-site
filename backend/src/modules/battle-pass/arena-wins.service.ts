@@ -204,13 +204,32 @@ export class ArenaWinsService {
       }
     }
 
-    await prisma.arenaWinBaseline.update({
-      where: { id: baseline.id },
+    // Concorrencia otimista: a escrita so vale se blocksGranted ainda for o valor
+    // que lemos no inicio. Todo o reconcileUser e um read-modify-write nao atomico
+    // (upsert -> calcula missingBlocks -> concede -> grava), entao duas execucoes
+    // sobrepostas do cron (restart, disparo manual) partiriam do mesmo baseline.
+    // XP duplicado ja era impossivel pelo unique de BattlePassXpEvent, mas
+    // blocksGranted e os contadores do sumario podiam divergir. Guardar a
+    // condicao no proprio WHERE evita isso sem segurar lock durante as concessoes
+    // (que abrem transacoes proprias em grantBattlePassXp).
+    const applied = await prisma.arenaWinBaseline.updateMany({
+      where: { id: baseline.id, blocksGranted: baseline.blocksGranted },
       data: {
         blocksGranted: baseline.blocksGranted + actuallyGranted,
         lastCheckedWinCount: input.currentTotalWins
       }
     });
+
+    if (applied.count === 0) {
+      // Outra execucao avancou o baseline no meio do caminho. Os blocos ja foram
+      // deduplicados pelo unique; nao sobrescrevemos o valor mais recente.
+      console.warn("arena wins cron: baseline changed concurrently, skipping bookkeeping write", {
+        userId: input.userId,
+        year: input.year,
+        month: input.month
+      });
+      return { blocksGrantedNow: 0, baselineCreated, detectedReset };
+    }
 
     return { blocksGrantedNow: actuallyGranted, baselineCreated, detectedReset };
   }

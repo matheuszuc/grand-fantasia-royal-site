@@ -111,5 +111,7 @@ export async function authRoutes(app: FastifyInstance) {
     },
     changePasswordController
   );
-  app.get("/me", getMeController);
+  // Era a unica rota autenticada por cookie sem verificacao de origem. Leitura,
+  // entao nao leva CSRF (nao ha mutacao), mas alinha com as demais no origin check.
+  app.get("/me", { preHandler: [requireAllowedOrigin] }, getMeController);
 }

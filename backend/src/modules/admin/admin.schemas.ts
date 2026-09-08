@@ -346,6 +346,9 @@ export const replaceRewardScaleConfigBodySchema = z
 // (GET /admin/users/discord-link, POST /admin/users/discord-link/unlink) — resolve o
 // usuario pelo mesmo email/login usado nas demais telas admin, reutiliza a logica de
 // desconexao do fluxo self-service (DiscordIntegrationService.disconnect).
+// wiki_read: leitura do catalogo de itens da Wiki (GET /api/codex/items*) enquanto
+// WIKI_PUBLIC_ENABLED=false. Escopo dedicado: antes QUALQUER key ativa de admin,
+// inclusive uma emitida so para invitations_read, lia o catalogo inteiro.
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_reset",
@@ -358,6 +361,7 @@ export const adminApiKeyScopeSchema = z.enum([
   "discord_link",
   "orders_read",
   "invitations_read",
+  "wiki_read",
   "*"
 ]);
 
