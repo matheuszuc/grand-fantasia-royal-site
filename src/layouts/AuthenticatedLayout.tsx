@@ -1,3 +1,4 @@
+import { useWikiPublic } from '../contexts/WikiPublicContext'
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -18,6 +19,7 @@ type AuthenticatedLayoutProps = {
 }
 
 export default function AuthenticatedLayout({ children, hideHeader = false, subtitle, title }: AuthenticatedLayoutProps) {
+  const { isEnabled: isWikiPublicEnabled } = useWikiPublic()
   const { logout, user } = useAuth()
   const { isEnabled: isRewardScaleEnabled } = useRewardScale()
   const { t } = useTranslation()
@@ -39,11 +41,11 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
       { label: 'Convites', to: '/painel/convites', icon: 'users' },
       { label: t.panel.nav.news, to: '/#noticias', icon: 'news' },
-      { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' },
+      ...withOptionalItem(isWikiPublicEnabled, { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' }),
       { label: t.register.privacyLink, to: '/privacidade', icon: 'shield' },
       { label: t.panel.nav.support, href: BRAND.discord, icon: 'discord' },
     ],
-    [isRewardScaleEnabled, t],
+    [isRewardScaleEnabled, isWikiPublicEnabled, t],
   )
 
   const routeCopy = useMemo<Record<string, { title: string; subtitle: string }>>(

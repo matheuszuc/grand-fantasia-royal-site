@@ -1,3 +1,4 @@
+import { WikiPublicProvider } from './contexts/WikiPublicContext'
 import AppRoutes from './routes/AppRoutes'
 import { AuthProvider } from './contexts/AuthContext'
 import { RewardScaleProvider } from './contexts/RewardScaleContext'
@@ -8,7 +9,7 @@ export default function App() {
     <I18nProvider>
       <AuthProvider>
         <RewardScaleProvider>
-          <AppRoutes />
+          <WikiPublicProvider><AppRoutes /></WikiPublicProvider>
         </RewardScaleProvider>
       </AuthProvider>
     </I18nProvider>

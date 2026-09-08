@@ -1,15 +1,18 @@
+import { useWikiPublic } from '../../contexts/WikiPublicContext'
+import { withOptionalItem } from '../../utils/navItems'
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from '../../i18n'
 import LanguageSwitcher from '../LanguageSwitcher'
 
 export default function Header() {
+  const { isEnabled } = useWikiPublic()
   const { t } = useTranslation()
   const links = [
     { label: 'Loja', to: '/loja' },
     { label: 'Escala', to: '/escala' },
     { label: t.nav.hallOfFame, to: '/hall-da-fama' },
     { label: t.nav.download, to: '/download' },
-    { label: 'Wiki Royal', to: '/wiki' },
+    ...withOptionalItem(isEnabled, { label: 'Wiki Royal', to: '/wiki' }),
     { label: t.home.newsTitle, to: '/#noticias' },
     { label: t.home.videosTitle, to: '/#videos' },
   ]

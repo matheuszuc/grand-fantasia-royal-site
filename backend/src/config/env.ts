@@ -152,6 +152,7 @@ const envSchema = z.object({
   // a variavel, ja que o default e true) quando o lancamento oficial acontecer, sem
   // deploy de codigo. Independente de REWARD_SCALE_VISIBLE_TIERS_LIMIT: esta flag decide
   // SE a Escala existe; aquela decide QUANTOS ranks aparecem quando ela existe.
+  WIKI_PUBLIC_ENABLED: booleanStringSchema.default(false),
   REWARD_SCALE_ENABLED: booleanStringSchema.default(true),
   // Quantidade de ranks da Escala de Recompensas exibidos ao jogador (GET tiers publico
   // e progresso do usuario), ordenados por display_order. Usado para lancar em beta so
