@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
@@ -27,11 +27,15 @@ type RecordSecurityEventInput = {
   metadata?: Prisma.InputJsonValue;
 };
 
+// Chave efemera de desenvolvimento: gerada aleatoriamente a cada boot quando
+// SECURITY_EVENT_HMAC_KEY nao esta definida (a variavel e obrigatoria em producao,
+// ver env.ts). Antes o fallback era derivado de DATABASE_URL — ou seja, de uma
+// credencial de banco. Nunca derive a chave de outro segredo existente.
+const ephemeralDevelopmentHmacKey = randomBytes(32).toString("hex");
+
 export class SecurityEventsService {
   hashSensitiveValue(value: string) {
-    // A chave dedicada e obrigatoria em producao. O fallback conserva a ergonomia
-    // de ambientes efemeros de desenvolvimento/teste sem persistir PII em claro.
-    const key = env.SECURITY_EVENT_HMAC_KEY ?? `development-only:${env.DATABASE_URL}`;
+    const key = env.SECURITY_EVENT_HMAC_KEY ?? ephemeralDevelopmentHmacKey;
     return createHmac("sha256", key).update(value, "utf8").digest("hex");
   }
 

@@ -10,7 +10,35 @@ import { invitationsService } from "../invitations/invitations.service.js";
 
 export type MissionWebhookResult =
   | { applied: true; grantedXp: number }
-  | { applied: false; reason: "duplicate" | "unmapped_mission" | "unlinked_account" | "not_started" | "blocked" };
+  | {
+      applied: false;
+      reason: "duplicate" | "unmapped_mission" | "unlinked_account" | "not_started" | "blocked" | "stale_timestamp";
+    };
+
+// Janela de tolerancia para receivedAt. O discriminador de dedup vem do proprio
+// corpo da requisicao, entao quem tiver BATTLE_PASS_WEBHOOK_SECRET poderia cunhar
+// eventos "novos" indefinidamente so variando o timestamp e preencher uma
+// temporada inteira de uma vez. Amarrar receivedAt ao relogio do servidor obriga
+// o atacante a operar em tempo real, dentro dos limites diarios ja existentes.
+//
+// A checagem usa APENAS receivedAt, que o watcher gera em ISO-8601 (com fuso
+// explicito, comparavel sem ambiguidade). serverTimestamp NAO e validado: e o
+// horario local do servidor do jogo no formato "YYYY/MM/DD HH:mm:ss", sem fuso,
+// e compara-lo ao relogio do backend rejeitaria trafego legitimo sempre que os
+// dois processos rodassem em fusos diferentes. Ele segue apenas como
+// discriminador de dedup.
+export function isReceivedAtWithinWindow(
+  receivedAt: string | undefined,
+  now: number,
+  skewMs: number
+) {
+  if (!receivedAt) return true;
+  const parsed = new Date(receivedAt).getTime();
+  // Valor nao-ISO/nao-parseavel nao e tratado como ataque: cai no comportamento
+  // anterior e segue apenas como discriminador opaco.
+  if (Number.isNaN(parsed)) return true;
+  return Math.abs(parsed - now) <= skewMs;
+}
 
 function safeEqual(expected: string, actual: string) {
   const a = Buffer.from(expected);
@@ -51,6 +79,11 @@ export class MissionWebhookService {
   }
 
   async handle(payload: MissionCompletedWebhookBody): Promise<MissionWebhookResult> {
+    const skewMs = env.BATTLE_PASS_MISSION_MAX_SKEW_MINUTES * 60 * 1000;
+    if (!isReceivedAtWithinWindow(payload.receivedAt, Date.now(), skewMs)) {
+      return { applied: false, reason: "stale_timestamp" };
+    }
+
     const eligible = parseEligibleMissionIds();
 
     // Missao nao mapeada -> no-op 200 (nao faz o watcher reenviar).

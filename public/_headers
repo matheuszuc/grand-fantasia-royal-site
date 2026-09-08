@@ -1,3 +1,15 @@
+# Premissas desta CSP (auditoria 2026-09-08):
+#
+# style-src 'unsafe-inline': ACEITO conscientemente. O Tailwind e compilado para
+#   uma folha externa ('self'), mas o widget do reCAPTCHA injeta estilos inline
+#   no container do badge/desafio. Remover a excecao quebraria o reCAPTCHA. E o
+#   unico afrouxamento da politica: script-src NAO tem 'unsafe-inline'/'unsafe-eval'.
+#
+# connect-src 'self': assume que a API e SAME-ORIGIN em producao (VITE_API_URL
+#   apontando para o proprio host do site ou para um reverse proxy nele). Se a API
+#   for movida para um subdominio/host diferente, TODA chamada XHR passa a ser
+#   bloqueada silenciosamente pelo navegador — e obrigatorio adicionar a origem da
+#   API aqui no mesmo deploy. Ver README (checklist de deploy).
 /*
   Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://www.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://cdn.discordapp.com https://media.discordapp.net; connect-src 'self' https://www.google.com https://www.gstatic.com; frame-src https://www.google.com https://www.youtube-nocookie.com; upgrade-insecure-requests
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload

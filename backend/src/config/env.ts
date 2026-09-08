@@ -44,7 +44,14 @@ const envSchema = z.object({
   SESSION_COOKIE_NAME: z.string().min(1).default("site_universe_session"),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(7),
   SESSION_SHORT_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  // Corte por INATIVIDADE, complementar ao TTL absoluto acima. Uma sessao parada
+  // por mais que esta janela deixa de ser valida mesmo dentro dos 7 dias
+  // absolutos, encurtando a vida util de um cookie vazado.
+  SESSION_IDLE_TIMEOUT_HOURS: z.coerce.number().int().positive().default(48),
   SECURITY_EVENT_HMAC_KEY: z.string().min(32).optional(),
+  // Tolerancia entre receivedAt (ISO gerado pelo watcher de missoes) e o relogio
+  // do backend. Ver mission-webhook.service.ts.
+  BATTLE_PASS_MISSION_MAX_SKEW_MINUTES: z.coerce.number().int().positive().default(10),
   DISCORD_CLIENT_ID: z.string().min(1).optional(),
   DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   DISCORD_REDIRECT_URI: z.string().url().optional(),

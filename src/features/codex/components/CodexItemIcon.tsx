@@ -41,7 +41,7 @@ export default function CodexItemIcon({ iconName, id, name, className, fallbackC
       alt=""
       className={className}
       onError={() => setIconState(iconState === 'png' ? 'jpg' : 'fallback')}
-      src={`/icons/${iconName}.${extension}`}
+      src={`/icons/${encodeURIComponent(iconName ?? '')}.${extension}`}
     />
   )
 }

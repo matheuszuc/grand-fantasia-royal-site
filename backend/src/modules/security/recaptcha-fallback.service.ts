@@ -6,6 +6,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { emailService } from "../email/email.service.js";
+import { decryptSensitiveJson, encryptSensitiveJson } from "./pending-game-account-crypto.js";
 import { securityEventsService } from "./security-events.service.js";
 import { tokenService } from "./token.service.js";
 
@@ -91,6 +92,19 @@ function maskEmail(email: string) {
   return `${visible}***@${domain}`;
 }
 
+// Le o payload aceitando os dois formatos: o envelope cifrado { enc } atual e o
+// JSON em claro dos desafios criados antes desta mudanca. Desafios expiram em
+// minutos, entao o ramo legado deixa de ser exercitado logo apos o deploy.
+export function readChallengePayload(payload: unknown): RecaptchaFallbackPayload {
+  if (payload && typeof payload === "object" && "enc" in payload) {
+    const envelope = (payload as { enc?: unknown }).enc;
+    if (typeof envelope === "string") {
+      return decryptSensitiveJson<RecaptchaFallbackPayload>(envelope);
+    }
+  }
+  return payload as RecaptchaFallbackPayload;
+}
+
 export class RecaptchaFallbackService {
   // Rate limit counted in the database (survives restarts / multiple instances):
   // at most RECAPTCHA_FALLBACK_MAX_PER_HOUR challenges per e-mail in the last hour.
@@ -129,7 +143,11 @@ export class RecaptchaFallbackService {
         codeHash: tokenService.hashToken(code),
         purpose: input.payload.purpose,
         email,
-        payload: input.payload as unknown as Prisma.InputJsonValue,
+        // Cifrado em repouso com o mesmo envelope AES-256-GCM de
+        // PendingGameAccount.encryptedPasswordHash. O payload carrega o
+        // verificador Argon2id e o e-mail normalizado; a linha e efemera e o cron
+        // de retencao ja a remove, mas nao ha razao para mante-la em claro.
+        payload: { enc: encryptSensitiveJson(input.payload) } satisfies Prisma.InputJsonValue,
         score: input.score,
         status: "pending",
         expiresAt,
@@ -241,7 +259,7 @@ export class RecaptchaFallbackService {
       metadata: { purpose: expectedPurpose }
     });
 
-    return challenge.payload as unknown as RecaptchaFallbackPayload;
+    return readChallengePayload(challenge.payload);
   }
 
   private async recordFailure(

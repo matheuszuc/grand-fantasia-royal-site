@@ -20,6 +20,12 @@ type ConsumeRateLimitInput = {
   now?: number;
 };
 
+// LIMITACAO CONHECIDA E ACEITA (premissa de instancia unica): os contadores vivem
+// no heap do processo. Rodar N instancias do backend multiplica na pratica cada
+// limite por N, e um restart zera todos os contadores. As defesas que NAO dependem
+// disto e sobrevivem a ambos os casos sao o lock de conta em banco
+// (LOGIN_ACCOUNT_LOCK_MAX_FAILURES) e os contadores de tentativa por desafio.
+// Antes de escalar horizontalmente, migrar estes buckets para Redis/Postgres.
 const buckets = new Map<string, RateLimitBucket>();
 const MAX_BUCKETS = 10_000;
 const BUCKET_TTL_MS = 60 * 60 * 1000;
@@ -33,10 +39,16 @@ function cleanupBuckets(now: number) {
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now || bucket.lastSeenAt + BUCKET_TTL_MS <= now) buckets.delete(key);
   }
-  while (buckets.size >= MAX_BUCKETS) {
-    const oldestKey = buckets.keys().next().value as string | undefined;
-    if (!oldestKey) break;
-    buckets.delete(oldestKey);
+  if (buckets.size < MAX_BUCKETS) return;
+
+  // Sob pressao, descartamos primeiro os buckets que expiram mais cedo — nunca
+  // por ordem de insercao. A ordem de insercao permitia que um flood de chaves
+  // novas (login:email:<aleatorio>, register:ip:<aleatorio>) expulsasse
+  // justamente o bucket ja bloqueado de um alvo real, zerando o contador dele.
+  const byResetAt = [...buckets.entries()].sort((a, b) => a[1].resetAt - b[1].resetAt);
+  for (const [key] of byResetAt) {
+    if (buckets.size < MAX_BUCKETS) break;
+    buckets.delete(key);
   }
 }
 
@@ -82,6 +94,13 @@ export function consumeRateLimit(input: ConsumeRateLimitInput) {
   }
 
   if (currentBucket.count >= input.max) {
+    // O caminho bloqueado tambem "toca" a entrada. Sem isto o bucket de um alvo
+    // que ja atingiu o limite ficava congelado na posicao mais antiga do Map e
+    // era o primeiro candidato a eviccao — um atacante conseguia resetar o
+    // proprio bloqueio inundando o Map com chaves unicas.
+    currentBucket.lastSeenAt = now;
+    buckets.delete(input.key);
+    buckets.set(input.key, currentBucket);
     return false;
   }
 

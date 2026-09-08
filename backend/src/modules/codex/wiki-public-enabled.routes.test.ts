@@ -32,12 +32,26 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
       }
       for (const url of ["/api/codex/items", "/api/codex/items?search=sword", "/api/codex/items/1"]) {
         const before = list.mock.callCount() + detail.mock.callCount();
-        for (const headers of [{}, { cookie: "session=ordinary-user" }, { "x-admin-api-key": "invalid" }, { "x-admin-api-key": "player" }, { "x-admin-api-key": "inactive" }]) {
+        // Escopos ALHEIOS a Wiki nao abrem o catalogo. Antes qualquer key ativa de
+        // admin passava, entao uma key emitida so para invitations_read lia o
+        // catalogo inteiro com a Wiki publica desligada.
+        const deniedHeaders = [
+          {},
+          { cookie: "session=ordinary-user" },
+          { "x-admin-api-key": "invalid" },
+          { "x-admin-api-key": "player" },
+          { "x-admin-api-key": "inactive" },
+          { "x-admin-api-key": "battle_pass" },
+          { "x-admin-api-key": "reward_scale" },
+          { "x-admin-api-key": "invitations_read" }
+        ];
+        for (const headers of deniedHeaders) {
           const response = await app.inject({ method: "GET", url, headers });
           assert.equal(response.statusCode, enabled ? 200 : 404);
         }
         if (!enabled) assert.equal(list.mock.callCount() + detail.mock.callCount(), before);
-        for (const scope of ["*", "battle_pass", "reward_scale", "daily_login"]) {
+        // Somente o escopo dedicado e o curinga leem o catalogo.
+        for (const scope of ["*", "wiki_read"]) {
           const response = await app.inject({ method: "GET", url, headers: { "x-admin-api-key": scope } });
           assert.equal(response.statusCode, 200);
           assert.equal(response.headers["cache-control"], "private, no-store");

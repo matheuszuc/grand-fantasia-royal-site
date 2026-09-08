@@ -224,6 +224,18 @@ Depois abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 3. No artefato exato que será publicado, rode `cd backend` e `npx prisma migrate deploy`.
 4. Se a migration falhar, interrompa o deploy; não inicie o processo com schema antigo.
 5. Só depois das migrations concluídas inicie/reinicie backend e frontend e faça o smoke test.
+6. Confira o `.env` do ambiente de produção antes de subir (auditoria de 2026-09-08):
+   - `NODE_ENV=production` e `ALLOW_PAYMENT_SIMULATOR=false`. O código já bloqueia o
+     simulador fora de desenvolvimento (`env.ts`, `app.ts`), mas o valor não deve ser
+     herdado do `.env` local mesmo assim.
+   - `RESEND_API_KEY` precisa ser a **chave** real da API do Resend. O `.env` de
+     desenvolvimento carrega o endereço `onboarding@resend.dev` nesse campo, que não é
+     uma chave: com ele o envio de e-mail falha ou cai no provedor de console.
+   - `SECURITY_EVENT_HMAC_KEY` é obrigatória em produção (a validação de env já
+     interrompe o boot sem ela). Fora de produção passou a ser gerada aleatoriamente a
+     cada boot, nunca mais derivada de `DATABASE_URL`.
+   - `SESSION_IDLE_TIMEOUT_HOURS` (padrão 48) define o corte por inatividade das
+     sessões, complementar ao TTL absoluto.
 
 O arquivo `public/_headers` é copiado pelo Vite para o artefato estático e define CSP,
 HSTS, proteção contra framing, `nosniff`, política de referenciador e permissões. O proxy

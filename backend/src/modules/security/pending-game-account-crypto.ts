@@ -26,6 +26,16 @@ export function encryptPendingGamePasswordHash(passwordHash: string) {
   return ["v1", iv.toString("base64url"), tag.toString("base64url"), encrypted.toString("base64url")].join(":");
 }
 
+// Mesmo envelope AES-256-GCM, reaproveitado para payloads JSON sensiveis em
+// repouso (ver recaptcha-fallback.service.ts).
+export function encryptSensitiveJson(value: unknown) {
+  return encryptPendingGamePasswordHash(JSON.stringify(value));
+}
+
+export function decryptSensitiveJson<T>(value: string): T {
+  return JSON.parse(decryptPendingGamePasswordHash(value)) as T;
+}
+
 export function decryptPendingGamePasswordHash(value: string) {
   const [version, ivValue, tagValue, encryptedValue] = value.split(":");
   if (version !== "v1" || !ivValue || !tagValue || !encryptedValue) {
