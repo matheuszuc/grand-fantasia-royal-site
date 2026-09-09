@@ -139,6 +139,11 @@ const envSchema = z.object({
   BATTLE_PASS_ARENA_CRON_EXPRESSION: z.string().default("*/10 * * * *"),
   // Vitorias necessarias por bloco de progresso do Passe (repetivel dentro do mes).
   BATTLE_PASS_ARENA_WINS_PER_BLOCK: z.coerce.number().int().positive().default(5),
+  // Cron de polling do estado das missoes do Passe (le a funcao somente-leitura
+  // public.mission_get no banco do jogo). Roda a cada 2 minutos por padrao —
+  // bem mais rapido que o de Arena, porque o jogador espera ver o XP da missao
+  // logo depois de entrega-la. Se vazio, o cron nao e registrado.
+  BATTLE_PASS_MISSION_CRON_EXPRESSION: z.string().default("*/2 * * * *"),
   INVITATION_ACTIVITY_CRON_EXPRESSION: z.string().default("5 0 * * *"),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: z.string().min(43).optional(),

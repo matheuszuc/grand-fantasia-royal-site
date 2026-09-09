@@ -81,6 +81,7 @@ model User {
   battlePassEntitlements    BattlePassEntitlement[]
   battlePassClaims          BattlePassClaim[]
   arenaWinBaselines         ArenaWinBaseline[]
+  missionStateBaselines     MissionStateBaseline[]
   gameAccounts              GameAccount[]
   pendingGameAccount        PendingGameAccount?
   gameDeliveries            GameDelivery[]
@@ -1142,6 +1143,34 @@ model AdminAuditLog {
 // seguintes calculam vitorias_novas = win_count_atual - baseline e concedem
 // blocos ate blocks_granted alcancar floor(vitorias_novas / winsPerBlock).
 // Nao escreve em gf_gs — a fonte de win_count e battlefield_career (somente leitura).
+// Snapshot do estado de cada missao elegivel do Passe de Batalha, por personagem do
+// jogo (player_id) e mission_id. Alimentado pelo cron de polling que le a funcao
+// SQL somente-leitura public.mission_get no banco do jogo. Guardamos o ultimo
+// estado observado para creditar XP apenas na TRANSICAO para "Complete" — nunca
+// enquanto o estado permanecer o mesmo entre duas verificacoes.
+model MissionStateBaseline {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  playerId      Int      @map("player_id")
+  missionId     Int      @map("mission_id")
+  // Valor bruto (0-7) retornado pela funcao mission_get na ultima verificacao.
+  lastValue     Int      @map("last_value")
+  lastResult    String   @map("last_result")
+  // Quantas vezes ja creditamos XP por esta missao/personagem. Compoe a chave de
+  // dedup do BattlePassXpEvent, de forma que uma retentativa apos falha parcial
+  // reutilize a mesma referencia (duplicate) em vez de creditar duas vezes.
+  completionCount Int    @default(0) @map("completion_count")
+  lastCheckedAt DateTime @default(now()) @map("last_checked_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, missionId])
+  @@index([userId])
+  @@map("mission_state_baselines")
+}
+
 model ArenaWinBaseline {
   id                 String   @id @default(uuid()) @db.Uuid
   userId             String   @map("user_id") @db.Uuid
