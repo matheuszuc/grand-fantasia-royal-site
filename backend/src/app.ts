@@ -103,6 +103,10 @@ export async function buildApp() {
   await app.register(battlePassRoutes, {
     prefix: "/api/battle-pass"
   });
+  // OBSOLETO: webhook do antigo gf-mission-watcher (processo externo que nao existe
+  // mais). Substituido pelo cron de polling de mission-state-cron.service.ts. Manter
+  // registrado apenas ate o novo mecanismo ser validado em producao; depois remover
+  // junto com os arquivos mission-webhook.*.
   await app.register(missionWebhookRoutes, {
     prefix: "/api/battle-pass"
   });

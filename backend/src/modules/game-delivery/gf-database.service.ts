@@ -62,6 +62,26 @@ export type ActiveRankingCharacterRow = {
   mvp_count: number;
 };
 
+export type GameCharacterIdRow = {
+  id: number;
+  account_name: string;
+  given_name: string;
+};
+
+// Uma linha de retorno de public.mission_get. "value" e o nibble de 3 bits
+// extraido de state_raw para o slot da missao; "result" e a traducao textual
+// feita pela propria funcao.
+export type MissionStateRow = {
+  shard: string;
+  pid: number;
+  mission_id: number;
+  idx: number;
+  slot: number;
+  state_raw: number;
+  value: number;
+  result: string;
+};
+
 export type CharacterActivityRow = {
   accountName: string;
   characterName: string | null;
@@ -170,6 +190,44 @@ export class GfDatabaseService {
           AND account_name = ANY($1::text[])
       `,
       [logins]
+    );
+    return result.rows;
+  }
+
+  // Personagens ativos com o id numerico (player_id) usado pelas tabelas de estado
+  // de missao do jogo (final_mission_state1/2, lidas via public.mission_get). O
+  // cron de missoes do Passe precisa do id, nao so do nome. Somente SELECT.
+  async getCharacterIdsByAccountLogins(logins: string[]): Promise<GameCharacterIdRow[]> {
+    if (logins.length === 0) return [];
+    const result = await this.getStatsPool().query<GameCharacterIdRow>(
+      `
+        SELECT id, account_name, given_name
+        FROM player_characters
+        WHERE deleted_time = 0
+          AND account_name = ANY($1::text[])
+      `,
+      [logins]
+    );
+    return result.rows;
+  }
+
+  // Estado de UMA missao para UM personagem, via a funcao SQL somente-leitura
+  // public.mission_get (STABLE) mantida pela equipe do jogo. Esta chamada e
+  // ESTRITAMENTE de leitura: existe uma variante da funcao com um parametro
+  // do_delete capaz de apagar/resetar o estado da missao, e ela NUNCA deve ser
+  // usada aqui — o site so observa o progresso, jamais o altera. Por isso a
+  // chamada e sempre posicional com exatamente dois argumentos (player_id,
+  // mission_id): se a funcao instalada no banco tiver um terceiro parametro de
+  // delecao com default, ele permanece no default (false) e nunca e ativado.
+  //
+  // A funcao retorna SETOF record (uma linha por shard onde o jogador existe;
+  // normalmente zero ou uma). Devolvemos todas as linhas e deixamos o servico
+  // decidir como consolidar.
+  async getMissionState(playerId: number, missionId: number): Promise<MissionStateRow[]> {
+    const result = await this.getStatsPool().query<MissionStateRow>(
+      `SELECT shard, pid, mission_id, idx, slot, state_raw, value, result
+         FROM public.mission_get($1::int4, $2::int4)`,
+      [playerId, missionId]
     );
     return result.rows;
   }
