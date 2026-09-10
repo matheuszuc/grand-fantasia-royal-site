@@ -1,12 +1,13 @@
 # Política de Privacidade — GF Royal
 
-> **Versão para revisão humana — 2 de setembro de 2026.** Este documento foi elaborado a partir de uma auditoria do código atual e ainda depende de revisão jurídica antes da publicação.
+> **Versão para revisão humana — 10 de setembro de 2026.** Este documento foi revisado a partir do código atual e ainda depende de revisão jurídica antes da publicação oficial. A operação do site em produção não substitui essa revisão.
 
 ## 1. Quem trata os dados
 
 O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoais realizado pelo portal, pelo painel do jogador e pelos serviços associados ao servidor.
 
 - **Nome do projeto:** GF Royal
+- **Domínio do portal em produção:** https://gfroyal.com
 - **Razão Social:** Alisson Gomes de Santana
 - **CNPJ:** 67.593.966/0001-50
 - **Contato de privacidade:** **gfroyal2@gmail.com**
@@ -15,7 +16,7 @@ O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoai
 
 Esta política se aplica ao portal GF Royal, à conta do site, à conta vinculada do jogo, à loja de Royal Coin, às recompensas, ao Passe de Batalha, ao Login Diário, aos convites, ao Hall da Fama e à integração opcional ou exigida pelo fluxo de cadastro com o Discord.
 
-Ela não substitui as políticas próprias de fornecedores externos, como Banco Inter, Resend, Discord, Google ou YouTube.
+Ela não substitui as políticas próprias de fornecedores externos, como Woovi (OpenPix), Resend, Discord, Google ou YouTube. A Woovi é o único provedor de pagamentos ativo no código; registros históricos de provedores descontinuados podem continuar no histórico financeiro.
 
 ## 3. Dados tratados pelo GF Royal
 
@@ -30,6 +31,7 @@ O cadastro utiliza e armazena:
 - função da conta, como usuário ou administrador;
 - situação da conta, como pendente, ativa, suspensa ou marcada como excluída;
 - data de verificação do e-mail;
+- data e hora do aceite dos Termos e da Política no cadastro (`termsAcceptedAt`); o código não registra uma versão específica dos documentos aceitos;
 - contagem de falhas de login, bloqueio temporário e data do último login;
 - datas de criação e atualização.
 
@@ -61,7 +63,7 @@ O portal e os bancos do jogo tratam:
 - situação de banimento da conta do jogo;
 - saldo/créditos e itens entregues no jogo.
 
-Parte desses dados é lida diretamente dos bancos do jogo para exibir o Hall da Fama, calcular atividade, conceder progresso e realizar entregas. Nomes de personagens e estatísticas do Hall da Fama são exibidos publicamente.
+Parte desses dados é lida diretamente dos bancos do jogo para exibir o Hall da Fama, calcular atividade, conceder progresso e realizar entregas. Nomes de personagens e estatísticas do Hall da Fama, incluindo Ranking Royal e Ascensão, são exibidos publicamente. Também são usados contadores de abandono e valores de referência por personagem para calcular a classificação da temporada sem alterar os contadores originais do jogo.
 
 ### 3.4. Discord
 
@@ -77,19 +79,15 @@ O GF Royal não armazena no banco os tokens de acesso ou renovação recebidos d
 
 Separadamente, o bot editorial replica conteúdo de canais configurados do Discord. Para notícias, são armazenados ID da mensagem, categoria, idioma, título, descrição, imagem, link da mensagem e data de publicação. Para vídeos, são armazenados ID da mensagem, URL do YouTube, descrição, link da mensagem e data. Esses registros não possuem relação com a conta de usuário do site, embora o conteúdo publicado no canal possa conter informações escolhidas por seus autores.
 
-### 3.5. CPF na geração do Pix
+### 3.5. CPF ainda solicitado pela interface
 
-A tela atual da loja solicita um CPF de 11 dígitos antes de gerar a cobrança. O CPF percorre o seguinte caminho:
+A tela atual da Loja ainda exige um CPF de 11 dígitos: ele fica temporariamente no formulário do navegador e é enviado ao backend em `cpfCnpj`. A API aceita esse campo de forma opcional, por compatibilidade, inclusive CNPJ de 14 dígitos quando informado por um cliente da API.
 
-1. é mantido no estado temporário do formulário no navegador;
-2. é enviado ao backend junto com o pacote escolhido;
-3. é repassado ao Banco Inter no campo `devedor.cpf`, acompanhado do nome da conta;
-4. não é gravado em formato legível em nenhuma coluna, JSON de pedido, pagamento ou log de auditoria definido pelo schema Prisma do GF Royal;
-5. o corpo completo da criação do pedido, que inclui o CPF, participa de um digest SHA-256 de idempotência. Somente esse digest não reversível é armazenado em `idempotency_keys`, junto com os demais elementos da requisição, para detectar reenvios divergentes.
+**A integração atual não repassa CPF, nome ou e-mail à Woovi na criação da cobrança Pix simples.** O corpo enviado ao provedor contém somente o valor em centavos e o identificador do pedido (`value` e `correlationID`). A integração ativa não envia dados ao Banco Inter.
 
-Assim, conforme a implementação auditada, o **CPF em formato legível** é usado pelo aplicativo somente durante a criação da cobrança e é descartado pelo GF Royal ao fim da requisição. Permanece no banco apenas o digest SHA-256 do conjunto completo da requisição, do qual o CPF não pode ser diretamente recuperado. O Banco Inter poderá conservar os dados legíveis recebidos de acordo com suas obrigações e política próprias.
+Não foi encontrado armazenamento do CPF em formato legível nas colunas, JSONs ou pontos explícitos de log auditados. Quando fornecido, ele integra o corpo usado no hash SHA-256 da requisição, persistido para detectar reenvios divergentes por idempotência. Esse hash não deve ser apresentado como garantia de anonimização do dado. A revisão do código não permite garantir o conteúdo de logs externos da infraestrutura.
 
-> **Ponto pendente de validação antes da publicação:** o código confirma que o GF Royal exige o CPF na interface e o envia ao Banco Inter, mas não comprova que essa coleta seja uma obrigação universal imposta pelo Banco Central. O Manual de Padrões para Iniciação do Pix consultado identifica `devedor.cpf` como campo opcional em sua estrutura. Portanto, a frase “CPF obrigatório por regulamentação do Pix/Banco Central” não deve ser publicada sem confirmação documental específica do Banco Inter ou revisão jurídica. A finalidade tecnicamente comprovada é a identificação do devedor na cobrança Pix; o GF Royal não usa o CPF para outra finalidade no código atual.
+> **Pendência antes da publicação oficial:** a exigência de CPF na interface permanece, embora o campo não seja utilizado pela cobrança simples da Woovi. A necessidade e a finalidade dessa coleta residual devem ser revistas pela equipe e pelo responsável jurídico; este documento não a atribui a obrigação do Banco Central nem a exigência da Woovi. Esta revisão documental não removeu o campo do formulário.
 
 ### 3.6. Pedidos, pagamentos e movimentações
 
@@ -97,7 +95,7 @@ Para operar a loja e as recompensas, são armazenados:
 
 - número e identificador do pedido;
 - pacote, quantidade de Royal Coin, preço, moeda, situação e datas;
-- identificadores e situação da cobrança no Banco Inter;
+- identificadores e situação da cobrança na Woovi (OpenPix), incluindo o vínculo ao pedido por `correlationID`;
 - `txid`, identificador de localização e identificador de evento do provedor;
 - código Pix copia e cola e dados do QR Code;
 - valor, moeda, vencimento, aprovação, falha, estorno ou contestação;
@@ -108,6 +106,8 @@ Para operar a loja e as recompensas, são armazenados:
 
 O histórico também abrange progresso e resgates da Escala de Recompensas, Login Diário, Passe de Batalha e respectivas entregas.
 
+No Passe de Batalha são mantidos temporada, nível, XP, eventos e referências de crédito, acesso Premium e resgates. Quando a integração está habilitada, o sistema consulta periodicamente o estado de missões do jogo por `mission_get` e registra usuário, personagem, missão, último valor/resultado observado, quantidade de conclusões creditadas e datas de consulta (`mission_state_baselines`). Também guarda referências mensais de vitórias de Arena e blocos de progresso já concedidos. Esses registros evitam crédito duplicado; ocultar uma temporada não equivale a apagar os dados de progresso.
+
 ### 3.7. Convites e atividade
 
 O sistema registra:
@@ -117,6 +117,8 @@ O sistema registra:
 - sequência de dias de atividade e data de validação;
 - data da atividade, experiência total, ouro total e nome de personagem de referência;
 - conclusão de missões e referências técnicas usadas para impedir duplicidade.
+
+Os registros diários distinguem atividade detectada e missão concluída. A consulta administrativa autorizada apresenta convidador, convidados, identificadores, nomes de usuário, personagem de referência, sequência de atividade e situação de validação. Os vínculos de convite são preservados separadamente dos snapshots operacionais.
 
 ### 3.8. Sessão, segurança e auditoria
 
@@ -131,7 +133,7 @@ O GF Royal trata:
 - identificador do navegador, em hash em alguns fluxos e em formato legível em eventos e auditorias;
 - IDs de usuário, pedido, pagamento, requisição e entidades afetadas;
 - ação, sucesso, motivo e metadados contextuais de segurança ou auditoria;
-- chaves administrativas somente em hash, com prefixo, escopo, uso e revogação.
+- chaves administrativas somente em hash, com prefixo, escopo, proprietário, emissor, validade, uso e revogação.
 
 Os logs normais do servidor também podem registrar dados técnicos da requisição, como método, caminho, identificador da requisição, endereço remoto, horário e resultado. O corpo contendo o CPF não é incluído pelos pontos de log explícitos auditados.
 
@@ -150,7 +152,9 @@ Quando a pontuação fica na faixa intermediária, o GF Royal cria um desafio te
 
 O idioma escolhido é salvo no `localStorage` do navegador. Não é usado para autenticação.
 
-O Hall da Fama publica nome e classe do personagem, participações, vitórias, derrotas, MVPs e pontuação. O site também mantém snapshots mensais dessas estatísticas e registros de campeões.
+O Hall da Fama publica nome e classe do personagem, participações, vitórias, derrotas, MVPs e pontuação/classificação, nas apresentações Ranking Royal e Ascensão. O site mantém snapshots mensais, registros de campeões, referências dos contadores no início da temporada e históricos de fechamento com a classificação daquele instante, período, origem da operação e identificador de quem iniciou a ação quando disponível. Operações manuais de snapshot/reset também são auditadas.
+
+O catálogo Wiki contém informações do jogo. Com `WIKI_PUBLIC_ENABLED=false`, sua consulta pública é desativada; o backend restringe a consulta a chaves administrativas ativas com escopo adequado. A flag controla acesso ao catálogo, não a eliminação de dados de contas ou históricos.
 
 ## 4. Para que os dados são usados
 
@@ -174,17 +178,17 @@ O GF Royal não vende dados pessoais. O código atual realiza os seguintes compa
 
 | Destinatário | Dados envolvidos | Motivo |
 |---|---|---|
-| **Banco Inter** | CPF, nome, valor, moeda, número do pedido e identificadores da cobrança | Criar e reconciliar a cobrança Pix |
+| **Woovi (OpenPix)** | Valor em centavos e ID do pedido na criação; identificadores, situação e dados da cobrança na consulta e reconciliação. O código não envia CPF, nome ou e-mail na criação simples | Criar e reconciliar a cobrança Pix; quando o QR Code é uma URL remota retornada pelo provedor, o navegador também requisita essa imagem |
 | **Resend** | E-mail e conteúdo da mensagem, incluindo código ou link de verificação/recuperação | Enviar mensagens transacionais |
 | **Discord** | Código OAuth, dados técnicos do fluxo e solicitação do perfil no escopo `identify` | Vincular a conta Discord; o GF Royal recebe ID, nomes e avatar |
 | **Google reCAPTCHA** | Token do desafio, chave do site, ação e dados técnicos produzidos pelo navegador | Verificação contra abuso e automação |
 | **Google Fonts / Google Static** | Requisição do navegador, que normalmente inclui IP e dados técnicos | Carregar fontes visuais do site |
-| **unpkg / Boxicons** | Requisição do navegador, que normalmente inclui IP e dados técnicos | Carregar a biblioteca de ícones |
 | **YouTube (`youtube-nocookie.com`)** | Requisição do navegador e interação com o vídeo | Exibir vídeos incorporados na Home |
 | **Discord CDN e links de mensagens** | Requisição do navegador ao carregar imagem remota ou abrir o link | Exibir imagens e permitir leitura da publicação original |
-| **Google Drive** | Requisição feita quando o usuário abre um espelho de download | Disponibilizar o cliente do jogo |
 
 Esses fornecedores podem tratar IP, navegador, referenciador e cookies conforme suas próprias políticas. O código do GF Royal não permite confirmar a lista exata de cookies que cada terceiro poderá definir.
+
+Boxicons é empacotado e servido pelo próprio site, sem carregamento atual por unpkg. Os botões de download do cliente estão desabilitados e não contêm links ativos para Google Drive. A hospedagem e eventuais proxies também podem processar requisições e logs técnicos; a identificação dos operadores e suas condições de retenção deve ser confirmada na implantação antes da publicação oficial, sem presumir um fornecedor a partir do código.
 
 Os bancos do próprio jogo também recebem login, hash de senha compatível, saldo e entregas necessárias à operação do servidor.
 
@@ -192,13 +196,13 @@ Os bancos do próprio jogo também recebem login, hash de senha compatível, sal
 
 O GF Royal usa cookies próprios essenciais:
 
-- **cookie de sessão:** contém um token opaco; é `httpOnly`, usa `Secure` em produção e `SameSite=Lax` ou `SameSite=None` conforme a implantação; a validade padrão configurada é de 7 dias;
+- **cookie de sessão:** contém um token opaco; é `httpOnly`, usa `Secure` em produção e `SameSite=Lax` ou `SameSite=None` conforme a implantação; os padrões são 12 horas sem “manter conectado” e 7 dias com essa opção, sujeitos também à expiração por inatividade;
 - **cookies de estado OAuth do Discord:** `httpOnly`, com validade de 10 minutos;
 - **cookie temporário da etapa Discord no cadastro:** `httpOnly`, com validade de 30 minutos.
 
 O token CSRF não é um cookie separado. Ele é solicitado ao backend, devolvido ao cliente e enviado no cabeçalho `X-CSRF-Token`; somente seu hash fica associado à sessão no banco.
 
-O site também usa `localStorage` apenas para conservar a preferência de idioma. Serviços externos carregados na página, especialmente Google reCAPTCHA, Google Fonts, YouTube e unpkg, podem empregar cookies ou tecnologias próprias.
+O site também usa `localStorage` apenas para conservar a preferência de idioma. Serviços externos carregados na página, especialmente Google reCAPTCHA, Google Fonts e YouTube, podem empregar cookies ou tecnologias próprias.
 
 ## 7. Proteção dos dados
 
@@ -216,6 +220,8 @@ As medidas confirmadas no código incluem:
 
 Nenhum sistema é totalmente imune a incidentes. Estas medidas não constituem promessa de segurança absoluta.
 
+A conexão aos bancos do jogo tem configuração SSL própria. Como exceção operacional temporária, SSL desativado para host não reconhecido como privado/loopback gera aviso de segurança, mas não bloqueia o startup. Portanto, não se garante criptografia nesse trecho: o suporte SSL e a configuração efetiva precisam ser confirmados com o administrador da infraestrutura.
+
 ## 8. Retenção e exclusão
 
 O código define alguns prazos operacionais:
@@ -226,14 +232,15 @@ O código define alguns prazos operacionais:
 - verificação de e-mail: prazos configuráveis, atualmente com referências de 30 minutos e 24 horas conforme o tipo de fluxo;
 - recuperação de senha: 30 minutos;
 - desafio alternativo do reCAPTCHA: 10 minutos;
-- cobrança Pix: 30 minutos;
+- pedido pendente: referência de 30 minutos no site; a validade efetiva da cobrança Pix também depende do vencimento retornado pelo provedor;
 - tokens de verificação, recuperação, desafios reCAPTCHA e idempotência expirados: remoção após 30 dias;
 - buckets técnicos de limitação de eventos: remoção após 2 dias;
 - snapshots e eventos operacionais de convites: remoção após 400 dias;
-- snapshots mensais do ranking: limpeza após 13 meses;
 - IP e user-agent em eventos de segurança: anonimização após 180 dias; auditoria administrativa: após 1 ano; auditoria financeira: após 5 anos.
 
 Pedidos, pagamentos, entregas, resgates, vínculos permanentes de convite e o conteúdo não pessoal das trilhas de auditoria não são apagados automaticamente, pois podem sustentar saldo, reconciliação, prevenção de fraude, defesa de direitos e obrigações legais ou regulatórias. Uma solicitação de exclusão desses registros exige análise individual.
+
+A rotina de retenção auditada não estabelece limpeza por idade para o timestamp de aceite, referências de missões/Arena, snapshots e campeões mensais nem para os históricos de temporada do ranking. A antiga afirmação de limpeza de snapshots após 13 meses não foi confirmada no código atual. Reset de temporada e ocultação de recursos não equivalem a exclusão da conta. Os prazos operacionais dependem da execução das rotinas na implantação e não substituem uma política de retenção aprovada juridicamente.
 
 Também não existe hoje uma função de **autoexclusão da conta** no painel. O estado técnico `deleted` bloqueia a conta, mas não equivale, por si só, à eliminação física de todos os registros relacionados.
 

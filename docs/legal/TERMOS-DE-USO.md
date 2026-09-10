@@ -1,10 +1,11 @@
 # Termos de Uso — GF Royal
 
-> **Versão para revisão humana — 2 de setembro de 2026.** Este documento não deve ser publicado antes da definição da política de reembolso e de revisão jurídica.
+> **Versão para revisão humana — 10 de setembro de 2026.** Este documento não deve ser publicado oficialmente antes da definição da política de reembolso e de revisão jurídica. A operação do site em produção não substitui essas etapas.
 
 ## 1. Identificação do responsável
 
 - **Nome do projeto:** GF Royal
+- **Domínio do portal em produção:** https://gfroyal.com
 - **Razão Social:** Alisson Gomes de Santana
 - **CNPJ:** 67.593.966/0001-50
 - **Contato:** **gfroyal2@gmail.com**
@@ -13,7 +14,7 @@
 
 Ao criar uma conta, acessar o portal ou utilizar o servidor GF Royal, o titular da conta declara que leu e aceita estes Termos e a Política de Privacidade. Se não concordar, não deverá continuar usando os serviços.
 
-O cadastro atual exige a marcação de aceite no frontend. O código auditado não mantém no backend um registro versionado da data e da versão específica dos Termos aceitos; essa limitação deverá ser considerada antes da publicação definitiva.
+O cadastro exige a marcação de aceite no frontend e o backend valida `termsAccepted=true`. A data e hora do aceite são armazenadas em `termsAcceptedAt`, inclusive quando o cadastro passa pela verificação alternativa por e-mail. O código não registra a versão específica dos documentos aceitos; essa limitação permanece pendente de avaliação antes da publicação definitiva.
 
 ## 3. Natureza do serviço
 
@@ -75,17 +76,23 @@ A compra é realizada em reais por Pix. O backend usa preço, pacote e quantidad
 
 ## 8. Pagamentos Pix
 
-Para gerar uma cobrança, o usuário escolhe um pacote e informa o CPF solicitado pela tela. O backend cria um pedido, envia ao Banco Inter os dados necessários à cobrança e acompanha sua situação por identificadores e webhook.
+O usuário escolhe um pacote e o backend cria um pedido. **Woovi (OpenPix) é o único provedor ativo de pagamentos.** Na criação da cobrança Pix simples, o código envia somente valor em centavos e identificador do pedido, e acompanha o pagamento por consultas e webhook. Banco Inter e Asaas não são integrações ativas; registros históricos podem permanecer para consulta e auditoria.
 
-O CPF em formato legível é usado pelo código do GF Royal apenas na requisição de criação da cobrança e não é armazenado no banco do site. O corpo completo do pedido, incluindo o CPF, participa de um digest SHA-256 de idempotência; somente esse digest não reversível é persistido para detectar reenvios divergentes. Os demais registros financeiros, como pedido, valor, `txid`, situação, datas e histórico de entrega, são conservados para executar e reconciliar a compra, prevenir duplicidade, prestar suporte e atender obrigações aplicáveis.
+A interface da Loja ainda solicita CPF e o envia ao backend em `cpfCnpj`, embora a API aceite esse campo como opcional por compatibilidade. **O CPF não é repassado à Woovi nessa criação de cobrança**, assim como nome e e-mail não integram esse envio. Não foi encontrado armazenamento legível do CPF nos campos e pontos de log auditados; quando informado, ele participa do hash SHA-256 da requisição usado para idempotência. Isso não constitui garantia de anonimização nem de ausência em logs externos à aplicação.
 
-> **Revisão obrigatória:** não foi tecnicamente nem documentalmente confirmado que o Banco Central imponha CPF obrigatório para toda cobrança Pix. A interface do GF Royal o exige e o Banco Inter o recebe como `devedor.cpf`, mas a documentação oficial consultada apresenta esse campo como opcional. Qualquer justificativa de “obrigação regulatória” deverá ser confirmada com o Banco Inter ou por assessoria jurídica antes da publicação.
+> **Revisão obrigatória:** a coleta residual de CPF na interface precisa ter sua necessidade e finalidade revistas pela equipe e pelo responsável jurídico. Não deve ser apresentada como obrigação do Banco Central ou exigência da Woovi. A revisão destes documentos não remove o campo do fluxo atual.
+
+Pedidos, valores, identificadores da cobrança, situação, datas e histórico de entrega são conservados para executar e reconciliar a compra, prevenir duplicidade, prestar suporte e atender obrigações aplicáveis.
 
 O pagamento somente será considerado concluído quando o backend confirmar o estado aprovado e o valor esperado. Comprovantes, QR Codes ou telas do navegador não substituem essa confirmação.
 
 ## 9. Entregas, recompensas e conteúdo virtual
 
 O portal registra e entrega Royal Coin, itens, caixas, benefícios do Login Diário, Passe de Batalha e Escala de Recompensas. Algumas entregas podem permanecer pendentes enquanto a integração com os bancos do jogo estiver indisponível e ser tentadas novamente.
+
+O Passe de Batalha possui temporadas com visibilidade controlada pela administração. Quando habilitado, o progresso por missões usa consultas periódicas de estado no jogo e referências de conclusões já creditadas; ocultar uma temporada não significa apagar seu histórico. Convites são vinculados a contas e validados por registros de atividade e missões, sujeitos às regras disponíveis no serviço.
+
+O Hall da Fama apresenta Ranking Royal e Ascensão. O código mantém referências de início e históricos de fechamento de temporadas e permite operações administrativas de snapshot/reset. Essas operações não equivalem a redefinir os contadores originais do jogo nem a excluir contas. A disponibilidade pública da Wiki depende da configuração do serviço; com a Wiki pública desativada, o catálogo fica restrito ao acesso administrativo autorizado.
 
 Itens, rankings, temporadas, missões, bônus e critérios de progressão poderão ser ajustados por razões de equilíbrio, correção de falhas, segurança ou evolução do serviço. Alterações não devem apagar arbitrariamente direitos de compra já confirmados nem afastar direitos assegurados por lei.
 
@@ -99,7 +106,7 @@ Até que uma política seja aprovada, nenhuma regra adicional deve ser inferida 
 
 ## 11. Disponibilidade e manutenção
 
-O GF Royal não oferece SLA comercial nem garante funcionamento contínuo ou livre de erros. O portal, o servidor do jogo, o Banco Inter, o Discord, o e-mail e outras integrações podem ficar temporariamente indisponíveis por manutenção, falha, atualização, ataque, caso fortuito ou evento fora do controle razoável do projeto.
+O GF Royal não oferece SLA comercial nem garante funcionamento contínuo ou livre de erros. O portal, o servidor do jogo, a Woovi (OpenPix), o Discord, o e-mail e outras integrações podem ficar temporariamente indisponíveis por manutenção, falha, atualização, ataque, caso fortuito ou evento fora do controle razoável do projeto.
 
 O projeto poderá interromper ou modificar funcionalidades para corrigir falhas, preservar segurança, realizar manutenção ou cumprir obrigação legal. Isso não elimina responsabilidades que não possam ser afastadas pela legislação aplicável.
 
@@ -111,7 +118,7 @@ Ao descobrir uma possível vulnerabilidade, o usuário deverá interromper qualq
 
 ## 13. Integrações e links externos
 
-O serviço utiliza ou direciona para Banco Inter, Resend, Discord, Google reCAPTCHA, Google Fonts, YouTube, Google Drive, unpkg/Boxicons e outros recursos indicados na Política de Privacidade. Cada terceiro opera sob termos e políticas próprios.
+O serviço utiliza ou direciona para Woovi (OpenPix), Resend, Discord e sua CDN, Google reCAPTCHA, Google Fonts/Google Static e YouTube, conforme descrito na Política de Privacidade. Cada terceiro opera sob termos e políticas próprios. Boxicons é servido pelo próprio site; os botões de download estão desabilitados, sem links ativos para Google Drive.
 
 O GF Royal não controla disponibilidade, conteúdo ou práticas de privacidade de páginas externas. Links externos não representam endosso irrestrito ao conteúdo do destino.
 
