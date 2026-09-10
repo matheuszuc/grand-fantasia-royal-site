@@ -1374,7 +1374,6 @@ export class BattlePassService {
         currency: order.currency,
         payerEmail: user.email,
         payerName: user.name,
-        payerCpfCnpj: null,
         existingCustomerId: null,
         expiresAt: order.expiresAt,
         idempotencyKey

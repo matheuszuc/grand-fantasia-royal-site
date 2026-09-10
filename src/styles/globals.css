@@ -1297,7 +1297,7 @@ button {
   line-height: 1.55;
 }
 
-.purchase-cpf-continue {
+.purchase-confirmation-continue {
   border-color: rgba(201, 162, 39, 0.76) !important;
   background: linear-gradient(180deg, var(--gold-bright), var(--gold)) !important;
   color: var(--midnight) !important;
@@ -1305,17 +1305,17 @@ button {
   cursor: pointer;
 }
 
-.purchase-cpf-continue:hover:not(:disabled) {
+.purchase-confirmation-continue:hover:not(:disabled) {
   box-shadow: 0 0 24px rgba(201, 162, 39, 0.36);
   transform: translateY(-1px);
 }
 
-.purchase-cpf-continue:focus-visible {
+.purchase-confirmation-continue:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
-.purchase-cpf-continue:disabled {
+.purchase-confirmation-continue:disabled {
   border-color: rgba(201, 162, 39, 0.35) !important;
   background: rgba(24, 32, 80, 0.82) !important;
   color: rgba(237, 227, 203, 0.72) !important;

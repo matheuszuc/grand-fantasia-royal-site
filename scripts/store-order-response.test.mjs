@@ -37,14 +37,14 @@ test('POST /orders valida JSON antes de liberar o pedido para o estado da Loja',
     if (url.endsWith('/auth/csrf')) return Response.json({ csrfToken: 'csrf-fixture' })
     assert.ok(url.endsWith('/orders'))
     assert.equal(options.method, 'POST')
-    assert.equal(JSON.parse(options.body).cpfCnpj, '12345678901')
+    assert.deepEqual(JSON.parse(options.body), { packageCode: 'coins' })
     assert.equal(options.headers.get('X-CSRF-Token'), 'csrf-fixture')
     return Response.json(payload, { status: 201 })
   })
-  assert.equal((await store.createPendingOrder('coins', '12345678901')).order.rewardAmount, 1600)
+  assert.equal((await store.createPendingOrder('coins')).order.rewardAmount, 1600)
   for (const invalid of [{}, { type: 'payment-updated' }, { statusCode: 201, body: valid }, { ...valid, order: undefined }, { ...valid, order: { ...valid.order, rewardAmount: undefined } }, { ...valid, pix: null }]) {
     payload = invalid
-    await assert.rejects(store.createPendingOrder('coins', '12345678901'), error => error.code === 'INVALID_ORDER_RESPONSE')
+    await assert.rejects(store.createPendingOrder('coins'), error => error.code === 'INVALID_ORDER_RESPONSE')
   }
 })
 
