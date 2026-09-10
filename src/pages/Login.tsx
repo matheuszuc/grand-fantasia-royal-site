@@ -186,9 +186,9 @@ export default function Login() {
     setErrorMessage(undefined)
 
     try {
-      await authApi.resendVerification(unverifiedEmail)
-      setResendMessage(t.login.resendSuccess)
-      setResendCooldown(60)
+      const result = await authApi.resendVerification(unverifiedEmail)
+      setResendMessage(result.message)
+      setResendCooldown(result.retryAfterSeconds ?? 60)
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error))
     } finally {

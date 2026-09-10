@@ -38,6 +38,7 @@ export function isChallenge(
 type SuccessResponse = {
   success: true
   message: string
+  retryAfterSeconds?: number
 }
 
 type CsrfResponse = {
@@ -48,6 +49,7 @@ function toResult(response: SuccessResponse, fallbackMessage: string): AuthApiRe
   return {
     ok: true,
     message: response.message || fallbackMessage,
+    retryAfterSeconds: response.retryAfterSeconds,
   }
 }
 

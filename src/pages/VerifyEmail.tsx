@@ -5,6 +5,7 @@ import AuthHeader from '../components/auth/AuthHeader'
 import PublicLayout from '../components/layout/PublicLayout'
 import Alert from '../components/ui/Alert'
 import RoyalButton from '../components/ui/RoyalButton'
+import { useAuth } from '../contexts/AuthContext'
 import { authApi } from '../features/auth/services/authApi'
 import type { AuthApiResult } from '../features/auth/types/authTypes'
 import { useTranslation } from '../i18n'
@@ -14,6 +15,7 @@ import styles from './VerifyEmail.module.css'
 type VerifyEmailState = {
   email?: string
   mode?: 'sent'
+  retryAfterSeconds?: number
 }
 
 type VerificationStatus = 'idle' | 'loading' | 'success' | 'error'
@@ -24,11 +26,13 @@ export default function VerifyEmail() {
   const { t } = useTranslation()
   const location = useLocation()
   const [searchParams] = useSearchParams()
-  const { email } = (location.state ?? {}) as VerifyEmailState
+  const { user } = useAuth()
+  const { email: initialEmail, retryAfterSeconds } = (location.state ?? {}) as VerifyEmailState
+  const email = initialEmail ?? user?.email ?? ''
   const token = searchParams.get('token')?.trim() ?? ''
   const activeTokenRef = useRef<string | null>(null)
   const [code, setCode] = useState('')
-  const [cooldown, setCooldown] = useState(0)
+  const [cooldown, setCooldown] = useState(retryAfterSeconds ?? 0)
   const [isConfirmingCode, setIsConfirmingCode] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [message, setMessage] = useState<string>()
@@ -97,6 +101,7 @@ export default function VerifyEmail() {
   }, [cooldown])
 
   async function handleResend() {
+    if (isSending || cooldown > 0) return
     if (!email) {
       setErrorMessage(t.verifyEmail.noEmail)
       return
@@ -109,7 +114,7 @@ export default function VerifyEmail() {
     try {
       const result = await authApi.resendVerification(email)
       setMessage(result.message)
-      setCooldown(60)
+      setCooldown(result.retryAfterSeconds ?? 60)
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error))
     } finally {

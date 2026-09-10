@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
 import { ContextBackLink } from '../components/navigation'
@@ -209,6 +209,7 @@ export default function UserStore() {
     try {
       const result = await authApi.resendVerification(user.email)
       setResendMessage(result.message)
+      navigate('/verify-email', { state: { email: user.email, retryAfterSeconds: result.retryAfterSeconds } })
     } catch (error) {
       if (error instanceof ApiError) {
         setResendMessage(getApiErrorMessage(error))
@@ -274,6 +275,7 @@ export default function UserStore() {
           <div className="mb-5">
             <Alert tone="error">
               <span>{t.store.emailNotVerified}</span>
+              <Link className="underline ml-2" to="/verify-email" state={{ email: user?.email }}>Digitar código de verificação</Link>
               {' '}
               <button
                 className="underline font-semibold hover:opacity-80 ml-2"
