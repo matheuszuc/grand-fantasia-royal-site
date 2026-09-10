@@ -18,7 +18,7 @@ test("extrai URLs youtube.com e youtu.be sem pontuacao final", () => {
 });
 
 test("converte embed de anuncio no contrato do webhook", () => {
-  const payload = parseMessage({ ...base, embeds: [{ title: "Atualizacao", description: "Conteudo completo", image: { url: "https://cdn.example/news.png" } }] }, { contentType: "news", category: "anuncio", language: "pt-BR" });
+  const payload = parseMessage({ ...base, content: "Titulo alternativo\nTexto alternativo", embeds: [{ title: "Atualizacao", description: "Conteudo completo", image: { url: "https://cdn.example/news.png" } }] }, { contentType: "news", category: "anuncio", language: "pt-BR" });
   assert.deepEqual(payload, {
     action: "upsert", contentType: "news", discordMessageId: base.id,
     discordMessageUrl: `https://discord.com/channels/${base.guildId}/${base.channelId}/${base.id}`,
@@ -27,14 +27,45 @@ test("converte embed de anuncio no contrato do webhook", () => {
   });
 });
 
+test("converte anuncio de texto simples com emojis e markdown", () => {
+  const content = [
+    "🎉 **BETA ROYAL** 🎉",
+    "",
+    "Preparem-se para uma nova jornada em Saphael!",
+    "**O beta começa nesta sexta-feira.**"
+  ].join("\n");
+  const payload = parseMessage(
+    { ...base, content },
+    { contentType: "news", category: "anuncio", language: "pt-BR" }
+  );
+
+  assert.equal(payload.title, "BETA ROYAL");
+  assert.equal(payload.description, "Preparem-se para uma nova jornada em Saphael!\n**O beta começa nesta sexta-feira.**");
+  assert.equal(payload.imageUrl, null);
+});
+
+test("limita titulo de texto simples e aceita mensagem de uma linha", () => {
+  const longTitle = `📢 **${"Atualizacao ".repeat(20)}**`;
+  const payload = parseMessage(
+    { ...base, content: longTitle, embeds: [{ thumbnail: { url: "https://cdn.example/thumb.png" } }] },
+    { contentType: "news", category: "evento", language: "pt-BR" }
+  );
+
+  assert.equal(Array.from(payload.title).length, 100);
+  assert.match(payload.title, /\.\.\.$/);
+  assert.equal(payload.description, payload.title);
+  assert.equal(payload.imageUrl, "https://cdn.example/thumb.png");
+});
+
 test("converte mensagem de video e preserva texto ao redor", () => {
   const payload = parseMessage({ ...base, content: "Assista ao trailer https://youtu.be/abcdefghijk" }, { contentType: "video", category: null, language: null });
   assert.equal(payload.youtubeUrl, "https://youtu.be/abcdefghijk");
   assert.equal(payload.description, "Assista ao trailer");
 });
 
-test("ignora formatos sem embed ou sem YouTube e cria evento de delete", () => {
+test("ignora anuncio vazio ou so com emojis e pontuacao, e video sem YouTube", () => {
   assert.equal(parseMessage(base, { contentType: "news", category: "evento", language: "fr" }), null);
+  assert.equal(parseMessage({ ...base, content: "🎉 !!!\n✨ ---" }, { contentType: "news", category: "evento", language: "fr" }), null);
   assert.equal(parseMessage(base, { contentType: "video", category: null, language: null }), null);
   assert.deepEqual(parseDelete(base, { contentType: "video" }), { action: "delete", contentType: "video", discordMessageId: base.id });
 });
