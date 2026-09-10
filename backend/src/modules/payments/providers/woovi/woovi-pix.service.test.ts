@@ -61,7 +61,6 @@ test("criacao de cobranca envia somente value e Order ID como correlationID", as
     currency: "BRL",
     payerEmail: "jogador@example.com",
     payerName: "Jogador",
-    payerCpfCnpj: "12345678901",
     existingCustomerId: null,
     expiresAt: null,
     idempotencyKey: "idem-1"

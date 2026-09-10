@@ -24,7 +24,6 @@ export type CreatePixChargeInput = {
   currency: string;
   payerEmail: string;
   payerName: string;
-  payerCpfCnpj?: string | null;
   existingCustomerId?: string | null;
   expiresAt: Date | null;
   idempotencyKey: string;

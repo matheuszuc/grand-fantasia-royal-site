@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
@@ -25,25 +25,17 @@ type CreatedOrderDetails = {
   storePackage: StorePackage
 }
 
-function onlyDigits(value: string) {
-  return value.replace(/\D/g, '')
-}
-
-type CpfModalProps = {
+type PurchaseConfirmationModalProps = {
   storePackage: StorePackage
   isCreating: boolean
   errorMessage?: string
-  onConfirm: (cpf: string) => void
+  onConfirm: () => void
   onClose: () => void
 }
 
-// Pede o CPF antes de gerar o Pix conforme a politica de cobranca do projeto.
-// O valor nao e armazenado no banco (pendencia futura de LGPD).
-function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }: CpfModalProps) {
+// Mantem a confirmacao de pacote e valor antes de gerar o Pix, sem dados pessoais.
+function PurchaseConfirmationModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }: PurchaseConfirmationModalProps) {
   const { t } = useTranslation()
-  const [cpf, setCpf] = useState('')
-  const [cpfError, setCpfError] = useState<string>()
-  const isCpfReady = onlyDigits(cpf).length === 11
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -63,24 +55,10 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const digits = onlyDigits(cpf)
-
-    if (digits.length !== 11) {
-      setCpfError(t.store.cpfInvalid)
-      return
-    }
-
-    setCpfError(undefined)
-    onConfirm(digits)
-  }
-
   return (
     <div className="panel-modal-backdrop" onMouseDown={handleBackdropClick} role="presentation">
       <div
-        aria-labelledby="cpf-modal-title"
+        aria-labelledby="purchase-confirmation-title"
         aria-modal="true"
         className="panel-modal store-order-modal"
         role="dialog"
@@ -95,46 +73,27 @@ function CpfModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }
         </button>
 
         <p className="panel-card-kicker">{`${formatApAmount(storePackage.apAmount)} Royal Coin`}</p>
-        <h2 id="cpf-modal-title">{t.store.cpfTitle}</h2>
-        <p>{t.store.cpfDescription}</p>
+        <h2 id="purchase-confirmation-title">{t.store.purchaseConfirmationTitle}</h2>
+        <p>{t.store.purchaseConfirmationDescription}</p>
 
-        <form onSubmit={handleSubmit}>
-          <div className="store-pix-copy">
-            <label htmlFor="cpf-input">{t.store.cpfLabel}</label>
-            <input
-              autoFocus
-              className="w-full rounded-lg border border-white/20 bg-white px-3 py-3 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-300"
-              id="cpf-input"
-              inputMode="numeric"
-              maxLength={14}
-              onChange={(event) => setCpf(event.target.value)}
-              placeholder={t.store.cpfPlaceholder}
-              style={{ color: '#0f172a' }}
-              type="text"
-              value={cpf}
-            />
-          </div>
-
-          {cpfError && (
-            <div className="store-order-status-note store-order-status-error">{cpfError}</div>
-          )}
-
-          {!cpfError && errorMessage && (
+        <div>
+          {errorMessage && (
             <div className="store-order-status-note store-order-status-error">{errorMessage}</div>
           )}
 
           <div className="store-order-actions">
             <Button onClick={onClose} type="button" variant="secondary">{t.store.cancel}</Button>
             <Button
-              className="purchase-cpf-continue"
-              disabled={isCreating || !isCpfReady}
-              type="submit"
+              className="purchase-confirmation-continue"
+              disabled={isCreating}
+              onClick={onConfirm}
+              type="button"
               variant="primary"
             >
               {isCreating ? t.store.generatingPix : t.store.continue}
             </Button>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   )
@@ -175,10 +134,10 @@ function UserStoreContent() {
   const { t } = useTranslation()
   const [packages, setPackages] = useState<StorePackage[]>([])
   const [createdOrderDetails, setCreatedOrderDetails] = useState<CreatedOrderDetails | null>(null)
-  const [cpfPackage, setCpfPackage] = useState<StorePackage | null>(null)
+  const [selectedPackage, setSelectedPackage] = useState<StorePackage | null>(null)
   const [creatingPackageCode, setCreatingPackageCode] = useState<string>()
   const [errorMessage, setErrorMessage] = useState<string>()
-  // Erro da criacao do pedido, exibido DENTRO do modal de CPF para o usuario poder
+  // Erro da criacao do pedido, exibido dentro da confirmacao para o usuario poder
   // tentar de novo no mesmo lugar (o errorMessage da pagina fica atras do modal).
   const [orderErrorMessage, setOrderErrorMessage] = useState<string>()
   const [isLoading, setIsLoading] = useState(true)
@@ -224,7 +183,7 @@ function UserStoreContent() {
     }
   }
 
-  // Abre o modal de CPF antes de criar o pedido Pix.
+  // Confirma pacote e valor antes de criar o pedido Pix, sem coletar dados pessoais.
   function handleSelectPackage(storePackage: StorePackage) {
     if (isAuthLoading) return
     if (!isAuthenticated) {
@@ -234,10 +193,10 @@ function UserStoreContent() {
     if (emailNotVerified) return
 
     setErrorMessage(undefined)
-    setCpfPackage(storePackage)
+    setSelectedPackage(storePackage)
   }
 
-  async function handleCreateOrder(storePackage: StorePackage, cpfCnpj: string) {
+  async function handleCreateOrder(storePackage: StorePackage) {
     if (emailNotVerified) return
 
     setCreatedOrderDetails(null)
@@ -246,13 +205,13 @@ function UserStoreContent() {
     setCreatingPackageCode(storePackage.code)
 
     try {
-      const order = await createPendingOrder(storePackage.code, cpfCnpj)
-      setCpfPackage(null)
+      const order = await createPendingOrder(storePackage.code)
+      setSelectedPackage(null)
       setCreatedOrderDetails({ order, storePackage })
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
         setErrorMessage(t.store.emailNotVerified)
-        setCpfPackage(null)
+        setSelectedPackage(null)
       } else if (error instanceof ApiError && error.code === 'INVALID_ORDER_RESPONSE') {
         setOrderErrorMessage(error.message)
       } else if (error instanceof ApiTimeoutError) {
@@ -335,16 +294,16 @@ function UserStoreContent() {
           </Button>
         )}
 
-        {cpfPackage && (
-          <CpfModal
+        {selectedPackage && (
+          <PurchaseConfirmationModal
             errorMessage={orderErrorMessage}
-            isCreating={creatingPackageCode === cpfPackage.code}
+            isCreating={creatingPackageCode === selectedPackage.code}
             onClose={() => {
-              setCpfPackage(null)
+              setSelectedPackage(null)
               setOrderErrorMessage(undefined)
             }}
-            onConfirm={(cpf) => handleCreateOrder(cpfPackage, cpf)}
-            storePackage={cpfPackage}
+            onConfirm={() => handleCreateOrder(selectedPackage)}
+            storePackage={selectedPackage}
           />
         )}
 

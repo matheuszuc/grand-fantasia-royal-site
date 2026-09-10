@@ -420,7 +420,6 @@ export class OrdersService {
     return this.attachPixChargeToOrder({
       context,
       user,
-      parsedInput,
       idempotencyKey,
       requestInfo
     });
@@ -611,11 +610,10 @@ export class OrdersService {
   private async attachPixChargeToOrder(params: {
     context: PendingOrderContext;
     user: { id: string; email: string; name: string };
-    parsedInput: CreateOrderInput;
     idempotencyKey: string;
     requestInfo: RequestInfo;
   }): Promise<CreateOrderResult> {
-    const { context, user, parsedInput, idempotencyKey, requestInfo } = params;
+    const { context, user, idempotencyKey, requestInfo } = params;
     const { order } = context;
 
     const provider = getPaymentProvider();
@@ -630,8 +628,6 @@ export class OrdersService {
         currency: order.currency,
         payerEmail: user.email,
         payerName: user.name,
-        // CPF/CNPJ vem do body da compra (sessao do usuario); nao e armazenado.
-        payerCpfCnpj: parsedInput.cpfCnpj ?? null,
         existingCustomerId: null,
         expiresAt: order.expiresAt,
         idempotencyKey

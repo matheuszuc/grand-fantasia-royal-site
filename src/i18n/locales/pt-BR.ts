@@ -100,8 +100,7 @@ export type Translations = {
     confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string
     buy: string; buying: string
     orderSummaryLabel: string; pixQrAlt: string
-    cpfTitle: string; cpfDescription: string; cpfLabel: string
-    cpfPlaceholder: string; cpfInvalid: string; cancel: string
+    purchaseConfirmationTitle: string; purchaseConfirmationDescription: string; cancel: string
     continue: string; generatingPix: string
   }
   rewards: {
@@ -505,11 +504,8 @@ const ptBR: Translations = {
     buying: 'Criando pedido...',
     orderSummaryLabel: 'Resumo do pedido',
     pixQrAlt: 'QR Code Pix do pedido',
-    cpfTitle: 'Informe seu CPF',
-    cpfDescription: 'Digite seu CPF (somente numeros) para gerar o pagamento via Pix.',
-    cpfLabel: 'CPF',
-    cpfPlaceholder: 'Somente numeros',
-    cpfInvalid: 'Digite um CPF valido com 11 digitos (somente numeros).',
+    purchaseConfirmationTitle: 'Confirmar compra',
+    purchaseConfirmationDescription: 'Confira o pacote escolhido antes de gerar o pagamento via Pix.',
     cancel: 'Cancelar',
     continue: 'Continuar',
     generatingPix: 'Gerando Pix...',

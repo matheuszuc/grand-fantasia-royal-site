@@ -106,13 +106,10 @@ export async function listStorePackages() {
 // backend nunca responder, evitando o "Gerando Pix..." preso para sempre.
 const CREATE_ORDER_TIMEOUT_MS = 35_000
 
-export async function createPendingOrder(packageCode: string, cpfCnpj?: string) {
+export async function createPendingOrder(packageCode: string) {
   const response = await apiRequest<unknown>('/orders', {
     body: {
       packageCode,
-      // Enviado apenas quando informado (somente numeros), exclusivamente ao backend
-      // para a cobranca Pix. Nao e armazenado no banco.
-      ...(cpfCnpj ? { cpfCnpj } : {}),
     },
     csrf: true,
     headers: {
