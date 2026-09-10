@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import Card from '../../../components/ui/Card'
 import LoadingButton from '../../../components/ui/LoadingButton'
 import { authApi } from '../../auth/services/authApi'
@@ -11,6 +12,7 @@ type EmailVerificationCardProps = {
 }
 
 export default function EmailVerificationCard({ user }: EmailVerificationCardProps) {
+  const navigate = useNavigate()
   const [message, setMessage] = useState<string>()
   const [errorMessage, setErrorMessage] = useState<string>()
   const [isSending, setIsSending] = useState(false)
@@ -23,6 +25,7 @@ export default function EmailVerificationCard({ user }: EmailVerificationCardPro
     try {
       const result = await authApi.resendVerification(user.email)
       setMessage(result.message)
+      navigate('/verify-email', { state: { email: user.email, retryAfterSeconds: result.retryAfterSeconds } })
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error))
     } finally {
@@ -62,6 +65,7 @@ export default function EmailVerificationCard({ user }: EmailVerificationCardPro
         </div>
       )}
 
+      {!user.emailVerified && <Link className="block mt-4 underline" to="/verify-email" state={{ email: user.email }}>Digitar código de verificação</Link>}
       {!user.emailVerified && (
         <LoadingButton
           className="mt-4 min-h-10 px-4 py-2"

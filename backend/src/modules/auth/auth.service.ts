@@ -86,6 +86,7 @@ export function isChallengeResult(
 type SuccessResponse = {
   success: true;
   message: string;
+  retryAfterSeconds?: number;
 };
 
 const invalidCredentialsError = new AppError(
@@ -400,23 +401,29 @@ export class AuthService {
     const user = await usersService.findByEmail(emailNormalized);
 
     if (user && !user.emailVerifiedAt && !isBlockedUserStatus(user.status)) {
-      const sent = await this.requestEmailVerificationForUser(user, requestInfo, {
+      const delivery = await this.requestEmailVerificationForUser(user, requestInfo, {
         enforceCooldown: true
       });
 
       logResendEvent(
-        sent
+        delivery.sent
           ? "verification email resend sent"
           : "verification email resend blocked by cooldown",
         emailNormalized
       );
+      return {
+        ...emailVerificationGenericResponse,
+        retryAfterSeconds: delivery.retryAfterSeconds,
+        message: delivery.sent ? emailVerificationGenericResponse.message
+          : `Aguarde ${delivery.retryAfterSeconds}s para reenviar. Você pode confirmar com o código já recebido.`
+      };
     } else {
       // No pending user (not found, already verified, or blocked). Response stays
       // generic so the caller cannot tell whether the e-mail exists.
       logResendEvent("verification email resend ignored (generic response)");
     }
 
-    return emailVerificationGenericResponse;
+    return { ...emailVerificationGenericResponse, retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS };
   }
 
   async verifyEmail(input: unknown, requestInfo: RequestInfo): Promise<SuccessResponse> {
@@ -971,41 +978,26 @@ export class AuthService {
     throw emailNotVerifiedError;
   }
 
-  // Returns true when a new verification e-mail was actually sent, false when the
-  // resend was throttled by the backend cooldown / hourly cap.
+  // Both registration and resends count as deliveries. Report the remaining wait
+  // without replacing the existing code when throttled.
   async requestEmailVerificationForUser(
     user: User,
     requestInfo: RequestInfo,
     options: { enforceCooldown?: boolean } = {}
-  ): Promise<boolean> {
+  ): Promise<{ sent: boolean; retryAfterSeconds: number }> {
     if (options.enforceCooldown) {
-      const cooldownDate = addSeconds(
-        new Date(),
-        -env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
-      );
-      const hourlyDate = addHours(new Date(), -1);
-      const [recentToken, hourlyCount] = await Promise.all([
-        prisma.emailVerificationToken.findFirst({
-          where: {
-            userId: user.id,
-            createdAt: {
-              gt: cooldownDate
-            }
-          }
-        }),
-        prisma.emailVerificationToken.count({
-          where: {
-            userId: user.id,
-            createdAt: {
-              gt: hourlyDate
-            }
-          }
-        })
-      ]);
-
-      if (recentToken || hourlyCount >= env.EMAIL_VERIFICATION_MAX_PER_HOUR) {
-        return false;
-      }
+      const now = Date.now();
+      const tokens = await prisma.emailVerificationToken.findMany({
+        where: { userId: user.id, createdAt: { gt: new Date(now - Math.max(3600, env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS) * 1000) } },
+        orderBy: { createdAt: "desc" }
+      });
+      const latest = tokens[0];
+      const cooldownUntil = latest ? latest.createdAt.getTime() + env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000 : 0;
+      const hourlyTokens = tokens.filter(token => token.createdAt.getTime() > now - 3600_000);
+      const capToken = hourlyTokens[env.EMAIL_VERIFICATION_MAX_PER_HOUR - 1];
+      const hourlyUntil = capToken ? capToken.createdAt.getTime() + 3600_000 : 0;
+      const retryAfterSeconds = Math.max(0, Math.ceil((Math.max(cooldownUntil, hourlyUntil) - now) / 1000));
+      if (retryAfterSeconds > 0) return { sent: false, retryAfterSeconds };
     }
 
     const verification = await this.createEmailVerificationToken(user, requestInfo);
@@ -1022,7 +1014,7 @@ export class AuthService {
       userAgent: requestInfo.userAgent
     });
 
-    return true;
+    return { sent: true, retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS };
   }
 
   private async createEmailVerificationToken(user: User, requestInfo: RequestInfo) {
