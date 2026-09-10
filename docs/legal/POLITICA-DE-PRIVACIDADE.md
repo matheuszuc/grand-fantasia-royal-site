@@ -79,15 +79,11 @@ O GF Royal não armazena no banco os tokens de acesso ou renovação recebidos d
 
 Separadamente, o bot editorial replica conteúdo de canais configurados do Discord. Para notícias, são armazenados ID da mensagem, categoria, idioma, título, descrição, imagem, link da mensagem e data de publicação. Para vídeos, são armazenados ID da mensagem, URL do YouTube, descrição, link da mensagem e data. Esses registros não possuem relação com a conta de usuário do site, embora o conteúdo publicado no canal possa conter informações escolhidas por seus autores.
 
-### 3.5. CPF ainda solicitado pela interface
+### 3.5. CPF não coletado no checkout
 
-A tela atual da Loja ainda exige um CPF de 11 dígitos: ele fica temporariamente no formulário do navegador e é enviado ao backend em `cpfCnpj`. A API aceita esse campo de forma opcional, por compatibilidade, inclusive CNPJ de 14 dígitos quando informado por um cliente da API.
+O checkout atual da Loja não solicita nem coleta CPF ou CNPJ. O frontend envia ao backend somente o identificador do pacote escolhido, e a API rejeita o campo legado `cpfCnpj` caso ele seja incluído na requisição.
 
-**A integração atual não repassa CPF, nome ou e-mail à Woovi na criação da cobrança Pix simples.** O corpo enviado ao provedor contém somente o valor em centavos e o identificador do pedido (`value` e `correlationID`). A integração ativa não envia dados ao Banco Inter.
-
-Não foi encontrado armazenamento do CPF em formato legível nas colunas, JSONs ou pontos explícitos de log auditados. Quando fornecido, ele integra o corpo usado no hash SHA-256 da requisição, persistido para detectar reenvios divergentes por idempotência. Esse hash não deve ser apresentado como garantia de anonimização do dado. A revisão do código não permite garantir o conteúdo de logs externos da infraestrutura.
-
-> **Pendência antes da publicação oficial:** a exigência de CPF na interface permanece, embora o campo não seja utilizado pela cobrança simples da Woovi. A necessidade e a finalidade dessa coleta residual devem ser revistas pela equipe e pelo responsável jurídico; este documento não a atribui a obrigação do Banco Central nem a exigência da Woovi. Esta revisão documental não removeu o campo do formulário.
+Na criação da cobrança Pix simples, a integração com a Woovi continua enviando somente o valor em centavos e o identificador do pedido (`value` e `correlationID`). A integração ativa não envia dados ao Banco Inter.
 
 ### 3.6. Pedidos, pagamentos e movimentações
 
