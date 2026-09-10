@@ -1,4 +1,6 @@
-import { apiRequest } from '../../../services/api'
+import { apiRequest, ApiError } from '../../../services/api'
+import { createOrderResponseSchema, invalidOrderMessage } from './orderResponse'
+export type { CreateOrderResponse } from './orderResponse'
 import { formatCurrencyFromCents } from '../../../data/storePackages'
 
 type StorePackageMetadata = {
@@ -31,37 +33,6 @@ export type StorePackage = {
   displayOrder: number
   formattedPrice: string
   badge?: string
-}
-
-export type CreateOrderResponse = {
-  order: {
-    id: string
-    orderNumber: string
-    status: string
-    packageCode: string
-    packageName: string
-    amountCents: number
-    currency: string
-    rewardType: string
-    rewardAmount: number
-    expiresAt: string | null
-    createdAt: string
-  }
-  payment: {
-    id: string
-    status: string
-    provider: string
-    amountCents: number
-    currency: string
-    createdAt: string
-  }
-  pix: {
-    status: string | null
-    pixCopiaECola: string | null
-    qrCodeImage: string | null
-    expiresAt: string | null
-    unavailableReason: string | null
-  }
 }
 
 export type UserOrderSummary = {
@@ -135,8 +106,8 @@ export async function listStorePackages() {
 // backend nunca responder, evitando o "Gerando Pix..." preso para sempre.
 const CREATE_ORDER_TIMEOUT_MS = 35_000
 
-export function createPendingOrder(packageCode: string, cpfCnpj?: string) {
-  return apiRequest<CreateOrderResponse>('/orders', {
+export async function createPendingOrder(packageCode: string, cpfCnpj?: string) {
+  const response = await apiRequest<unknown>('/orders', {
     body: {
       packageCode,
       // Enviado apenas quando informado (somente numeros), exclusivamente ao backend
@@ -150,6 +121,11 @@ export function createPendingOrder(packageCode: string, cpfCnpj?: string) {
     method: 'POST',
     timeoutMs: CREATE_ORDER_TIMEOUT_MS,
   })
+  const parsed = createOrderResponseSchema.safeParse(response)
+  if (!parsed.success) {
+    throw new ApiError(invalidOrderMessage, 502, 'INVALID_ORDER_RESPONSE')
+  }
+  return parsed.data
 }
 
 export async function listCurrentUserOrders(page = 1, limit = 20) {
