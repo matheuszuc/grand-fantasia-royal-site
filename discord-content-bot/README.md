@@ -16,7 +16,8 @@ Processo Node.js standalone e somente leitura que espelha os 8 canais de anuncio
 Copie `.env.example` para `.env` e preencha:
 
 - `DISCORD_BOT_TOKEN`
-- `DISCORD_CONTENT_ALLOWED_AUTHOR_IDS`, `DISCORD_CONTENT_ALLOWED_ROLE_IDS` e `DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS` (listas de IDs separadas por virgula; configure ao menos uma)
+- `DISCORD_GUILD_ID` (obrigatorio; ID do servidor correto, copiado pelo modo desenvolvedor do Discord)
+- `DISCORD_CONTENT_ALLOWED_AUTHOR_IDS`, `DISCORD_CONTENT_ALLOWED_ROLE_IDS` e `DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS` (opcionais; listas de IDs separadas por virgula). Ausentes ou todas vazias, qualquer mensagem do guild correto nos nove canais configurados pode ser processada, confiando nas permissoes de postagem dos canais no Discord. Preencher qualquer lista reativa o filtro adicional: autor ou cargo autorizado para usuarios, lista de webhooks para webhooks; bots comuns continuam rejeitados nesse modo.
 - `DISCORD_ANNOUNCEMENT_PT_BR_CHANNEL_ID`, `DISCORD_ANNOUNCEMENT_EN_US_CHANNEL_ID`, `DISCORD_ANNOUNCEMENT_ES_CHANNEL_ID`, `DISCORD_ANNOUNCEMENT_FR_CHANNEL_ID`
 - `DISCORD_EVENT_PT_BR_CHANNEL_ID`, `DISCORD_EVENT_EN_US_CHANNEL_ID`, `DISCORD_EVENT_ES_CHANNEL_ID`, `DISCORD_EVENT_FR_CHANNEL_ID`
 - `DISCORD_VIDEO_CHANNEL_ID`

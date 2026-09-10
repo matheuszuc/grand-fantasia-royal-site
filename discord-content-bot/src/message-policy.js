@@ -10,14 +10,21 @@ function memberHasAllowedRole(member, allowedRoleIds) {
   return roleIds.some((roleId) => allowedRoleIds.has(String(roleId)));
 }
 
-// Fail closed and keep this policy as the single authorization gate for creates,
-// edits, deletes and historical backfill. Discord webhooks appear as bot authors,
-// so they are accepted only through their own explicit webhook allowlist.
+// Shared gate for creates, edits, deletes and backfill. Guild and channels are
+// mandatory; author restrictions are opt-in because Discord channel permissions
+// already restrict who can publish. With any allowlist enabled, retain the
+// stricter policy, including the separate webhook allowlist.
 export function authorizeMessage(message, config) {
-  // IDs de canal do Discord sao globais. Restringir a lista exata configurada mantem
-  // a policy fechada sem exigir um segundo identificador do operador.
   if (!message || !config.channels?.has(message.channelId)) {
     return { authorized: false, reason: "unconfigured_channel" };
+  }
+
+  if (!config.guildId || message.guildId !== config.guildId) {
+    return { authorized: false, reason: "unauthorized_guild" };
+  }
+
+  if (config.allowedAuthorIds.size === 0 && config.allowedRoleIds.size === 0 && config.allowedWebhookIds.size === 0) {
+    return { authorized: true, reason: "allowed_channel" };
   }
 
   if (message.webhookId) {

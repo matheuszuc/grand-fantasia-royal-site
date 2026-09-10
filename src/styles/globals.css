@@ -1987,13 +1987,14 @@ button {
 /* GF Royal foundation */
 body { background: var(--gfr-gradient-page); color: var(--gfr-color-white-soft); font-family: var(--gfr-font-body); }
 button, input, textarea, select { font: inherit; }
-.gfr-public-header { padding: max(18px, env(safe-area-inset-top)) 14px 0; background: var(--gfr-gradient-page); }
+/* Keep navigation above page stacking contexts, using the header layer (60). */
+.gfr-public-header { position: relative; z-index: 60; overflow: visible; padding: max(18px, env(safe-area-inset-top)) 14px 0; background: var(--gfr-gradient-page); }
 .gfr-public-navigation { display: flex; width: fit-content; max-width: 100%; align-items: center; justify-content: center; gap: clamp(10px, 2vw, 22px); margin: 0 auto; border: 1px solid rgba(201, 162, 39, .2); border-radius: 999px; background: rgba(5, 7, 16, .38); padding: 9px 14px; backdrop-filter: blur(12px); }
 .gfr-public-link { color: rgba(237, 227, 203, .78); font-family: Cinzel, Georgia, serif; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-decoration: none; text-transform: uppercase; transition: color 160ms ease; white-space: nowrap; }
 .gfr-public-link:hover, .gfr-public-link:focus-visible, .gfr-public-link.active { color: var(--gold-bright); }
 .gfr-public-language-switcher { position: relative; }
 .gfr-public-language-switcher button { min-height: 30px; border: 1px solid rgba(111, 214, 232, .28); border-radius: 999px; background: rgba(19, 26, 58, .68); color: var(--parchment); }
-@media (max-width: 640px) { .gfr-public-navigation { width: 100%; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .gfr-public-navigation::-webkit-scrollbar { display: none; } }
+@media (max-width: 640px) { .gfr-public-navigation { width: 100%; justify-content: center; flex-wrap: wrap; overflow: visible; } .gfr-public-navigation::-webkit-scrollbar { display: none; } }
 .gfr-header { position: fixed; inset: 0 0 auto; z-index: 60; padding: 14px 16px; pointer-events: none; }
 .gfr-header-inner { width: min(100%, 1240px); min-height: 64px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; margin: 0 auto; border: 1px solid rgba(215,168,74,.24); border-radius: var(--gfr-radius-lg); background: linear-gradient(180deg, rgba(7,17,31,.9), rgba(5,10,19,.76)); box-shadow: var(--gfr-shadow-panel); padding: 10px 14px; backdrop-filter: blur(18px); pointer-events: auto; }
 .gfr-brand, .gfr-footer-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--gfr-color-white-soft); font-weight: 900; }

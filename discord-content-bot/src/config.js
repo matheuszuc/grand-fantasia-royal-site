@@ -73,12 +73,12 @@ export function loadConfig(env = process.env) {
   const allowedAuthorIds = idSet("DISCORD_CONTENT_ALLOWED_AUTHOR_IDS", env.DISCORD_CONTENT_ALLOWED_AUTHOR_IDS);
   const allowedRoleIds = idSet("DISCORD_CONTENT_ALLOWED_ROLE_IDS", env.DISCORD_CONTENT_ALLOWED_ROLE_IDS);
   const allowedWebhookIds = idSet("DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS", env.DISCORD_CONTENT_ALLOWED_WEBHOOK_IDS);
-  if (allowedAuthorIds.size === 0 && allowedRoleIds.size === 0 && allowedWebhookIds.size === 0) {
-    throw new Error("Configure ao menos uma allowlist de autor, cargo ou webhook para conteudo Discord.");
-  }
+  const guildId = required("DISCORD_GUILD_ID", env);
+  if (!/^\d{15,22}$/.test(guildId)) throw new Error("DISCORD_GUILD_ID deve conter um ID de servidor valido.");
 
   return {
     token: required("DISCORD_BOT_TOKEN", env),
+    guildId,
     allowedAuthorIds,
     allowedRoleIds,
     allowedWebhookIds,
