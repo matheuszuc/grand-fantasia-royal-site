@@ -293,7 +293,15 @@ if (isProduction) {
   }
 
   if (!env.GF_DB_SSL && !isPrivateGfHost(env.GF_DB_HOST)) {
-    productionErrors.push("GF_DB_SSL must be true when GF_DB_HOST is not a proven private or loopback address");
+    // Excecao operacional temporaria: alguns bancos do jogo ainda nao oferecem SSL.
+    // Mantem o risco visivel em cada startup, sem impedir os demais servicos de subir.
+    console.warn(
+      `AVISO DE SEGURANCA: conexao com o banco do jogo configurada SEM SSL ` +
+      `(GF_DB_SSL=false) para host nao reconhecido como privado/loopback ` +
+      `(GF_DB_HOST=${env.GF_DB_HOST}). Trafego para este banco pode estar sendo ` +
+      `enviado sem criptografia. Confirme com o administrador do banco se SSL e ` +
+      `suportado e, se for, reative GF_DB_SSL=true assim que possivel.`
+    );
   }
 
   // E-mail real obrigatorio: "console" e um mock de desenvolvimento.
