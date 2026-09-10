@@ -684,6 +684,15 @@ button {
   margin-top: 28px;
 }
 
+.download-actions .home-action-button:disabled {
+  background: #374151;
+  color: #d1d5db;
+  border-color: #6b7280;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .download-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

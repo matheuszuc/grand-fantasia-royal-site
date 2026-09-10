@@ -20,20 +20,20 @@ test("apenas desenvolvimento pula a verificacao de origem", () => {
 // divergiam. Agora as duas leem a mesma allowlist.
 test("origin check e CORS compartilham a mesma allowlist", () => {
   const previous = { frontendUrl: env.FRONTEND_URL, corsOrigin: env.CORS_ORIGIN };
-  env.FRONTEND_URL = "https://grandfantasiaroyal.com.br";
-  env.CORS_ORIGIN = "https://staging.grandfantasiaroyal.com.br";
+  env.FRONTEND_URL = "https://gfroyal.com";
+  env.CORS_ORIGIN = "https://staging.gfroyal.com";
 
   try {
-    const secondary = "https://staging.grandfantasiaroyal.com.br";
+    const secondary = "https://staging.gfroyal.com";
     // O CORS aceita a origem secundaria...
     assert.equal(isAllowedOrigin(secondary), true);
     // ...e o middleware precisa aceitar exatamente a mesma.
     assert.equal(isRequestOriginAllowed({ origin: secondary }), true);
-    assert.equal(isRequestOriginAllowed({ origin: "https://grandfantasiaroyal.com.br" }), true);
+    assert.equal(isRequestOriginAllowed({ origin: "https://gfroyal.com" }), true);
     assert.equal(isRequestOriginAllowed({ referer: `${secondary}/dashboard` }), true);
 
     assert.equal(isRequestOriginAllowed({ origin: "https://evil.test" }), false);
-    assert.equal(isRequestOriginAllowed({ origin: "https://grandfantasiaroyal.com.br.evil.test" }), false);
+    assert.equal(isRequestOriginAllowed({ origin: "https://gfroyal.com.evil.test" }), false);
     assert.equal(isRequestOriginAllowed({ referer: "https://evil.test/dashboard" }), false);
     // Sem Origin nem Referer nao ha o que liberar.
     assert.equal(isRequestOriginAllowed({}), false);

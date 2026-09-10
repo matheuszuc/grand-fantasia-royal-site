@@ -8,6 +8,7 @@ import { RecaptchaService } from "./recaptcha.service.js";
 test("reCAPTCHA envia AbortSignal configurado", async () => {
   const previousEnabled = env.RECAPTCHA_ENABLED;
   const previousSecret = env.RECAPTCHA_SECRET_KEY;
+  const previousHosts = env.RECAPTCHA_ALLOWED_HOSTNAMES;
   let capturedSignal: AbortSignal | null | undefined;
   const fetchMock: typeof fetch = async (_input, init) => {
     capturedSignal = init?.signal;
@@ -25,6 +26,7 @@ test("reCAPTCHA envia AbortSignal configurado", async () => {
   try {
     env.RECAPTCHA_ENABLED = true;
     env.RECAPTCHA_SECRET_KEY = "test-secret";
+    env.RECAPTCHA_ALLOWED_HOSTNAMES = ["localhost"];
     const service = new RecaptchaService(fetchMock, () => 1000);
 
     assert.equal((await service.verify("token", "login")).outcome, "pass");
@@ -32,6 +34,7 @@ test("reCAPTCHA envia AbortSignal configurado", async () => {
   } finally {
     env.RECAPTCHA_ENABLED = previousEnabled;
     env.RECAPTCHA_SECRET_KEY = previousSecret;
+    env.RECAPTCHA_ALLOWED_HOSTNAMES = previousHosts;
   }
 });
 
