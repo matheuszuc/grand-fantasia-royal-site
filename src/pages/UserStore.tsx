@@ -15,6 +15,8 @@ import {
 import { authApi } from '../features/auth/services/authApi'
 import StorePackageCard from '../features/user-panel/components/StorePackageCard'
 import PixPaymentModal from '../features/store/components/PixPaymentModal'
+import PurchaseErrorBoundary from '../features/store/components/PurchaseErrorBoundary'
+import { createOrderResponseSchema, invalidOrderMessage } from '../features/store/services/orderResponse'
 import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, ApiTimeoutError, getApiErrorMessage } from '../services/api'
 
@@ -143,10 +145,13 @@ type PendingOrderModalProps = {
   onClose: () => void
 }
 
-function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
+export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
   const { t } = useTranslation()
   const { order, storePackage } = details
-  const apAmount = order.order.rewardAmount || storePackage.apAmount
+  if (!createOrderResponseSchema.safeParse(order).success) {
+    return <Alert tone="error">{invalidOrderMessage}<Button onClick={onClose}>Fechar</Button></Alert>
+  }
+  const apAmount = order.order?.rewardAmount ?? storePackage.apAmount
   const amount = formatCurrencyFromCents(order.order.amountCents, order.order.currency)
 
   return (
@@ -163,7 +168,7 @@ function PendingOrderModal({ details, onClose }: PendingOrderModalProps) {
   )
 }
 
-export default function UserStore() {
+function UserStoreContent() {
   const { isAuthenticated, isLoading: isAuthLoading, user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -248,6 +253,8 @@ export default function UserStore() {
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
         setErrorMessage(t.store.emailNotVerified)
         setCpfPackage(null)
+      } else if (error instanceof ApiError && error.code === 'INVALID_ORDER_RESPONSE') {
+        setOrderErrorMessage(error.message)
       } else if (error instanceof ApiTimeoutError) {
         // Timeout do frontend: mantem o modal aberto com mensagem clara para retry.
         // Um novo clique reaproveita o pedido pendente sem cobranca (Opcao B no backend).
@@ -355,4 +362,8 @@ export default function UserStore() {
   }
 
   return content
+}
+
+export default function UserStore() {
+  return <PurchaseErrorBoundary><UserStoreContent /></PurchaseErrorBoundary>
 }
