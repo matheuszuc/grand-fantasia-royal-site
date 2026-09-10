@@ -216,6 +216,40 @@ npm run dev
 
 Depois abra o endereço exibido pelo Vite, normalmente `http://localhost:5173`.
 
+### Testes automatizados do backend
+
+Use um PostgreSQL **local e exclusivo para testes**, com usuario e banco cujos
+nomes terminem em `_test` (por exemplo `gfroyal_test`). Nunca use o banco ou as
+credenciais de producao: os testes de integracao escrevem dados reais. Crie o
+usuario com senha propria e o banco com esse usuario como proprietario; ele
+precisa poder aplicar migrations e criar tabelas temporarias. O exemplo usa a
+porta local `55432`; ajuste para a porta da sua instancia dedicada.
+
+1. Copie `backend/.env.test.example` para `backend/.env.test` e preencha a senha,
+   porta, usuario e banco de teste em `DATABASE_URL`. `.env.test` nao e versionado.
+2. Em `backend`, execute `npm ci` e `npm run prisma:generate`.
+3. Execute `npm run test:setup` para aplicar as migrations (incluindo os catalogos
+   usados pelos testes) no banco dedicado. Nao ha reset automatico do banco.
+4. Execute `npm test`. Todos os testes de integracao sao executados, sem skips.
+
+O runner funciona em Windows e Linux, exige `.env.test` e nao usa `.env` como
+fallback. Ele descarta as variaveis externas da aplicacao, carrega a configuracao
+de teste e sempre define `NODE_ENV=development`, mesmo se o shell ou `.env.test`
+disser `production`. A suite existente espera esse modo; testes especificos de
+seguranca selecionam explicitamente os modos estritos. A verificacao de origem
+e reCAPTCHA em producao nao foi alterada. `DOTENV_CONFIG_PATH` aponta para o
+arquivo isolado ao carregar a configuracao do backend.
+
+Para reproduzir o cenario adverso no PowerShell:
+
+```powershell
+$env:NODE_ENV = 'production'
+npm test
+```
+
+Em Linux: `NODE_ENV=production npm test`. Execute tambem `npm test` na raiz e em
+`discord-content-bot` para as suites de frontend e bot.
+
 ### Checklist obrigatório de deploy em produção
 
 1. Instale exatamente o lockfile com `npm ci --omit=dev` em cada artefato de runtime

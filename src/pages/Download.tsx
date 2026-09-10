@@ -1,8 +1,8 @@
 import PublicLayout from '../components/layout/PublicLayout'
-import { downloadMirror1, downloadMirror2, supportDiscordUrl } from '../data/siteLinks'
+import { supportDiscordUrl } from '../data/siteLinks'
 
 const downloadSteps = [
-  'Baixe o cliente do servidor pelo Google Drive oficial.',
+  'Aguarde a disponibilização do cliente oficial do GF Royal.',
   'Após baixar, extraia os arquivos em uma pasta de sua preferência.',
   'Execute o launcher/cliente conforme instruções do servidor.',
 ]
@@ -15,28 +15,25 @@ export default function Download() {
           <p className="legal-kicker">Cliente do servidor</p>
           <h1>Download</h1>
           <p>
-            Baixe o GF Royal Launcher. Escolha um dos servidores abaixo (espelhos
-            alternativos) caso um esteja lento ou fora do ar. O arquivo fica hospedado no
-            Google Drive e não é armazenado neste repositório.
+            O download do cliente oficial do GF Royal ainda não está disponível.
+            Os servidores serão habilitados quando os links oficiais forem publicados.
           </p>
 
           <div className="download-actions">
-            <a
+            <button
               className="home-action-button primary"
-              href={downloadMirror1}
-              rel="noopener noreferrer"
-              target="_blank"
+              type="button"
+              disabled
             >
-              Baixar (Servidor 1)
-            </a>
-            <a
+              Servidor 1 — Indisponível
+            </button>
+            <button
               className="home-action-button primary"
-              href={downloadMirror2}
-              rel="noopener noreferrer"
-              target="_blank"
+              type="button"
+              disabled
             >
-              Baixar (Servidor 2)
-            </a>
+              Servidor 2 — Indisponível
+            </button>
             <a
               className="home-action-button secondary"
               href={supportDiscordUrl}

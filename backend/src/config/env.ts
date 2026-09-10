@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { z } from "zod";
 
-config();
+config({ path: process.env.DOTENV_CONFIG_PATH ?? ".env" });
 
 // Fonte oficial (consultada em 2026-08-19): https://www.cloudflare.com/ips/
 // A variavel permite atualizar a lista sem alterar o codigo quando a Cloudflare

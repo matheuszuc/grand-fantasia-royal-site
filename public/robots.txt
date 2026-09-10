@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /painel
-Sitemap: https://grandfantasiaroyal.com.br/sitemap.xml
+Sitemap: https://gfroyal.com/sitemap.xml
