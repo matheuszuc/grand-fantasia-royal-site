@@ -180,9 +180,17 @@ Backend:
   `chmod 600 .env backend/.env`. No Windows, remova herança e conceda acesso somente
   à conta do serviço, por exemplo: `icacls .env /inheritance:r /grant:r "%USERNAME%:F"`
   e repita para `backend/.env`. Confirme a ACL antes de iniciar o backend.
-- `GF_DB_SSL=false` só é aceitável quando todo o tráfego permanece em rede privada e
-  confiável (mesma VPC/VLAN ou túnel SSH). Se qualquer trecho atravessar rede pública
-  ou não confiável, configure `GF_DB_SSL=true` e certificados válidos no PostgreSQL GF.
+- `GF_DB_SSL=false` deve preferencialmente ficar restrito a rede privada e
+  confiável (mesma VPC/VLAN ou túnel SSH). Em rede pública, use `GF_DB_SSL=true`
+  e certificados válidos quando o PostgreSQL GF suportar SSL.
+  **Exceção operacional temporária:** enquanto o suporte a SSL no banco do jogo
+  é confirmado, SSL desativado em host não reconhecido como privado/loopback
+  emite `AVISO DE SEGURANCA` em stderr a cada startup de produção, incluindo
+  `GF_DB_HOST`, mas não impede o boot. O tráfego pode estar sem criptografia.
+  Os demais bloqueios de configuração de produção continuam fatais. Confirme
+  com o administrador: reative `GF_DB_SSL=true` assim que houver suporte real;
+  se não houver, manter `false` exige registrar a limitação e a aceitação do risco.
+  O backend não altera automaticamente essa decisão operacional.
 - Em produção, `ADMIN_RESET_CONFIRMATION_CODE` e `ADMIN_HIGH_VALUE_CONFIRMATION_CODE`
   devem ter no mínimo 20 caracteres, incluindo número e caractere especial, e precisam
   ser diferentes. O segundo código protege recargas de AP acima de 1.000.000 e envios
