@@ -7,6 +7,7 @@ import { processDelete, processMessage, processUpdate, syncChannel } from "../sr
 const channelId = "323456789012345678";
 const allowedAuthorId = "423456789012345678";
 const config = {
+  guildId: "223456789012345678",
   channels: new Map([[channelId, { contentType: "video", category: null, language: null }]]),
   allowedAuthorIds: new Set([allowedAuthorId]),
   allowedRoleIds: new Set(["523456789012345678"]),
@@ -17,6 +18,54 @@ const config = {
   retryBaseMs: 1
 };
 const channelConfig = { contentType: "video", category: null, language: null };
+const unrestrictedConfig = {
+  ...config,
+  allowedAuthorIds: new Set(),
+  allowedRoleIds: new Set(),
+  allowedWebhookIds: new Set()
+};
+
+test("sem allowlists aceita mensagens do guild/canal e rejeita guild incorreto ou ausente", () => {
+  for (const overrides of [{}, { author: { id: "other", bot: false } }, { author: { bot: true }, webhookId: "other" }, { author: null }]) {
+    assert.equal(authorizeMessage(message(overrides), unrestrictedConfig).authorized, true);
+  }
+  for (const policy of [config, unrestrictedConfig]) {
+    for (const guildId of ["other", null, undefined]) {
+      assert.deepEqual(authorizeMessage(message({ guildId }), policy), { authorized: false, reason: "unauthorized_guild" });
+    }
+    assert.equal(authorizeMessage(message({ channelId: "other" }), policy).authorized, false);
+  }
+});
+
+test("cada allowlist sozinha reativa o filtro adicional", () => {
+  for (const key of ["allowedAuthorIds", "allowedRoleIds", "allowedWebhookIds"]) {
+    const policy = { ...unrestrictedConfig, [key]: config[key] };
+    assert.equal(authorizeMessage(message({ author: { id: "other", bot: false } }), policy).authorized, false);
+    assert.equal(authorizeMessage(message({ webhookId: "other" }), policy).authorized, false);
+    const allowed = key === "allowedAuthorIds" ? message()
+      : key === "allowedRoleIds" ? message({ member: { roles: ["523456789012345678"] } })
+      : message({ webhookId: "623456789012345678", author: { bot: true } });
+    assert.equal(authorizeMessage(allowed, policy).authorized, true);
+  }
+});
+
+test("sem allowlists publica create/update/delete e historico; guild incorreto nao publica", async () => {
+  const deps = dependencies();
+  deps.value.config = unrestrictedConfig;
+  const accepted = message({ author: { id: "other", bot: false } });
+  await processMessage(accepted, channelConfig, deps.value);
+  await processUpdate(accepted, channelConfig, deps.value);
+  await processDelete(accepted, channelConfig, deps.value);
+  await syncChannel({ id: channelId, messages: { fetch: async () => new Map([[accepted.id, accepted]]) } }, channelConfig, deps.value);
+  assert.equal(deps.webhookCalls, 4);
+  const rejected = message({ guildId: "other" });
+  await processMessage(rejected, channelConfig, deps.value);
+  await processUpdate(rejected, channelConfig, deps.value);
+  await processDelete(rejected, channelConfig, deps.value);
+  await syncChannel({ id: channelId, messages: { fetch: async () => new Map([[rejected.id, rejected]]) } }, channelConfig, deps.value);
+  assert.equal(deps.webhookCalls, 4);
+  assert.deepEqual(deps.warnings.map((warning) => warning.reason), Array(4).fill("unauthorized_guild"));
+});
 
 function message(overrides = {}) {
   return {
@@ -51,7 +100,7 @@ function dependencies() {
       },
       fetchImpl: async () => {
         webhookCalls += 1;
-        return { ok: true, status: 200 };
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
       }
     },
     warnings,
