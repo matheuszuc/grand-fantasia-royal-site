@@ -383,7 +383,6 @@ const enUS: Translations = {
     retry: 'Try again',
     discordRequired: 'To claim daily rewards, you need to connect your Discord account.',
     connectDiscord: 'Connect Discord',
-    infoTitle: 'Season rules',
     states: { claimed: 'Claimed', available: 'Available', locked: 'Locked' },
     errors: {
       gameAccountNotLinked: 'Game account not linked.',
@@ -401,12 +400,6 @@ const enUS: Translations = {
       supplyChest: 'Supply Chest',
       upgradeStone: 'Upgrade Stone',
     },
-      infoItems: [
-        'Only one visit per day is counted.',
-        'Repeated visits on the same day do not advance progress.',
-        'Missed days are not recovered.',
-        'Unlocked rewards remain available until the end of the month.',
-      ],
   },
 
   battlePass: {

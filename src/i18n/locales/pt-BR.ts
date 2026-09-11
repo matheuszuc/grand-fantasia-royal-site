@@ -136,14 +136,13 @@ export type Translations = {
     currentRewardKicker: string; dayLabel: string; claimFeatured: string
     claim: string; claiming: string; quantity: string; gridLabel: string
     claimSuccess: string; claimError: string; loading: string; loadError: string
-    retry: string; infoTitle: string; discordRequired: string; connectDiscord: string
+    retry: string; discordRequired: string; connectDiscord: string
     states: { claimed: string; available: string; locked: string }
     errors: {
       gameAccountNotLinked: string; discordNotLinked: string; seasonNotFound: string
       alreadyClaimed: string; rewardLocked: string; seasonClosed: string
     }
     rewards: Record<string, string>
-    infoItems: string[]
   }
   wikiRoyal: {
     backToWiki: string
@@ -602,7 +601,6 @@ const ptBR: Translations = {
     retry: 'Tentar novamente',
     discordRequired: 'Para resgatar as recompensas diarias voce precisa conectar sua conta Discord.',
     connectDiscord: 'Conectar Discord',
-    infoTitle: 'Regras da temporada',
     states: { claimed: 'Coletado', available: 'Disponivel', locked: 'Bloqueado' },
     errors: {
       gameAccountNotLinked: 'Conta do jogo nao vinculada.',
@@ -620,12 +618,6 @@ const ptBR: Translations = {
       supplyChest: 'Bau de Suprimentos',
       upgradeStone: 'Pedra de Aprimoramento',
     },
-      infoItems: [
-        'Apenas uma visita por dia e contabilizada.',
-        'Visitas repetidas no mesmo dia nao avancam o progresso.',
-        'Dias perdidos nao sao recuperados.',
-        'As recompensas desbloqueadas permanecem disponiveis ate o fim do mes.',
-      ],
   },
 
   battlePass: {
