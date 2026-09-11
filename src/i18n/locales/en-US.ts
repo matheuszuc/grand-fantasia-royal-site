@@ -671,6 +671,8 @@ const enUS: Translations = {
       { category: 'Guide', date: 'Soon', title: 'Player guide space', summary: 'Area prepared to guide new players through download, account, and first steps.' },
     ],
     newsReadDiscord: 'Read more on Discord',
+    newsJoinDiscord: 'Join Discord',
+    newsDiscordMembershipNotice: 'You must be a server member to open the message.',
     newsLoading: 'Loading news...',
     newsEmpty: 'No news has been published in this language yet.',
     newsLoadError: 'News could not be loaded.',
