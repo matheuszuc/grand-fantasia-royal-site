@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { royalAssets } from '../assets/royalAssets'
 import { useAuth } from '../contexts/AuthContext'
@@ -19,14 +19,6 @@ import { ApiError, getApiErrorMessage } from '../services/api'
 
 const DAILY_TOTAL = 30
 
-function getSeasonMonth(startsAt?: string) {
-  return new Intl.DateTimeFormat('pt-BR', {
-    month: 'long',
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-  }).format(startsAt ? new Date(startsAt) : new Date())
-}
-
 function getRewardStateLabel(state: DailyRewardState, labels: Record<DailyRewardState, string>) {
   return labels[state]
 }
@@ -46,7 +38,6 @@ export default function UserDailyLogin() {
   const unlockedCount = status?.progress.currentDay ?? 0
   const totalDays = status?.progress.totalDays ?? DAILY_TOTAL
   const progressPercent = Math.round((unlockedCount / totalDays) * 100)
-  const seasonMonth = useMemo(() => getSeasonMonth(status?.season.startsAt), [status?.season.startsAt])
   const discordLinked = status?.requirements.discordLinked ?? false
 
   const loadDailyLogin = useCallback(async () => {
@@ -116,8 +107,6 @@ export default function UserDailyLogin() {
             <p className="daily-login-kicker">{t.dailyLogin.kicker}</p>
             <h1>{t.dailyLogin.title}</h1>
             <p>{t.dailyLogin.subtitle}</p>
-            <strong>{seasonMonth}</strong>
-            <span>{t.dailyLogin.notice}</span>
           </div>
           <div className="daily-login-hero-art">
             <img src={royalAssets.rewards.chest} alt="" />

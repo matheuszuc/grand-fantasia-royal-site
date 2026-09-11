@@ -366,7 +366,6 @@ const fr: Translations = {
     title: 'Connexion Quotidienne',
       layoutSubtitle: 'Recompenses mensuelles pour des visites authentifiees sur des jours differents.',
       subtitle: 'Visitez le site a des jours differents pour debloquer la prochaine recompense.',
-      notice: 'Les recompenses debloquees restent disponibles jusqu a la fin du mois.',
     progressLabel: 'Progression mensuelle',
     daysLabel: 'jours',
     currentRewardKicker: 'Disponible maintenant',
