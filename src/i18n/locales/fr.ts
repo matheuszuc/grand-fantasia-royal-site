@@ -383,7 +383,6 @@ const fr: Translations = {
     retry: 'Reessayer',
     discordRequired: 'Pour recuperer les recompenses quotidiennes, connectez votre compte Discord.',
     connectDiscord: 'Connecter Discord',
-    infoTitle: 'Regles de saison',
     states: { claimed: 'Reclamee', available: 'Disponible', locked: 'Bloquee' },
     errors: {
       gameAccountNotLinked: 'Compte de jeu non lie.',
@@ -401,12 +400,6 @@ const fr: Translations = {
       supplyChest: 'Coffre de Fournitures',
       upgradeStone: 'Pierre d Amelioration',
     },
-      infoItems: [
-        'Une seule visite par jour est comptabilisee.',
-        'Les visites repetees le meme jour ne font pas avancer la progression.',
-        'Les jours manques ne sont pas recuperes.',
-        'Les recompenses debloquees restent disponibles jusqu a la fin du mois.',
-      ],
   },
 
   battlePass: {

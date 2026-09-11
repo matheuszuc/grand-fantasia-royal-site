@@ -383,7 +383,6 @@ const es: Translations = {
     retry: 'Intentar de nuevo',
     discordRequired: 'Para reclamar las recompensas diarias debes conectar tu cuenta de Discord.',
     connectDiscord: 'Conectar Discord',
-    infoTitle: 'Reglas de temporada',
     states: { claimed: 'Reclamado', available: 'Disponible', locked: 'Bloqueado' },
     errors: {
       gameAccountNotLinked: 'Cuenta del juego no vinculada.',
@@ -401,12 +400,6 @@ const es: Translations = {
       supplyChest: 'Cofre de Suministros',
       upgradeStone: 'Piedra de Mejora',
     },
-      infoItems: [
-        'Solo se registra una visita por dia.',
-        'Las visitas repetidas el mismo dia no avanzan el progreso.',
-        'Los dias perdidos no se recuperan.',
-        'Las recompensas desbloqueadas permanecen disponibles hasta fin de mes.',
-      ],
   },
 
   battlePass: {

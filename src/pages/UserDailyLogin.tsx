@@ -203,15 +203,6 @@ export default function UserDailyLogin() {
             />
           ))}
         </section>
-
-        <section className="daily-login-info" aria-labelledby="daily-info-title">
-          <h2 id="daily-info-title">{t.dailyLogin.infoTitle}</h2>
-          <ul>
-            {t.dailyLogin.infoItems.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
       </main>
     </AuthenticatedLayout>
   )
