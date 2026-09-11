@@ -366,7 +366,6 @@ const enUS: Translations = {
     title: 'Daily Login',
       layoutSubtitle: 'Monthly rewards for authenticated visits on different days.',
       subtitle: 'Visit the website on different days to unlock the next reward.',
-      notice: 'Unlocked rewards remain available until the end of the month.',
     progressLabel: 'Monthly progress',
     daysLabel: 'days',
     currentRewardKicker: 'Available now',

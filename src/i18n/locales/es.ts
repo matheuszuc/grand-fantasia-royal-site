@@ -366,7 +366,6 @@ const es: Translations = {
     title: 'Login Diario',
       layoutSubtitle: 'Recompensas mensuales por visitas autenticadas en dias diferentes.',
       subtitle: 'Visita el sitio en dias diferentes para desbloquear la siguiente recompensa.',
-      notice: 'Las recompensas desbloqueadas permanecen disponibles hasta fin de mes.',
     progressLabel: 'Progreso mensual',
     daysLabel: 'dias',
     currentRewardKicker: 'Disponible ahora',

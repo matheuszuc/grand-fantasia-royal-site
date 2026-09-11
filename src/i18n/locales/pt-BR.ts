@@ -132,7 +132,7 @@ export type Translations = {
   }
   dailyLogin: {
     kicker: string; title: string; layoutSubtitle: string; subtitle: string
-      notice: string; progressLabel: string; daysLabel: string
+    progressLabel: string; daysLabel: string
     currentRewardKicker: string; dayLabel: string; claimFeatured: string
     claim: string; claiming: string; quantity: string; gridLabel: string
     claimSuccess: string; claimError: string; loading: string; loadError: string
@@ -584,7 +584,6 @@ const ptBR: Translations = {
     title: 'Login Diario',
       layoutSubtitle: 'Recompensas mensais por visitas autenticadas em dias diferentes.',
       subtitle: 'Visite o site em dias diferentes para liberar a proxima recompensa.',
-      notice: 'As recompensas desbloqueadas permanecem disponiveis ate o fim do mes.',
     progressLabel: 'Progresso mensal',
     daysLabel: 'dias',
     currentRewardKicker: 'Disponivel agora',
