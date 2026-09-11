@@ -203,3 +203,112 @@ test("getStatus: temporada oculta retorna indisponibilidade sem consultar progre
     restoreTransaction();
   }
 });
+
+test("resetCurrentSeasonProgress apaga somente o progresso da temporada ativa e preserva temporadas e recompensas", async () => {
+  const activeSeasonId = SEASON_ID;
+  const previousSeasonId = "00000000-0000-0000-0000-0000000000cc";
+  const seasons = [
+    { id: previousSeasonId, status: "CLOSED" },
+    { id: activeSeasonId, status: "ACTIVE" }
+  ];
+  const rewards = [
+    { id: "reward-old", seasonId: previousSeasonId },
+    { id: "reward-current", seasonId: activeSeasonId }
+  ];
+  const claims = [{ id: "claim-old", seasonId: previousSeasonId }, { id: "claim-current", seasonId: activeSeasonId }];
+  const entitlements = [{ id: "ent-old", seasonId: previousSeasonId }, { id: "ent-current", seasonId: activeSeasonId }];
+  const progress = [{ id: "progress-old", seasonId: previousSeasonId }, { id: "progress-current", seasonId: activeSeasonId }];
+  const xpEvents = [{ id: "xp-old", seasonId: previousSeasonId }, { id: "xp-current", seasonId: activeSeasonId }];
+  const originalSeasons = structuredClone(seasons);
+  const originalRewards = structuredClone(rewards);
+  const audits: Array<{ data: Record<string, unknown> }> = [];
+
+  const deleteCurrentSeasonRows = <T extends { seasonId: string }>(rows: T[]) => async (args: { where: { seasonId: string } }) => {
+    const retained = rows.filter((row) => row.seasonId !== args.where.seasonId);
+    const count = rows.length - retained.length;
+    rows.splice(0, rows.length, ...retained);
+    return { count };
+  };
+
+  const restoreTransaction = stubPrismaMethod(
+    prisma,
+    "$transaction",
+    (async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as unknown as typeof prisma.$transaction
+  );
+  const restoreSeasonFindMany = stubPrismaMethod(
+    prisma.battlePassSeason,
+    "findMany",
+    (async () => [seasons[1]]) as unknown as typeof prisma.battlePassSeason.findMany
+  );
+  const restoreClaimsDelete = stubPrismaMethod(
+    prisma.battlePassClaim,
+    "deleteMany",
+    deleteCurrentSeasonRows(claims) as unknown as typeof prisma.battlePassClaim.deleteMany
+  );
+  const restoreEntitlementsDelete = stubPrismaMethod(
+    prisma.battlePassEntitlement,
+    "deleteMany",
+    deleteCurrentSeasonRows(entitlements) as unknown as typeof prisma.battlePassEntitlement.deleteMany
+  );
+  const restoreProgressDelete = stubPrismaMethod(
+    prisma.battlePassProgress,
+    "deleteMany",
+    deleteCurrentSeasonRows(progress) as unknown as typeof prisma.battlePassProgress.deleteMany
+  );
+  const restoreXpEventsDelete = stubPrismaMethod(
+    prisma.battlePassXpEvent,
+    "deleteMany",
+    deleteCurrentSeasonRows(xpEvents) as unknown as typeof prisma.battlePassXpEvent.deleteMany
+  );
+  const restoreAuditCreate = stubPrismaMethod(
+    prisma.adminAuditLog,
+    "create",
+    (async (args: { data: Record<string, unknown> }) => {
+      audits.push(args);
+      return args.data as never;
+    }) as unknown as typeof prisma.adminAuditLog.create
+  );
+
+  try {
+    const result = await battlePassService.resetCurrentSeasonProgress({
+      audit: {
+        adminId: USER_ID,
+        apiKeyId: "api-key-1",
+        scope: "battle_pass",
+        ip: "127.0.0.1",
+        userAgent: "test",
+        origin: "Battle Pass Admin API",
+        path: "/current/reset-progress"
+      }
+    });
+
+    assert.deepEqual(result, {
+      seasonId: activeSeasonId,
+      affected: { claims: 1, entitlements: 1, progress: 1, xpEvents: 1 }
+    });
+    assert.deepEqual(claims, [{ id: "claim-old", seasonId: previousSeasonId }]);
+    assert.deepEqual(entitlements, [{ id: "ent-old", seasonId: previousSeasonId }]);
+    assert.deepEqual(progress, [{ id: "progress-old", seasonId: previousSeasonId }]);
+    assert.deepEqual(xpEvents, [{ id: "xp-old", seasonId: previousSeasonId }]);
+    assert.deepEqual(seasons, originalSeasons);
+    assert.deepEqual(rewards, originalRewards);
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0]?.data.action, "ADMIN_BATTLE_PASS_PROGRESS_RESET");
+    assert.equal(audits[0]?.data.targetId, activeSeasonId);
+    assert.deepEqual(audits[0]?.data.metadata, {
+      origin: "Battle Pass Admin API",
+      path: "/current/reset-progress",
+      apiKeyId: "api-key-1",
+      scope: "battle_pass",
+      affected: { claims: 1, entitlements: 1, progress: 1, xpEvents: 1 }
+    });
+  } finally {
+    restoreAuditCreate();
+    restoreXpEventsDelete();
+    restoreProgressDelete();
+    restoreEntitlementsDelete();
+    restoreClaimsDelete();
+    restoreSeasonFindMany();
+    restoreTransaction();
+  }
+});

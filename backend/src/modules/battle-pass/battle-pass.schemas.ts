@@ -88,6 +88,12 @@ export const updateBattlePassVisibilityBodySchema = z
   })
   .strict();
 
+export const resetBattlePassProgressBodySchema = z
+  .object({
+    confirmationCode: z.string().min(1)
+  })
+  .strict();
+
 export const battlePassClaimBodySchema = z
   .object({
     level: z.number().int().min(1).max(BATTLE_PASS_TOTAL_LEVELS),

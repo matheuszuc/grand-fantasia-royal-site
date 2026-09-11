@@ -317,6 +317,45 @@ export class BattlePassService {
     });
   }
 
+  async resetCurrentSeasonProgress(input: { audit: BattlePassAdminAuditData }) {
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+
+      const claims = await tx.battlePassClaim.deleteMany({ where: { seasonId: season.id } });
+      const entitlements = await tx.battlePassEntitlement.deleteMany({ where: { seasonId: season.id } });
+      const progress = await tx.battlePassProgress.deleteMany({ where: { seasonId: season.id } });
+      const xpEvents = await tx.battlePassXpEvent.deleteMany({ where: { seasonId: season.id } });
+      const affected = {
+        claims: claims.count,
+        entitlements: entitlements.count,
+        progress: progress.count,
+        xpEvents: xpEvents.count
+      };
+
+      await tx.adminAuditLog.create({
+        data: {
+          adminId: input.audit.adminId,
+          ip: input.audit.ip,
+          userAgent: Array.isArray(input.audit.userAgent)
+            ? input.audit.userAgent.join(", ")
+            : input.audit.userAgent,
+          action: "ADMIN_BATTLE_PASS_PROGRESS_RESET",
+          targetType: "battle_pass_season",
+          targetId: season.id,
+          metadata: {
+            origin: input.audit.origin,
+            path: input.audit.path,
+            apiKeyId: input.audit.apiKeyId,
+            scope: input.audit.scope,
+            affected
+          }
+        }
+      });
+
+      return { seasonId: season.id, affected };
+    });
+  }
+
   async updateCurrentRewardById(
     rewardId: string,
     input: Pick<UpdateBattlePassRewardBody, "itemId" | "quantity">

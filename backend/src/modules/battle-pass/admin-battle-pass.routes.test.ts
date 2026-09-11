@@ -76,6 +76,86 @@ test("endpoint oficial de recompensas do Passe continua registrado", async () =>
   }
 });
 
+test("reset de progresso do Passe rejeita requisicao sem confirmationCode", async () => {
+  const findActiveBySecret = mock.method(
+    adminApiKeyService,
+    "findActiveBySecret",
+    async () => battlePassApiKey
+  );
+  const touchLastUsed = mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+  const resetProgress = mock.method(
+    battlePassService,
+    "resetCurrentSeasonProgress",
+    async () => {
+      throw new Error("nao deveria ser chamado");
+    }
+  );
+  const app = await buildApp();
+
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/admin/battle-pass/current/reset-progress",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-api-key": "suk_test"
+      },
+      payload: {}
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(resetProgress.mock.callCount(), 0);
+    assert.equal(findActiveBySecret.mock.callCount(), 1);
+    assert.equal(touchLastUsed.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
+test("reset de progresso do Passe usa scope battle_pass e o codigo de confirmacao administrativo", async () => {
+  const seasonId = "22222222-2222-4222-8222-222222222222";
+  const findActiveBySecret = mock.method(
+    adminApiKeyService,
+    "findActiveBySecret",
+    async () => battlePassApiKey
+  );
+  const touchLastUsed = mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+  const resetProgress = mock.method(
+    battlePassService,
+    "resetCurrentSeasonProgress",
+    async () => ({
+      seasonId,
+      affected: { claims: 2, entitlements: 1, progress: 2, xpEvents: 4 }
+    })
+  );
+  const app = await buildApp();
+
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/admin/battle-pass/current/reset-progress",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-api-key": "suk_test"
+      },
+      payload: { confirmationCode }
+    });
+    const body = response.json();
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.reset.seasonId, seasonId);
+    assert.deepEqual(body.reset.affected, { claims: 2, entitlements: 1, progress: 2, xpEvents: 4 });
+    assert.equal(resetProgress.mock.callCount(), 1);
+    assert.equal(findActiveBySecret.mock.callCount(), 1);
+    assert.equal(touchLastUsed.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
 test("rota de compatibilidade rejeita API key sem scope battle_pass", async () => {
   const findActiveBySecret = mock.method(
     adminApiKeyService,

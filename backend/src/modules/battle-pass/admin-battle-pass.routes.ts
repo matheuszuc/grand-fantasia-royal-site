@@ -7,6 +7,7 @@ import {
   deleteCurrentBattlePassRewardSlotController,
   getBattlePassCatalogController,
   getCurrentBattlePassController,
+  postCurrentBattlePassProgressResetController,
   postCurrentBattlePassVisibilityController,
   putCurrentBattlePassRewardSlotController,
   putBattlePassRewardController,
@@ -31,6 +32,10 @@ export async function adminBattlePassRoutes(app: FastifyInstance) {
   app.post("/seasons/current/visibility", {
     preHandler: currentRewardsPreHandler
   }, postCurrentBattlePassVisibilityController);
+
+  app.post("/current/reset-progress", {
+    preHandler: currentRewardsPreHandler
+  }, postCurrentBattlePassProgressResetController);
 
   app.put("/current/rewards", {
     preHandler: currentRewardsPreHandler
