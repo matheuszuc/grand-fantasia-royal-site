@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '../../i18n'
 import { getNews, getVideos, type DiscordNews, type DiscordVideo } from './discordContentApi'
 import styles from '../../pages/LandingPage.module.css'
+import { BRAND } from '../../config/brand'
 
 function excerpt(value: string, max = 200) {
   return value.length <= max ? value : `${value.slice(0, max).trimEnd()}...`
@@ -15,6 +16,43 @@ function youtubeEmbedUrl(value: string) {
       : url.searchParams.get('v') ?? url.pathname.match(/\/(?:shorts|live|embed)\/([^/?]+)/)?.[1]
     return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null
   } catch { return null }
+}
+
+type DiscordNewsCardProps = {
+  item: DiscordNews
+  formattedDate: string
+  announcementLabel: string
+  eventLabel: string
+  readDiscordLabel: string
+  joinDiscordLabel: string
+  membershipNotice: string
+}
+
+export function DiscordNewsCard({
+  item,
+  formattedDate,
+  announcementLabel,
+  eventLabel,
+  readDiscordLabel,
+  joinDiscordLabel,
+  membershipNotice,
+}: DiscordNewsCardProps) {
+  return (
+    <article className={styles.newsCard}>
+      {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" />}
+      <div className={styles.newsCardBody}>
+        <div className={styles.newsMeta}><strong>{item.category === 'evento' ? eventLabel : announcementLabel}</strong><time dateTime={item.publishedAt}>{formattedDate}</time></div>
+        <h3>{item.title}</h3><p>{excerpt(item.description)}</p>
+        <div className={styles.newsDiscordLinks}>
+          <div className={styles.newsDiscordActions}>
+            <a href={item.discordMessageUrl} target="_blank" rel="noreferrer">{readDiscordLabel} <span aria-hidden="true">↗</span></a>
+            <a className={styles.newsDiscordJoin} href={BRAND.discord} target="_blank" rel="noopener noreferrer">{joinDiscordLabel}</a>
+          </div>
+          <small className={styles.newsDiscordNotice}><span aria-hidden="true">ⓘ</span> {membershipNotice}</small>
+        </div>
+      </div>
+    </article>
+  )
 }
 
 export default function HomeDiscordContent() {
@@ -70,14 +108,16 @@ export default function HomeDiscordContent() {
         {newsState === 'ready' && news.length === 0 && <p className={styles.stateMessage}>{t.home.newsEmpty}</p>}
         <div className={styles.newsGrid}>
           {news.map((item) => (
-            <article className={styles.newsCard} key={item.id}>
-              {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" />}
-              <div className={styles.newsCardBody}>
-                <div className={styles.newsMeta}><strong>{item.category === 'evento' ? t.home.eventLabel : t.home.announcementLabel}</strong><time dateTime={item.publishedAt}>{formatDate(item.publishedAt)}</time></div>
-                <h3>{item.title}</h3><p>{excerpt(item.description)}</p>
-                <a href={item.discordMessageUrl} target="_blank" rel="noreferrer">{t.home.newsReadDiscord} <span aria-hidden="true">↗</span></a>
-              </div>
-            </article>
+            <DiscordNewsCard
+              announcementLabel={t.home.announcementLabel}
+              eventLabel={t.home.eventLabel}
+              formattedDate={formatDate(item.publishedAt)}
+              item={item}
+              joinDiscordLabel={t.home.newsJoinDiscord}
+              key={item.id}
+              membershipNotice={t.home.newsDiscordMembershipNotice}
+              readDiscordLabel={t.home.newsReadDiscord}
+            />
           ))}
         </div>
         {newsPages > 1 && <nav className={styles.pagination} aria-label={t.home.newsTitle}>

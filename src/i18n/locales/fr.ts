@@ -629,6 +629,8 @@ const fr: Translations = {
       { category: 'Guide', date: 'Bientot', title: 'Espace pour guide joueur', summary: 'Zone preparee pour guider les nouveaux joueurs sur le telechargement, le compte et les premiers pas.' },
     ],
     newsReadDiscord: 'Lire la suite sur Discord',
+    newsJoinDiscord: 'Rejoindre Discord',
+    newsDiscordMembershipNotice: 'Vous devez être membre du serveur pour ouvrir le message.',
     newsLoading: 'Chargement des actualites...',
     newsEmpty: 'Aucune actualite publiee dans cette langue.',
     newsLoadError: 'Impossible de charger les actualites.',

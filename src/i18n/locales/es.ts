@@ -629,6 +629,8 @@ const es: Translations = {
       { category: 'Guia', date: 'Pronto', title: 'Espacio para guia de jugadores', summary: 'Area preparada para orientar nuevos jugadores sobre descarga, cuenta y primeros pasos.' },
     ],
     newsReadDiscord: 'Leer mas en Discord',
+    newsJoinDiscord: 'Unirse a Discord',
+    newsDiscordMembershipNotice: 'Debes ser miembro del servidor para abrir el mensaje.',
     newsLoading: 'Cargando noticias...',
     newsEmpty: 'Todavia no hay noticias publicadas en este idioma.',
     newsLoadError: 'No se pudieron cargar las noticias.',

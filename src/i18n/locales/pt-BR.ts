@@ -216,7 +216,7 @@ export type Translations = {
     introFeatures: Array<{ title: string; text: string }>
     newsEyebrow: string; newsTitle: string; newsSubtitle: string; newsPlaceholderAction: string
     newsItems: Array<{ category: string; date: string; title: string; summary: string }>
-    newsReadDiscord: string; newsLoading: string; newsEmpty: string; newsLoadError: string
+    newsReadDiscord: string; newsJoinDiscord: string; newsDiscordMembershipNotice: string; newsLoading: string; newsEmpty: string; newsLoadError: string
     newsPrevious: string; newsNext: string; newsPage: string; announcementLabel: string; eventLabel: string
     videosEyebrow: string; videosTitle: string; videosSubtitle: string; videoPrevious: string; videoNext: string
     videosEmpty: string; videosLoading: string; videosLoadError: string
@@ -850,6 +850,8 @@ const ptBR: Translations = {
       { category: 'Guia', date: 'Em breve', title: 'Espaco para guia de jogadores', summary: 'Area preparada para orientar novos jogadores sobre download, conta e primeiros passos.' },
     ],
     newsReadDiscord: 'Ler mais no Discord',
+    newsJoinDiscord: 'Entrar no Discord',
+    newsDiscordMembershipNotice: 'É preciso estar no servidor para abrir a mensagem.',
     newsLoading: 'Carregando noticias...',
     newsEmpty: 'Nenhuma noticia publicada neste idioma ainda.',
     newsLoadError: 'Nao foi possivel carregar as noticias.',
