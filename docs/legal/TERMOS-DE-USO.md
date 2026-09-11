@@ -78,9 +78,7 @@ A compra é realizada em reais por Pix. O backend usa preço, pacote e quantidad
 
 O usuário escolhe um pacote e o backend cria um pedido. **Woovi (OpenPix) é o único provedor ativo de pagamentos.** Na criação da cobrança Pix simples, o código envia somente valor em centavos e identificador do pedido, e acompanha o pagamento por consultas e webhook. Banco Inter e Asaas não são integrações ativas; registros históricos podem permanecer para consulta e auditoria.
 
-A interface da Loja ainda solicita CPF e o envia ao backend em `cpfCnpj`, embora a API aceite esse campo como opcional por compatibilidade. **O CPF não é repassado à Woovi nessa criação de cobrança**, assim como nome e e-mail não integram esse envio. Não foi encontrado armazenamento legível do CPF nos campos e pontos de log auditados; quando informado, ele participa do hash SHA-256 da requisição usado para idempotência. Isso não constitui garantia de anonimização nem de ausência em logs externos à aplicação.
-
-> **Revisão obrigatória:** a coleta residual de CPF na interface precisa ter sua necessidade e finalidade revistas pela equipe e pelo responsável jurídico. Não deve ser apresentada como obrigação do Banco Central ou exigência da Woovi. A revisão destes documentos não remove o campo do fluxo atual.
+O checkout atual da Loja não solicita nem coleta CPF ou CNPJ. O frontend envia somente o identificador do pacote, e a API rejeita o campo legado `cpfCnpj`. A idempotência de novos pedidos usa o pacote e o contexto da requisição, sem CPF. Na criação simples da cobrança Woovi, o código envia somente valor e identificador do pedido, sem CPF, nome ou e-mail.
 
 Pedidos, valores, identificadores da cobrança, situação, datas e histórico de entrega são conservados para executar e reconciliar a compra, prevenir duplicidade, prestar suporte e atender obrigações aplicáveis.
 
