@@ -11,6 +11,7 @@ import {
   battlePassRewardSlotParamsSchema,
   deleteBattlePassRewardSlotBodySchema,
   replaceBattlePassRewardsBodySchema,
+  resetBattlePassProgressBodySchema,
   upsertBattlePassRewardSlotBodySchema,
   updateBattlePassRewardBodySchema,
   updateBattlePassVisibilityBodySchema
@@ -147,6 +148,20 @@ export async function postCurrentBattlePassVisibilityController(
       isPubliclyVisible: season.isPubliclyVisible
     }
   });
+}
+
+export async function postCurrentBattlePassProgressResetController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const body = resetBattlePassProgressBodySchema.parse(request.body ?? {});
+  assertResetConfirmationCode(body.confirmationCode);
+
+  const reset = await battlePassService.resetCurrentSeasonProgress({
+    audit: getRequestAuditData(request)
+  });
+
+  reply.send({ ok: true, reset });
 }
 
 export async function putCurrentBattlePassRewardsController(
