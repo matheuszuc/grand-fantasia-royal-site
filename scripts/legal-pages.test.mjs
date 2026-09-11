@@ -4,6 +4,13 @@ import test from 'node:test'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
+test('termos publicados descrevem checkout sem coleta de CPF', async () => {
+  const terms = await read('../docs/legal/TERMOS-DE-USO.md')
+  assert.match(terms, /não solicita nem coleta CPF/)
+  assert.match(terms, /API rejeita o campo legado `cpfCnpj`/)
+  assert.doesNotMatch(terms, /ainda solicita CPF|coleta residual de CPF|ele participa do hash/i)
+})
+
 const [
   routes,
   termsPage,

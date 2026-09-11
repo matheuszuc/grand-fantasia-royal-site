@@ -6,6 +6,7 @@ import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
 import { adminApiKeyService } from "../admin/admin-api-key.service.js";
 import { battlePassService } from "./battle-pass.service.js";
+import { resetRateLimitsForTests } from "../security/rate-limit.js";
 
 const wrongScopeApiKey = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -729,5 +730,38 @@ test("endpoint granular rejeita nivel e track invalidos antes de salvar", async 
   } finally {
     await app.close();
     mock.restoreAll();
+  }
+});
+
+test("reset rejeita falta de autenticacao, escopo incorreto e confirmacao invalida sem deletar", async () => {
+  const scenarios = [
+    { key: battlePassApiKey, header: false, body: { confirmationCode }, status: 401 },
+    { key: null, header: true, body: { confirmationCode }, status: 401 },
+    { key: wrongScopeApiKey, header: true, body: { confirmationCode }, status: 403 },
+    { key: battlePassApiKey, header: true, body: { confirmationCode: confirmationCode + "x" }, status: 403 },
+    { key: battlePassApiKey, header: true, body: { confirmationCode: "" }, status: 400 },
+    { key: battlePassApiKey, header: true, body: { confirmationCode, seasonId: "historical" }, status: 400 },
+    { key: { ...battlePassApiKey, user: { ...battlePassApiKey.user, role: "USER" } }, header: true, body: { confirmationCode }, status: 403 }
+  ];
+  for (const scenario of scenarios) {
+    resetRateLimitsForTests();
+    mock.method(adminApiKeyService, "findActiveBySecret", async () => scenario.key);
+    mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+    const reset = mock.method(battlePassService, "resetCurrentSeasonProgress", async () => {
+      throw new Error("reset nao autorizado");
+    });
+    const app = await buildApp();
+    try {
+      const response = await app.inject({
+        method: "POST", url: "/api/admin/battle-pass/current/reset-progress",
+        headers: { "content-type": "application/json", ...(scenario.header ? { "x-admin-api-key": "suk_test" } : {}) },
+        payload: scenario.body
+      });
+      assert.equal(response.statusCode, scenario.status, response.body);
+      assert.equal(reset.mock.callCount(), 0);
+    } finally {
+      await app.close();
+      mock.restoreAll();
+    }
   }
 });
