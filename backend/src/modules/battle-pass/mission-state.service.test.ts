@@ -12,7 +12,7 @@ import { MISSION_XP_BY_ID } from "./battle-pass.logic.js";
 import { invitationsService } from "../invitations/invitations.service.js";
 import {
   consolidateMissionRows,
-  isCreditableMissionValue,
+  isMissionDeliveryTransition,
   missionStateService,
   resolveEligibleMissionIds
 } from "./mission-state.service.js";
@@ -200,18 +200,16 @@ function stubGrant() {
   };
 }
 
-// Apenas Complete (1) credita. Este teste ancora a decisao documentada no servico —
-// se algum dia Approval/OnReward passarem a contar, ele precisa mudar junto.
-test("mission state: apenas o valor 1 (Complete) e creditavel", () => {
-  assert.equal(isCreditableMissionValue(1), true);
-  for (const value of [0, 2, 3, 4, 5, 6, 7]) {
-    assert.equal(isCreditableMissionValue(value), false, `valor ${value} nao deve creditar`);
+test("mission state: apenas a transicao OnReward -> Approval representa entrega", () => {
+  assert.equal(isMissionDeliveryTransition(4, 2), true);
+  for (const [previous, current] of [[3, 4], [2, 3], [2, 2], [4, 4], [3, 2], [3, 1]]) {
+    assert.equal(isMissionDeliveryTransition(previous!, current!), false);
   }
 });
 
-test("mission state: primeira observacao so cria baseline, nunca credita", async () => {
+test("mission state: primeira observacao em Approval so cria baseline, nunca credita", async () => {
   const store = baselineStore();
-  const game = stubGameDatabase(1);
+  const game = stubGameDatabase(2);
   const grant = stubGrant();
   try {
     const summary = await missionStateService.runCheck();
@@ -219,7 +217,7 @@ test("mission state: primeira observacao so cria baseline, nunca credita", async
     assert.equal(summary.completionsDetected, 0);
     assert.equal(grant.calls.length, 0);
     const row = store.rows.find((entry) => entry.missionId === MISSION_ID)!;
-    assert.equal(row.lastValue, 1);
+    assert.equal(row.lastValue, 2);
     assert.equal(row.completionCount, 0);
   } finally {
     grant.restore();
@@ -228,20 +226,20 @@ test("mission state: primeira observacao so cria baseline, nunca credita", async
   }
 });
 
-test("mission state: transicao OnGoing -> Complete credita o XP da missao", async () => {
+test("mission state: transicao OnReward -> Approval credita exatamente uma conclusao", async () => {
   const store = baselineStore([
     {
       id: "seed-1",
       userId: USER_A,
       playerId: PLAYER_ID,
       missionId: MISSION_ID,
-      lastValue: 3,
-      lastResult: "OnGoing",
+      lastValue: 4,
+      lastResult: "OnReward",
       completionCount: 0,
       lastCheckedAt: new Date()
     }
   ]);
-  const game = stubGameDatabase(1);
+  const game = stubGameDatabase(2);
   const grant = stubGrant();
   try {
     const summary = await missionStateService.runCheck();
@@ -255,7 +253,7 @@ test("mission state: transicao OnGoing -> Complete credita o XP da missao", asyn
       `mission:${MISSION_ID}:player-${PLAYER_ID}:completion-1`
     );
     const row = store.rows.find((entry) => entry.id === "seed-1")!;
-    assert.equal(row.lastValue, 1);
+    assert.equal(row.lastValue, 2);
     assert.equal(row.completionCount, 1);
   } finally {
     grant.restore();
@@ -264,97 +262,126 @@ test("mission state: transicao OnGoing -> Complete credita o XP da missao", asyn
   }
 });
 
-test("mission state: estado que ja era Complete nao credita de novo (idempotencia)", async () => {
+test("mission state: entrega cria evento e progresso; retry apos falha do baseline nao duplica XP", async () => {
+  const store = baselineStore([{
+    id: "seed-1", userId: USER_A, playerId: PLAYER_ID, missionId: MISSION_ID,
+    lastValue: 4, lastResult: "OnReward", completionCount: 0, lastCheckedAt: new Date()
+  }]);
+  const game = stubGameDatabase(2);
+  const events: Array<{ sourceReference: string; xpAmount: number; source: string }> = [];
+  const progress = { id: "progress-1", currentXp: 0, currentLevel: 1 };
+  const restores: Array<() => void> = [];
+  const stub = (target: any, method: string, implementation: any) => {
+    restores.push(stubPrismaMethod(target, method, implementation));
+  };
+  stub(prisma, "$transaction", async (fn: any) => fn(prisma));
+  stub(prisma, "$queryRaw", async () => []);
+  stub(prisma.user, "findUnique", async () => ({ discordUserId: "123456789012345678" }));
+  stub(prisma.battlePassSeason, "upsert", async () => ({ id: "season-1" }));
+  stub(prisma.battlePassProgress, "findUnique", async () => ({ ...progress }));
+  stub(prisma.battlePassProgress, "findUniqueOrThrow", async () => ({ ...progress }));
+  stub(prisma.battlePassProgress, "update", async (args: any) => Object.assign(progress, args.data));
+  stub(prisma.battlePassXpEvent, "findUnique", async (args: any) =>
+    events.find(event => event.sourceReference === args.where.seasonId_userId_source_sourceReference.sourceReference) ?? null);
+  stub(prisma.battlePassXpEvent, "create", async (args: any) => {
+    events.push(args.data);
+    return args.data;
+  });
+  stub(battlePassService, "buildStatusTx", async () => ({}));
+  stub(invitationsService, "recordMissionActivity", async () => true);
+  const updateBaseline = prisma.missionStateBaseline.updateMany;
+  let failOnce = true;
+  stub(prisma.missionStateBaseline, "updateMany", async (args: any) => {
+    if (failOnce) {
+      failOnce = false;
+      throw new Error("simulated baseline write failure after XP commit");
+    }
+    return updateBaseline(args);
+  });
+  stub(console, "error", () => {});
+  try {
+    const first = await missionStateService.runCheck();
+    assert.equal(first.errors, 1);
+    assert.equal(events.length, 1);
+    assert.equal(events[0]!.source, "QUEST");
+    assert.equal(events[0]!.xpAmount, MISSION_XP);
+    assert.equal(events[0]!.sourceReference, `mission:${MISSION_ID}:player-${PLAYER_ID}:completion-1`);
+    assert.equal(progress.currentXp, MISSION_XP);
+    assert.equal(store.rows[0]!.completionCount, 0);
+    const retry = await missionStateService.runCheck();
+    assert.equal(retry.errors, 0);
+    assert.equal(retry.completionsDetected, 1);
+    assert.equal(retry.xpGranted, 0);
+    assert.equal(store.rows[0]!.completionCount, 1);
+    await missionStateService.runCheck();
+    assert.equal(events.length, 1);
+    assert.equal(progress.currentXp, MISSION_XP);
+    assert.equal(store.rows[0]!.completionCount, 1);
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    game.restore();
+    store.restore();
+  }
+});
+
+test("mission state: ciclo repetivel 2 -> 3 -> 4 -> 2 credita uma vez por entrega", async () => {
   const store = baselineStore([
     {
       id: "seed-1",
       userId: USER_A,
       playerId: PLAYER_ID,
       missionId: MISSION_ID,
-      lastValue: 3,
-      lastResult: "OnGoing",
+      lastValue: 2,
+      lastResult: "Approval",
       completionCount: 0,
       lastCheckedAt: new Date()
     }
   ]);
-  const game = stubGameDatabase(1);
   const grant = stubGrant();
   try {
-    await missionStateService.runCheck();
-    assert.equal(grant.calls.length, 1);
-
-    // Segunda e terceira passadas: o estado continua Complete, sem nova transicao.
-    await missionStateService.runCheck();
-    await missionStateService.runCheck();
-    assert.equal(grant.calls.length, 1, "nao pode creditar de novo enquanto continuar Complete");
-    assert.equal(store.rows.find((entry) => entry.id === "seed-1")!.completionCount, 1);
-  } finally {
-    grant.restore();
-    game.restore();
-    store.restore();
-  }
-});
-
-test("mission state: missao repetivel credita de novo apos voltar a OnGoing e concluir", async () => {
-  const store = baselineStore([
-    {
-      id: "seed-1",
-      userId: USER_A,
-      playerId: PLAYER_ID,
-      missionId: MISSION_ID,
-      lastValue: 1,
-      lastResult: "Complete",
-      completionCount: 1,
-      lastCheckedAt: new Date()
+    for (const expectedCount of [1, 2]) {
+      for (const value of [3, 4, 4, 2, 2, 2]) {
+        const game = stubGameDatabase(value);
+        try {
+          await missionStateService.runCheck();
+        } finally {
+          game.restore();
+        }
+      }
+      assert.equal(grant.calls.length, expectedCount);
+      assert.equal(store.rows[0]!.completionCount, expectedCount);
+      assert.equal(
+        grant.calls[expectedCount - 1]!.sourceReference,
+        `mission:${MISSION_ID}:player-${PLAYER_ID}:completion-${expectedCount}`
+      );
     }
-  ]);
-  const grant = stubGrant();
-  let game = stubGameDatabase(3);
-  try {
-    await missionStateService.runCheck();
-    assert.equal(grant.calls.length, 0);
-    assert.equal(store.rows[0]!.lastValue, 3);
-  } finally {
-    game.restore();
-  }
-
-  game = stubGameDatabase(1);
-  try {
-    await missionStateService.runCheck();
-    assert.equal(grant.calls.length, 1);
-    assert.equal(
-      grant.calls[0]!.sourceReference,
-      `mission:${MISSION_ID}:player-${PLAYER_ID}:completion-2`
-    );
-    assert.equal(store.rows[0]!.completionCount, 2);
   } finally {
     grant.restore();
-    game.restore();
     store.restore();
   }
 });
 
-test("mission state: Approval, OnGoing, OnReward e Failed nao creditam XP", async () => {
-  for (const value of [2, 3, 4, 5, 6, 7]) {
+test("mission state: transicoes que nao representam entrega nao creditam XP", async () => {
+  for (const [previousValue, currentValue] of [[3, 4], [2, 3], [2, 2], [4, 4], [3, 2], [3, 1], [4, 1]]) {
     const store = baselineStore([
       {
         id: "seed-1",
         userId: USER_A,
         playerId: PLAYER_ID,
         missionId: MISSION_ID,
-        lastValue: 0,
-        lastResult: "None",
+        lastValue: previousValue!,
+        lastResult: ["None", "Complete", "Approval", "OnGoing", "OnReward"][previousValue!]!,
         completionCount: 0,
         lastCheckedAt: new Date()
       }
     ]);
-    const game = stubGameDatabase(value);
+    const game = stubGameDatabase(currentValue!);
     const grant = stubGrant();
     try {
       const summary = await missionStateService.runCheck();
-      assert.equal(summary.completionsDetected, 0, `valor ${value} nao pode contar como conclusao`);
-      assert.equal(grant.calls.length, 0, `valor ${value} nao pode creditar XP`);
-      assert.equal(store.rows[0]!.lastValue, value);
+      assert.equal(summary.completionsDetected, 0, `${previousValue} -> ${currentValue} nao pode concluir`);
+      assert.equal(grant.calls.length, 0, `${previousValue} -> ${currentValue} nao pode creditar XP`);
+      assert.equal(store.rows[0]!.lastValue, currentValue);
       assert.equal(store.rows[0]!.completionCount, 0);
     } finally {
       grant.restore();
@@ -364,7 +391,7 @@ test("mission state: Approval, OnGoing, OnReward e Failed nao creditam XP", asyn
   }
 });
 
-test("mission state: consolida multiplas linhas (shards) preferindo a conclusao", () => {
+test("mission state: preserva a consolidacao historica entre shards", () => {
   const base = { pid: 1, mission_id: 8011, idx: 801, slot: 0, state_raw: 0 };
   assert.equal(consolidateMissionRows([]).value, 0);
   assert.equal(

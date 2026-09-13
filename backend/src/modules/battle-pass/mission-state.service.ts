@@ -20,21 +20,11 @@ export const MISSION_STATE_BY_VALUE: Record<number, string> = {
   7: "Failed"
 };
 
-// Estados que disparam credito de XP.
-//
-// So "Complete" (1). Justificativa: no fluxo de missao do ZoneServer, "OnGoing" (3)
-// e a missao aceita e em andamento; "Approval" (2) e "OnReward" (4) sao etapas
-// INTERMEDIARIAS da entrega (objetivos cumpridos aguardando o NPC / recompensa
-// pendente de coleta) — o jogador ainda pode abandonar a missao a partir delas, e
-// elas nao correspondem ao evento que o antigo gf-mission-watcher detectava nos
-// logs (a conclusao efetiva). "Complete" (1) e o unico estado terminal de sucesso,
-// e uma missao repetivel so sai dele ao ser reaceita, o que torna a transicao
-// "!= Complete -> Complete" exatamente uma entrega. Creditar em Approval/OnReward
-// tambem creditaria entregas que nunca se concretizam.
-export const MISSION_CREDIT_VALUES: ReadonlySet<number> = new Set([1]);
-
-export function isCreditableMissionValue(value: number) {
-  return MISSION_CREDIT_VALUES.has(value);
+// O teste no jogo mostrou que a entrega efetiva acontece quando a missao sai de
+// OnReward (objetivos concluidos, recompensa ainda pendente) para Approval. Approval
+// isolado nao e suficiente: varios personagens ja possuem esse estado como baseline.
+export function isMissionDeliveryTransition(previousValue: number, currentValue: number) {
+  return previousValue === 4 && currentValue === 2;
 }
 
 export type MissionStateCheckSummary = {
@@ -71,7 +61,8 @@ export function resolveEligibleMissionIds(): number[] {
 // de missoes criado -> tratamos como "None" (0).
 export function consolidateMissionRows(rows: MissionStateRow[]): { value: number; result: string } {
   if (rows.length === 0) return { value: 0, result: "None" };
-  const completed = rows.find((row) => isCreditableMissionValue(row.value));
+  // Preserva a selecao historica entre shards; Complete sozinho nao concede XP.
+  const completed = rows.find((row) => row.value === 1);
   const chosen = completed ?? rows[0]!;
   return {
     value: chosen.value,
@@ -81,7 +72,7 @@ export function consolidateMissionRows(rows: MissionStateRow[]): { value: number
 
 export class MissionStateService {
   // Uma passada completa: le o estado de cada missao elegivel para cada personagem
-  // das contas linkadas e credita XP nas transicoes para "Complete". Nunca escreve
+  // das contas linkadas e credita XP nas transicoes OnReward -> Approval. Nunca escreve
   // no banco do jogo — a unica chamada e a funcao STABLE mission_get.
   async runCheck(): Promise<MissionStateCheckSummary> {
     const summary: MissionStateCheckSummary = {
@@ -150,9 +141,8 @@ export class MissionStateService {
     return summary;
   }
 
-  // Reconcilia UMA missao de UM personagem. Credita apenas na transicao de um
-  // estado nao-creditavel para um creditavel; um estado que ja estava "Complete"
-  // na verificacao anterior nao credita de novo.
+  // Reconcilia UMA missao de UM personagem. Credita apenas OnReward -> Approval;
+  // permanecer em Approval ou OnReward nao gera outra entrega.
   private async reconcileMission(input: { userId: string; playerId: number; missionId: number }) {
     const xpAmount = MISSION_XP_BY_ID[input.missionId];
     if (xpAmount === undefined) {
@@ -170,7 +160,7 @@ export class MissionStateService {
     });
 
     // Primeira observacao deste par (personagem, missao): apenas registramos o
-    // baseline. Mesmo que ja esteja "Complete", nao creditamos — nao ha como saber
+    // baseline. Mesmo que ja esteja "Approval", nao creditamos — nao ha como saber
     // se a conclusao aconteceu antes de o mecanismo existir (mesma semantica de
     // baseline usada pelo cron de vitorias de Arena).
     if (!existing) {
@@ -188,11 +178,10 @@ export class MissionStateService {
       return { baselineCreated: true, completionDetected: false, grantedXp: 0 };
     }
 
-    const wasCreditable = isCreditableMissionValue(existing.lastValue);
-    const isCreditable = isCreditableMissionValue(current.value);
+    const transitionedToDelivered = isMissionDeliveryTransition(existing.lastValue, current.value);
 
-    // Sem transicao para estado creditavel: so atualizamos o snapshot.
-    if (!isCreditable || wasCreditable) {
+    // Sem a transicao exata de entrega: so atualizamos o snapshot.
+    if (!transitionedToDelivered) {
       if (existing.lastValue !== current.value) {
         await prisma.missionStateBaseline.update({
           where: { id: existing.id },
