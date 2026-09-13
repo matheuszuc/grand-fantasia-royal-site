@@ -55,20 +55,19 @@ test("falha no site depois da escrita GF vira unknown e nunca reentrega automati
     lastError: "Escrita no banco GF confirmada; falha posterior no site"
   });
   let current = initial;
-  let lockCalls = 0;
-  let updateCalls = 0;
 
   const restores = [
     replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => current),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => locked),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async () => ({
-      count: lockCalls++ === 0 ? 1 : 0
-    })),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "update", async () => {
-      updateCalls += 1;
-      if (updateCalls === 1) throw new Error("bookkeeping indisponivel");
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => current.status === "pending" ? locked : current),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async (args: any) => {
+      if (args.data.status === "processing") {
+        if (current.status !== "pending") return { count: 0 };
+        current = locked;
+        return { count: 1 };
+      }
+      if (args.data.status === "delivered") throw new Error("bookkeeping indisponivel");
       current = unknown;
-      return unknown;
+      return { count: 1 };
     }),
     replaceMethod(prisma.paymentAuditLog as unknown as Record<string, unknown>, "create", async () => ({}))
   ];
@@ -89,20 +88,134 @@ test("falha no site depois da escrita GF vira unknown e nunca reentrega automati
   }
 });
 
+test("falha pre-dispatch nao reabre entrega protegida por estorno concorrente", async () => {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  const paymentId = "10000000-0000-4000-8000-000000000010";
+  const initial = creditDelivery({ paymentId });
+  const processing = creditDelivery({ ...initial, status: "processing", attempts: 1, lockedAt: new Date() });
+  const protectedByRefund = creditDelivery({
+    ...processing,
+    status: "unknown_external_outcome",
+    lockedAt: null,
+    lastError: "Estorno confirmado durante processamento; reconciliacao manual obrigatoria."
+  });
+  let current = initial;
+  let transitionCount = 0;
+  const statusesWritten: string[] = [];
+  const restores = [
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => current),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => current),
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findUnique", async () => ({ status: "refunded" })),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async (args: any) => {
+      transitionCount += 1;
+      statusesWritten.push(args.data.status);
+      if (transitionCount === 1) {
+        current = processing;
+        return { count: 1 };
+      }
+      current = protectedByRefund;
+      return { count: 0 };
+    })
+  ];
+  const creditAp = mock.method(gfDatabaseService, "creditAp", async () => undefined);
+
+  try {
+    const result = await gameDeliveryService.processDeliveryById(initial.id);
+    assert.equal(result?.status, "unknown_external_outcome");
+    assert.deepEqual(statusesWritten, ["processing", "failed"]);
+    assert.equal(current.status, "unknown_external_outcome");
+    assert.equal(creditAp.mock.callCount(), 0, "pagamento estornado deve bloquear o despacho GF");
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+    mock.restoreAll();
+  }
+});
+
+test("worker desabilitado preserva estado protegido por estorno", async () => {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = false;
+  const protectedByRefund = creditDelivery({ status: "skipped" });
+  let updateWhere: any;
+  const restores = [
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => protectedByRefund),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async (args: any) => {
+      updateWhere = args.where;
+      return { count: 0 };
+    }),
+    replaceMethod(prisma.paymentAuditLog as unknown as Record<string, unknown>, "create", async () => ({}))
+  ];
+
+  try {
+    const result = await gameDeliveryService.processDeliveryById(protectedByRefund.id);
+    assert.equal(result?.status, "skipped");
+    assert.deepEqual(updateWhere.status.in, ["pending", "failed"]);
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+  }
+});
+
+test("confirmacao do worker nao sobrescreve estorno concorrente depois do despacho", async () => {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  const paymentId = "10000000-0000-4000-8000-000000000011";
+  const initial = creditDelivery({ paymentId });
+  const processing = creditDelivery({ ...initial, status: "processing", attempts: 1, lockedAt: new Date() });
+  const protectedByRefund = creditDelivery({
+    ...processing,
+    status: "unknown_external_outcome",
+    lockedAt: null,
+    lastError: "Estorno confirmado durante processamento; reconciliacao manual obrigatoria."
+  });
+  let current = initial;
+  const statusesWritten: string[] = [];
+  const restores = [
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => current),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => current),
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findUnique", async () => ({ status: "approved" })),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async (args: any) => {
+      statusesWritten.push(args.data.status);
+      if (args.data.status === "processing" && current.status === "pending") {
+        current = processing;
+        return { count: 1 };
+      }
+      return { count: 0 };
+    })
+  ];
+  const creditAp = mock.method(gfDatabaseService, "creditAp", async () => {
+    current = protectedByRefund;
+  });
+
+  try {
+    const result = await gameDeliveryService.processDeliveryById(initial.id);
+    assert.equal(result?.status, "unknown_external_outcome");
+    assert.deepEqual(statusesWritten, ["processing", "delivered"]);
+    assert.equal(creditAp.mock.callCount(), 1);
+    assert.equal(current.status, "unknown_external_outcome");
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+    mock.restoreAll();
+  }
+});
+
 test("falha da chamada GF antes do ACK vira unknown e nao failed retentavel", async () => {
   const previousEnabled = env.GAME_DELIVERY_ENABLED;
   env.GAME_DELIVERY_ENABLED = true;
   const initial = creditDelivery();
   const locked = creditDelivery({ status: "processing", attempts: 1, lockedAt: new Date() });
+  let current = initial;
   const updates: Array<Record<string, unknown>> = [];
 
   const restores = [
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => initial),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => locked),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 1 })),
-    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "update", async (args: any) => {
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUnique", async () => current),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findUniqueOrThrow", async () => current.status === "pending" ? locked : current),
+    replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async (args: any) => {
       updates.push(args.data);
-      return creditDelivery({ ...locked, ...args.data });
+      current = creditDelivery({ ...locked, ...args.data });
+      return { count: 1 };
     }),
     replaceMethod(prisma.paymentAuditLog as unknown as Record<string, unknown>, "create", async () => ({}))
   ];
