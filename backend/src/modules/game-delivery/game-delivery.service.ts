@@ -338,9 +338,10 @@ export class GameDeliveryService {
     }
 
     if (!env.GAME_DELIVERY_ENABLED) {
-      await prisma.gameDelivery.update({
+      await prisma.gameDelivery.updateMany({
         where: {
-          id: delivery.id
+          id: delivery.id,
+          status: { in: ["pending", "failed"] }
         },
         data: {
           status: "pending",
@@ -405,9 +406,10 @@ export class GameDeliveryService {
       // A escrita no banco GF terminou com sucesso. A partir deste ponto qualquer
       // falha e apenas de bookkeeping no site; retentar a entrega duplicaria AP/item.
       externalWriteConfirmed = true;
-      const delivered = await prisma.gameDelivery.update({
+      const deliveredTransition = await prisma.gameDelivery.updateMany({
         where: {
-          id: lockedDelivery.id
+          id: lockedDelivery.id,
+          status: "processing"
         },
         data: {
           status: "delivered",
@@ -415,6 +417,14 @@ export class GameDeliveryService {
           lockedAt: null,
           lastError: null
         }
+      });
+
+      if (deliveredTransition.count !== 1) {
+        return prisma.gameDelivery.findUnique({ where: { id: lockedDelivery.id } });
+      }
+
+      const delivered = await prisma.gameDelivery.findUniqueOrThrow({
+        where: { id: lockedDelivery.id }
       });
 
       if (delivered.rewardTierClaimId) {
@@ -465,15 +475,24 @@ export class GameDeliveryService {
         const outcomeDescription = externalWriteConfirmed
           ? "Escrita no banco GF confirmada; falha posterior no site"
           : "Chamada ao banco GF enviada sem confirmacao; resultado externo desconhecido";
-        const unknownOutcome = await prisma.gameDelivery.update({
+        const unknownTransition = await prisma.gameDelivery.updateMany({
           where: {
-            id: lockedDelivery.id
+            id: lockedDelivery.id,
+            status: "processing"
           },
           data: {
             status: "unknown_external_outcome",
             lockedAt: null,
             lastError: `${outcomeDescription}: ${safeError}`
           }
+        });
+
+        if (unknownTransition.count !== 1) {
+          return prisma.gameDelivery.findUnique({ where: { id: lockedDelivery.id } });
+        }
+
+        const unknownOutcome = await prisma.gameDelivery.findUniqueOrThrow({
+          where: { id: lockedDelivery.id }
         });
 
         await this.recordDeliveryAudit(prisma, unknownOutcome, {
@@ -486,15 +505,24 @@ export class GameDeliveryService {
         return unknownOutcome;
       }
 
-      const failed = await prisma.gameDelivery.update({
+      const failedTransition = await prisma.gameDelivery.updateMany({
         where: {
-          id: lockedDelivery.id
+          id: lockedDelivery.id,
+          status: "processing"
         },
         data: {
           status: "failed",
           lockedAt: null,
           lastError: safeError
         }
+      });
+
+      if (failedTransition.count !== 1) {
+        return prisma.gameDelivery.findUnique({ where: { id: lockedDelivery.id } });
+      }
+
+      const failed = await prisma.gameDelivery.findUniqueOrThrow({
+        where: { id: lockedDelivery.id }
       });
 
       if (failed.rewardTierClaimId) {
@@ -585,6 +613,16 @@ export class GameDeliveryService {
   }
 
   private async processLockedDelivery(delivery: GameDelivery, onExternalDispatch: () => void) {
+    if (delivery.paymentId) {
+      const payment = await prisma.payment.findUnique({
+        where: { id: delivery.paymentId },
+        select: { status: true }
+      });
+      if (payment?.status !== "approved") {
+        throw new AppError(409, "CONFLICT", "Pagamento nao esta aprovado para entrega.");
+      }
+    }
+
     let gfAccountName = delivery.gfAccountName;
 
     if (!gfAccountName) {
