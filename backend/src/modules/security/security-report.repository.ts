@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { prisma } from "../../database/prisma.js";
 
 // Um evento de seguranca "cru" com os campos necessarios ao relatorio diario. Inclui o
@@ -17,7 +19,7 @@ export class SecurityReportRepository {
       where: {
         createdAt: { gte: start, lt: end }
       },
-      orderBy: { id: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take,
       ...(afterId ? { cursor: { id: afterId }, skip: 1 } : {}),
       select: {
@@ -26,6 +28,7 @@ export class SecurityReportRepository {
         userId: true,
         ipHash: true,
         userAgent: true,
+        metadata: true,
         createdAt: true,
         user: {
           select: {
@@ -35,6 +38,55 @@ export class SecurityReportRepository {
         }
       }
     });
+  }
+
+  async findFilteredEvents(input: {
+    start: Date;
+    end: Date;
+    page: number;
+    pageSize: number;
+    userId?: string;
+    ipHash?: string;
+    includedEventTypes?: string[];
+    excludedEventTypes?: string[];
+    noMatches?: boolean;
+  }) {
+    if (input.noMatches) return { total: 0, items: [] as SecurityEventRow[] };
+
+    const eventType: Prisma.StringFilter | undefined = input.includedEventTypes
+      ? { in: input.includedEventTypes }
+      : input.excludedEventTypes
+        ? { notIn: input.excludedEventTypes }
+        : undefined;
+    const where: Prisma.SecurityEventWhereInput = {
+      createdAt: { gte: input.start, lt: input.end },
+      ...(input.userId ? { userId: input.userId } : {}),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
+      ...(eventType ? { eventType } : {})
+    };
+    const select = {
+      id: true,
+      eventType: true,
+      userId: true,
+      ipHash: true,
+      userAgent: true,
+      metadata: true,
+      createdAt: true,
+      user: { select: { email: true, name: true } }
+    } satisfies Prisma.SecurityEventSelect;
+
+    const [total, items] = await prisma.$transaction([
+      prisma.securityEvent.count({ where }),
+      prisma.securityEvent.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        select
+      })
+    ]);
+
+    return { total, items };
   }
 }
 
