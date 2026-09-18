@@ -4,6 +4,10 @@ export type Translations = {
     home: string; download: string; hallOfFame: string; login: string; register: string
     dashboard: string; discord: string
   }
+  downloadPage: {
+    kicker: string; title: string; description: string; mirrorLabel: string
+    provider: string; note: string; support: string; stepsLabel: string; steps: string[]
+  }
   hallOfFame: {
     kicker: string; title: string
     searchLabel: string; searchPlaceholder: string
@@ -255,6 +259,22 @@ const ptBR: Translations = {
     register: 'Registro',
     dashboard: 'Painel',
     discord: 'Discord',
+  },
+
+  downloadPage: {
+    kicker: 'Cliente do servidor',
+    title: 'Baixar Grand Fantasia Royal',
+    description: 'Escolha um dos servidores abaixo para baixar o jogo.',
+    mirrorLabel: 'Espelho',
+    provider: 'Google Drive',
+    note: 'Se um dos links estiver indisponível ou lento, utilize outro espelho.',
+    support: 'Suporte no Discord',
+    stepsLabel: 'Instruções de instalação',
+    steps: [
+      'Escolha um dos espelhos oficiais e baixe o cliente do Grand Fantasia Royal.',
+      'Após baixar, extraia os arquivos em uma pasta de sua preferência.',
+      'Execute o launcher/cliente conforme as instruções do servidor.',
+    ],
   },
 
   hallOfFame: {

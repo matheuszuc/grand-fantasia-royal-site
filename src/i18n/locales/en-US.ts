@@ -13,6 +13,22 @@ const enUS: Translations = {
     discord: 'Discord',
   },
 
+  downloadPage: {
+    kicker: 'Server client',
+    title: 'Download Grand Fantasia Royal',
+    description: 'Choose one of the servers below to download the game.',
+    mirrorLabel: 'Mirror',
+    provider: 'Google Drive',
+    note: 'If one of the links is unavailable or slow, use another mirror.',
+    support: 'Support on Discord',
+    stepsLabel: 'Installation instructions',
+    steps: [
+      'Choose one of the official mirrors and download the Grand Fantasia Royal client.',
+      'After downloading, extract the files to a folder of your choice.',
+      'Run the launcher/client according to the server instructions.',
+    ],
+  },
+
   hallOfFame: {
     kicker: 'PvP Ranking',
     title: 'Hall of Fame',

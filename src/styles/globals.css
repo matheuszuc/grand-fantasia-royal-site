@@ -678,19 +678,63 @@ button {
 }
 
 .download-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   margin-top: 28px;
 }
 
-.download-actions .home-action-button:disabled {
-  background: #374151;
-  color: #d1d5db;
-  border-color: #6b7280;
-  box-shadow: none;
-  cursor: not-allowed;
-  transform: none;
+.download-mirror {
+  min-height: 82px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid rgba(255, 211, 138, 0.54);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(215, 168, 62, 0.22), rgba(49, 139, 255, 0.14));
+  padding: 16px 20px;
+  color: #fff;
+  text-decoration: none;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.download-mirror:hover {
+  transform: translateY(-2px);
+  border-color: #ffd38a;
+  background: linear-gradient(135deg, rgba(215, 168, 62, 0.34), rgba(49, 139, 255, 0.22));
+}
+
+.download-mirror:focus-visible {
+  outline: 3px solid rgba(153, 246, 228, 0.8);
+  outline-offset: 3px;
+}
+
+.download-mirror > i {
+  color: #ffd38a;
+}
+
+.download-mirror span {
+  display: grid;
+  gap: 3px;
+}
+
+.download-mirror strong {
+  font-size: 1.05rem;
+}
+
+.download-mirror small {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.82rem;
+}
+
+.download-hero .download-note {
+  margin-top: 18px;
+  color: #99f6e4;
+  font-size: 0.94rem;
+}
+
+.download-support {
+  margin-top: 24px;
 }
 
 .download-steps {
@@ -1758,6 +1802,10 @@ button {
 }
 
 @media (max-width: 520px) {
+  .download-actions {
+    grid-template-columns: 1fr;
+  }
+
   .logo {
     font-size: 1rem;
   }
