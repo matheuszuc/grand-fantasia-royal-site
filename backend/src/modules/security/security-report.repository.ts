@@ -10,6 +10,13 @@ export type SecurityEventRow = Awaited<
 >[number];
 
 export class SecurityReportRepository {
+  findUserByNormalizedEmail(emailNormalized: string) {
+    return prisma.user.findUnique({
+      where: { emailNormalized },
+      select: { id: true, email: true, name: true }
+    });
+  }
+
   // Todos os eventos de security_events na faixa [start, end) (corte diario BRT calculado
   // pelo service). Somente leitura. Traz a conta relacionada (email/name) num unico round-
   // trip via include. Pagina por id para manter cursor estavel e memoria limitada mesmo

@@ -33,7 +33,8 @@ export async function getSecurityDailyReportController(
 }
 
 // GET /admin/security/events?date=YYYY-MM-DD&...
-// A validacao completa dos filtros fica no service para que rota e testes usem o mesmo contrato.
+// A validacao completa (inclusive normalizacao do e-mail) fica no service para
+// que rota e testes usem o mesmo contrato.
 export async function getSecurityEventsController(request: FastifyRequest, reply: FastifyReply) {
   const events = await securityReportService.getEvents(
     request.query && typeof request.query === "object"

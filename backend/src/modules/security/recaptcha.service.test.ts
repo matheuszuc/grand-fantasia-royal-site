@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { env } from "../../config/env.js";
-import { AppError } from "../../utils/safe-error.js";
+import { AppError, RecaptchaError } from "../../utils/safe-error.js";
 import { RecaptchaService } from "./recaptcha.service.js";
 
 test("reCAPTCHA envia AbortSignal configurado", async () => {
@@ -77,14 +77,16 @@ test("reCAPTCHA rejeita action, hostname e timestamp fora do contexto esperado",
 
   try {
     for (const invalid of [
-      { action: "register", hostname: "app.example.com", challenge_ts: new Date().toISOString() },
-      { action: "login", hostname: "evil.example.com", challenge_ts: new Date().toISOString() },
-      { action: "login", hostname: "app.example.com", challenge_ts: new Date(Date.now() - 600_000).toISOString() }
+      { action: "register", hostname: "app.example.com", challenge_ts: new Date().toISOString(), reason: "ACTION_INVALID" },
+      { action: "login", hostname: "evil.example.com", challenge_ts: new Date().toISOString(), reason: "HOSTNAME_INVALID" },
+      { action: "login", hostname: "app.example.com", challenge_ts: new Date(Date.now() - 600_000).toISOString(), reason: "TOKEN_EXPIRED" }
     ]) {
-      const service = new RecaptchaService(async () => new Response(JSON.stringify({ success: true, ...invalid })));
+      const { reason, ...response } = invalid;
+      const service = new RecaptchaService(async () => new Response(JSON.stringify({ success: true, score: 0.9, ...response })));
       await assert.rejects(
         service.verify("token", "login"),
-        (error) => error instanceof AppError && error.code === "RECAPTCHA_FAILED"
+        (error) => error instanceof RecaptchaError && error.code === "RECAPTCHA_FAILED" &&
+          error.details.reasonCode === reason && error.details.score === 0.9
       );
     }
   } finally {

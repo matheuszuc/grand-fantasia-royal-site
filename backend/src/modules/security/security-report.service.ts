@@ -1,5 +1,6 @@
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { normalizeEmail } from "../../utils/normalize-email.js";
 import {
   SECURITY_EVENT_TYPES, SECURITY_GROUP_ORDER, classifySecurityEvent,
   eventTypesForGroup, eventTypesForSeverity, isKnownSecurityGroup,
@@ -117,22 +118,34 @@ export class SecurityReportService {
 
   async getEvents(query: Record<string, unknown>) {
     const filters = parseEventsQuery(query);
+    const resolvedUser = filters.email
+      ? await securityReportRepository.findUserByNormalizedEmail(filters.email)
+      : undefined;
+    const accountNoMatches = Boolean(filters.email) && (
+      !resolvedUser || Boolean(filters.userId && filters.userId !== resolvedUser.id)
+    );
+    const typeFilter = resolveEventTypeFilter(filters);
     const result = await securityReportRepository.findFilteredEvents({
       start: filters.start, end: filters.end, page: filters.page, pageSize: filters.pageSize,
-      userId: filters.userId, ipHash: filters.ipHash, ...resolveEventTypeFilter(filters)
+      userId: resolvedUser?.id ?? filters.userId,
+      ipHash: filters.ipHash,
+      ...typeFilter,
+      noMatches: accountNoMatches || typeFilter.noMatches
     });
     return {
       date: filters.date,
       metricsNote: "A listagem contém eventos registrados e pode refletir limitação de persistência de repetições.",
       filters: {
         group: filters.group ?? null, eventType: filters.eventType ?? null,
-        severity: filters.severity ?? null, userId: filters.userId ?? null,
+        severity: filters.severity ?? null, email: filters.email ?? null,
+        userId: filters.userId ?? null,
         ipHash: filters.ipHash ?? null, startTime: filters.startTime ?? null, endTime: filters.endTime ?? null
       },
       pagination: {
         page: filters.page, pageSize: filters.pageSize, total: result.total,
         totalPages: Math.ceil(result.total / filters.pageSize)
       },
+      account: resolvedUser ?? null,
       items: result.items.map(toSafeEvent)
     };
   }
@@ -418,11 +431,19 @@ export function sanitizeSecurityMetadata(metadata: unknown) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   const source = metadata as Record<string, unknown>;
   const safe: Record<string, unknown> = {};
+  if (typeof source.code === "string") safe.code = source.code.slice(0, 100);
   if (typeof source.reason === "string") safe.reason = source.reason.slice(0, 200);
+  if (typeof source.reasonCode === "string") safe.reasonCode = source.reasonCode.slice(0, 100);
   if (typeof source.locked === "boolean") safe.locked = source.locked;
   if (typeof source.purpose === "string") safe.purpose = source.purpose.slice(0, 100);
   if (typeof source.score === "number" && Number.isFinite(source.score)) safe.score = source.score;
+  if (typeof source.requiredScore === "number" && Number.isFinite(source.requiredScore)) safe.requiredScore = source.requiredScore;
   if (typeof source.action === "string") safe.action = source.action.slice(0, 100);
+  if (typeof source.expectedAction === "string") safe.expectedAction = source.expectedAction.slice(0, 100);
+  if (typeof source.hostnameValid === "boolean") safe.hostnameValid = source.hostnameValid;
+  if (typeof source.actionValid === "boolean") safe.actionValid = source.actionValid;
+  if (typeof source.scoreValid === "boolean") safe.scoreValid = source.scoreValid;
+  if (typeof source.timestampValid === "boolean") safe.timestampValid = source.timestampValid;
   if (Array.isArray(source.errorCodes)) safe.errorCodes = source.errorCodes
     .filter((item): item is string => typeof item === "string").slice(0, 20).map((item) => item.slice(0, 100));
   const origin = sanitizeUrlMetadata(source.origin);
@@ -464,6 +485,8 @@ function parseEventsQuery(query: Record<string, unknown>) {
   const severityValue = stringParam(query, "severity");
   if (severityValue && !isSecuritySeverity(severityValue)) throw new AppError(400, "BAD_REQUEST", "Severidade invalida.");
   const severity = severityValue as SecuritySeverity | undefined;
+  const emailValue = stringParam(query, "email");
+  const email = emailValue ? normalizeEmail(emailValue) : undefined;
   const userId = stringParam(query, "userId");
   if (userId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) throw new AppError(400, "BAD_REQUEST", "userId invalido.");
   const ipHash = stringParam(query, "ipHash");
@@ -475,7 +498,7 @@ function parseEventsQuery(query: Record<string, unknown>) {
   const start = startTime ? timeWithinDay(date, startTime, false) : range.start;
   const end = endTime ? timeWithinDay(date, endTime, true) : range.end;
   if (start >= end || start < range.start || end > range.end) throw new AppError(400, "BAD_REQUEST", "Intervalo de horario invalido.");
-  return { date, start, end, page, pageSize, group, severity, userId, ipHash: ipHash?.toLowerCase(), eventType, startTime, endTime };
+  return { date, start, end, page, pageSize, group, severity, email, userId, ipHash: ipHash?.toLowerCase(), eventType, startTime, endTime };
 }
 
 function stringParam(query: Record<string, unknown>, key: string) {

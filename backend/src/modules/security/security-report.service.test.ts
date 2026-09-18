@@ -119,3 +119,35 @@ test("sanitização mantém apenas whitelist explícita", () => {
     errorCodes: ["timeout"], origin: "https://safe.test/path"
   });
 });
+
+test("sanitização preserva diagnóstico reCAPTCHA sem token, segredo, IP ou e-mail", () => {
+  assert.deepEqual(sanitizeSecurityMetadata({
+    code: "RECAPTCHA_FAILED",
+    reasonCode: "HOSTNAME_INVALID",
+    score: 0.9,
+    requiredScore: 0.5,
+    action: "login",
+    expectedAction: "login",
+    hostnameValid: false,
+    actionValid: true,
+    scoreValid: true,
+    timestampValid: true,
+    errorCodes: [],
+    token: "hidden",
+    secret: "hidden",
+    ip: "127.0.0.1",
+    email: "hidden@example.test"
+  }), {
+    code: "RECAPTCHA_FAILED",
+    reasonCode: "HOSTNAME_INVALID",
+    score: 0.9,
+    requiredScore: 0.5,
+    action: "login",
+    expectedAction: "login",
+    hostnameValid: false,
+    actionValid: true,
+    scoreValid: true,
+    timestampValid: true,
+    errorCodes: []
+  });
+});
