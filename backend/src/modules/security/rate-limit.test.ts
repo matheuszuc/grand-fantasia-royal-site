@@ -60,7 +60,7 @@ test("evento de rate limit armazena HMAC do email, nunca o email em claro", asyn
   try {
     await loginRateLimit(request, {} as FastifyReply);
     await assert.rejects(() => loginRateLimit(request, {} as FastifyReply));
-    assert.deepEqual(metadata, { emailHmac: securityEventsService.hashSensitiveValue("player@example.com") });
+    assert.deepEqual(metadata, { reasonCode: "RATE_LIMITED", emailHmac: securityEventsService.hashSensitiveValue("player@example.com") });
     assert.equal(JSON.stringify(metadata).includes("player@example.com"), false);
   } finally {
     env.LOGIN_RATE_LIMIT_MAX = previousMax;

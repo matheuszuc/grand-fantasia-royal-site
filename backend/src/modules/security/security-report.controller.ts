@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { AppError } from "../../utils/safe-error.js";
-import { securityReportService } from "./security-report.service.js";
+import { getLiveSecurityEvents, securityReportService } from "./security-report.service.js";
 
 // Le uma string de query param, ou undefined se ausente/nao-string.
 function getStringParam(query: unknown, key: string) {
@@ -43,4 +43,9 @@ export async function getSecurityEventsController(request: FastifyRequest, reply
   );
 
   reply.send(events);
+}
+
+export async function getLiveSecurityEventsController(request: FastifyRequest, reply: FastifyReply) {
+  const query = request.query && typeof request.query === "object" ? request.query as Record<string, unknown> : {};
+  reply.send(await getLiveSecurityEvents(query));
 }

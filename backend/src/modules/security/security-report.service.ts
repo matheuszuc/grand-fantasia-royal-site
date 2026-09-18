@@ -501,6 +501,27 @@ function parseEventsQuery(query: Record<string, unknown>) {
   return { date, start, end, page, pageSize, group, severity, email, userId, ipHash: ipHash?.toLowerCase(), eventType, startTime, endTime };
 }
 
+export async function getLiveSecurityEvents(query: Record<string, unknown> = {}) {
+  const sinceRaw = typeof query.since === "string" ? query.since : undefined;
+  const afterId = typeof query.afterId === "string" && query.afterId.trim() ? query.afterId.trim() : undefined;
+  const since = sinceRaw ? new Date(sinceRaw) : undefined;
+  if (sinceRaw && (!since || Number.isNaN(since.getTime()))) {
+    throw new AppError(400, "BAD_REQUEST", "Parametro since invalido.");
+  }
+  const rawLimit = Number(query.limit ?? 50);
+  const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
+  const rows = await securityReportRepository.findLiveEvents({ since, afterId, take: limit });
+  const last = rows.at(-1);
+  return {
+    items: rows.map(toSafeEvent),
+    nextSince: rows.reduce<string | null>((latest, row) => {
+      const value = row.createdAt.toISOString();
+      return !latest || value > latest ? value : latest;
+    }, since?.toISOString() ?? null),
+    nextId: last?.id ?? afterId ?? null
+  };
+}
+
 function stringParam(query: Record<string, unknown>, key: string) {
   const value = query[key];
   return typeof value === "string" && value.trim() ? value.trim() : undefined;

@@ -10,6 +10,21 @@ export type SecurityEventRow = Awaited<
 >[number];
 
 export class SecurityReportRepository {
+  findLiveEvents(input: { since?: Date; afterId?: string; take: number }) {
+    const where = input.since
+      ? { OR: [{ createdAt: { gt: input.since } }, ...(input.afterId ? [{ createdAt: input.since, id: { gt: input.afterId } }] : [])] }
+      : undefined;
+    return prisma.securityEvent.findMany({
+      where,
+      orderBy: input.since ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+      take: input.take,
+      select: {
+        id: true, eventType: true, userId: true, ipHash: true, userAgent: true,
+        metadata: true, createdAt: true, user: { select: { email: true, name: true } }
+      }
+    });
+  }
+
   findUserByNormalizedEmail(emailNormalized: string) {
     return prisma.user.findUnique({
       where: { emailNormalized },

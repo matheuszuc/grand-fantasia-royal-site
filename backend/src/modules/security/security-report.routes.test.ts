@@ -4,6 +4,7 @@ import test, { mock } from "node:test";
 import { buildApp } from "../../app.js";
 import { adminApiKeyService } from "../admin/admin-api-key.service.js";
 import { securityReportService } from "./security-report.service.js";
+import { securityReportRepository } from "./security-report.repository.js";
 
 const securityAuditApiKey = {
   id: "00000000-0000-0000-0000-000000000301",
@@ -109,4 +110,36 @@ test("events encaminha o filtro adicional por e-mail", async () => {
     await app.close();
     mock.restoreAll();
   }
+});
+
+test("live-events exige security_audit e retorna somente dados sanitizados", async () => {
+  const app = await buildApp();
+  const event = {
+    id: "event-live-1", eventType: "LOGIN_FAILED", userId: "user-1", ipHash: "a".repeat(64),
+    userAgent: "test-agent", metadata: { reasonCode: "INVALID_PASSWORD", token: "secret" },
+    createdAt: new Date("2026-09-18T12:00:00Z"), user: { email: "player@example.com", name: "Player" }
+  } as never;
+  mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
+  mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+  mock.method(securityReportRepository, "findLiveEvents", async () => [event]);
+  try {
+    const response = await app.inject({
+      method: "GET", url: "/admin/security/live-events?limit=50",
+      headers: { "x-admin-api-key": "suk_test" }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().items[0].sanitizedMetadata.reasonCode, "INVALID_PASSWORD");
+    assert.equal(response.json().items[0].sanitizedMetadata.token, undefined);
+    assert.equal(response.json().items[0].user.email, "player@example.com");
+  } finally { await app.close(); mock.restoreAll(); }
+});
+
+test("live-events rejeita cursor inválido", async () => {
+  const app = await buildApp();
+  mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
+  mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+  try {
+    const response = await app.inject({ method: "GET", url: "/admin/security/live-events?since=invalid", headers: { "x-admin-api-key": "suk_test" } });
+    assert.equal(response.statusCode, 400);
+  } finally { await app.close(); mock.restoreAll(); }
 });
