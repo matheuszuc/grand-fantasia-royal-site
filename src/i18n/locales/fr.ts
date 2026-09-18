@@ -13,6 +13,22 @@ const fr: Translations = {
     discord: 'Discord',
   },
 
+  downloadPage: {
+    kicker: 'Client du serveur',
+    title: 'Télécharger Grand Fantasia Royal',
+    description: 'Choisissez l’un des serveurs ci-dessous pour télécharger le jeu.',
+    mirrorLabel: 'Miroir',
+    provider: 'Google Drive',
+    note: 'Si l’un des liens est indisponible ou lent, utilisez un autre miroir.',
+    support: 'Assistance sur Discord',
+    stepsLabel: 'Instructions d’installation',
+    steps: [
+      'Choisissez l’un des miroirs officiels et téléchargez le client de Grand Fantasia Royal.',
+      'Après le téléchargement, extrayez les fichiers dans le dossier de votre choix.',
+      'Lancez le launcher/client conformément aux instructions du serveur.',
+    ],
+  },
+
   hallOfFame: {
     kicker: 'Classement PvP',
     title: 'Hall de la Gloire',
