@@ -58,19 +58,49 @@ test("daily-report retorna o relatorio do service com API key security_audit", a
   }
 });
 
-test("rota events exige API key e encaminha filtro por e-mail", async () => {
+test("rota events exige API key", async () => {
   const app = await buildApp();
   try {
-    const unauthorized = await app.inject({ method: "GET", url: "/admin/security/events?date=2026-09-18&email=user%40example.com" });
-    assert.equal(unauthorized.statusCode, 401);
+    const response = await app.inject({ method: "GET", url: "/admin/security/events?date=2026-08-01" });
+    assert.equal(response.statusCode, 401);
+  } finally {
+    await app.close();
+  }
+});
 
-    mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
-    mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
-    const getEvents = mock.method(securityReportService, "getEvents", async () => ({
-      items: [], pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 }
-    }));
+test("events aceita security_audit e encaminha os filtros", async () => {
+  const app = await buildApp();
+  mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
+  mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+  const getEvents = mock.method(securityReportService, "getEvents", async () => ({
+    date: "2026-08-01", pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 }, items: []
+  }));
+  try {
     const response = await app.inject({
-      method: "GET", url: "/admin/security/events?date=2026-09-18&email=user%40example.com",
+      method: "GET",
+      url: "/admin/security/events?date=2026-08-01&group=Login&page=1",
+      headers: { "x-admin-api-key": "suk_test" }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(getEvents.mock.callCount(), 1);
+    assert.deepEqual({ ...getEvents.mock.calls[0]!.arguments[0] }, { date: "2026-08-01", group: "Login", page: "1" });
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
+test("events encaminha o filtro adicional por e-mail", async () => {
+  const app = await buildApp();
+  mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
+  mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+  const getEvents = mock.method(securityReportService, "getEvents", async () => ({
+    date: "2026-09-18", pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 }, items: []
+  }));
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/admin/security/events?date=2026-09-18&email=user%40example.com",
       headers: { "x-admin-api-key": "suk_test" }
     });
     assert.equal(response.statusCode, 200);

@@ -1,5 +1,6 @@
+import { Prisma } from "@prisma/client";
+
 import { prisma } from "../../database/prisma.js";
-import type { Prisma } from "@prisma/client";
 
 // Um evento de seguranca "cru" com os campos necessarios ao relatorio diario. Inclui o
 // e-mail/nome da conta via relacao (quando userId presente). O IP so existe como hash
@@ -16,29 +17,6 @@ export class SecurityReportRepository {
     });
   }
 
-  countEvents(where: Prisma.SecurityEventWhereInput) {
-    return prisma.securityEvent.count({ where });
-  }
-
-  findEvents(where: Prisma.SecurityEventWhereInput, skip: number, take: number) {
-    return prisma.securityEvent.findMany({
-      where,
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      skip,
-      take,
-      select: {
-        id: true,
-        eventType: true,
-        userId: true,
-        ipHash: true,
-        userAgent: true,
-        metadata: true,
-        createdAt: true,
-        user: { select: { id: true, email: true, name: true } }
-      }
-    });
-  }
-
   // Todos os eventos de security_events na faixa [start, end) (corte diario BRT calculado
   // pelo service). Somente leitura. Traz a conta relacionada (email/name) num unico round-
   // trip via include. Pagina por id para manter cursor estavel e memoria limitada mesmo
@@ -48,7 +26,7 @@ export class SecurityReportRepository {
       where: {
         createdAt: { gte: start, lt: end }
       },
-      orderBy: { id: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take,
       ...(afterId ? { cursor: { id: afterId }, skip: 1 } : {}),
       select: {
@@ -57,6 +35,7 @@ export class SecurityReportRepository {
         userId: true,
         ipHash: true,
         userAgent: true,
+        metadata: true,
         createdAt: true,
         user: {
           select: {
@@ -66,6 +45,55 @@ export class SecurityReportRepository {
         }
       }
     });
+  }
+
+  async findFilteredEvents(input: {
+    start: Date;
+    end: Date;
+    page: number;
+    pageSize: number;
+    userId?: string;
+    ipHash?: string;
+    includedEventTypes?: string[];
+    excludedEventTypes?: string[];
+    noMatches?: boolean;
+  }) {
+    if (input.noMatches) return { total: 0, items: [] as SecurityEventRow[] };
+
+    const eventType: Prisma.StringFilter | undefined = input.includedEventTypes
+      ? { in: input.includedEventTypes }
+      : input.excludedEventTypes
+        ? { notIn: input.excludedEventTypes }
+        : undefined;
+    const where: Prisma.SecurityEventWhereInput = {
+      createdAt: { gte: input.start, lt: input.end },
+      ...(input.userId ? { userId: input.userId } : {}),
+      ...(input.ipHash ? { ipHash: input.ipHash } : {}),
+      ...(eventType ? { eventType } : {})
+    };
+    const select = {
+      id: true,
+      eventType: true,
+      userId: true,
+      ipHash: true,
+      userAgent: true,
+      metadata: true,
+      createdAt: true,
+      user: { select: { email: true, name: true } }
+    } satisfies Prisma.SecurityEventSelect;
+
+    const [total, items] = await prisma.$transaction([
+      prisma.securityEvent.count({ where }),
+      prisma.securityEvent.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        select
+      })
+    ]);
+
+    return { total, items };
   }
 }
 

@@ -32,15 +32,15 @@ export async function getSecurityDailyReportController(
   reply.send(report);
 }
 
-// GET /admin/security/events — investigacao paginada, inclusive por e-mail
-// normalizado. O e-mail nunca e pesquisado em metadata nem duplicado no evento.
+// GET /admin/security/events?date=YYYY-MM-DD&...
+// A validacao completa (inclusive normalizacao do e-mail) fica no service para
+// que rota e testes usem o mesmo contrato.
 export async function getSecurityEventsController(request: FastifyRequest, reply: FastifyReply) {
-  const query = request.query && typeof request.query === "object"
-    ? request.query as Record<string, unknown>
-    : {};
-  const input = Object.fromEntries(Object.entries(query).map(([key, value]) => [
-    key,
-    typeof value === "string" ? value : undefined
-  ]));
-  reply.send(await securityReportService.getEvents(input));
+  const events = await securityReportService.getEvents(
+    request.query && typeof request.query === "object"
+      ? request.query as Record<string, unknown>
+      : {}
+  );
+
+  reply.send(events);
 }
