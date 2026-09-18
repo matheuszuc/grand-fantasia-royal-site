@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -16,6 +16,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { loginSchema } from '../features/auth/schemas/loginSchema'
 import { authApi, isChallenge } from '../features/auth/services/authApi'
+import { getLocalizedRegisterErrorCode } from '../features/auth/registerErrors'
 import type { AuthChallenge, LoginFormValues } from '../features/auth/types/authTypes'
 import { ApiError, getApiErrorMessage } from '../services/api'
 
@@ -42,6 +43,8 @@ export default function Login() {
   const [challengeError, setChallengeError] = useState<string>()
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
+  const [isSubmittingRecaptcha, setIsSubmittingRecaptcha] = useState(false)
+  const submissionInFlightRef = useRef(false)
 
   useEffect(() => {
     if (resendCooldown <= 0) {
@@ -73,6 +76,9 @@ export default function Login() {
   }
 
   async function runLogin(values: LoginFormValues) {
+    if (submissionInFlightRef.current) return
+    submissionInFlightRef.current = true
+    setIsSubmittingRecaptcha(true)
     setErrorMessage(undefined)
     setResendMessage(undefined)
     setUnverifiedEmail(undefined)
@@ -80,18 +86,20 @@ export default function Login() {
     setChallengeError(undefined)
     setLastValues(values)
 
-    let recaptchaToken: string | undefined
-    if (isRecaptchaRequired()) {
-      try {
-        recaptchaToken = await executeRecaptcha('login')
-      } catch {
-        setChallenge(undefined)
-        setErrorMessage(t.auth.recaptchaRequired)
-        return
-      }
-    }
-
     try {
+      let recaptchaToken: string | undefined
+      if (isRecaptchaRequired()) {
+        try {
+          recaptchaToken = await executeRecaptcha('login')
+        } catch {
+          setChallenge(undefined)
+          setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
+          return
+        }
+      }
+
+      // Never persist the token: a retry obtains a fresh one and posts it
+      // immediately after grecaptcha.execute resolves.
       const outcome = await login({ ...values, recaptchaToken })
 
       if (isChallenge(outcome)) {
@@ -108,6 +116,9 @@ export default function Login() {
       }
 
       setErrorMessage(getApiErrorMessage(error))
+    } finally {
+      submissionInFlightRef.current = false
+      setIsSubmittingRecaptcha(false)
     }
   }
 
@@ -258,7 +269,7 @@ export default function Login() {
             <RoyalButton
               block
               className={formStyles.submitButton}
-              isLoading={isSubmitting}
+              isLoading={isSubmitting || isSubmittingRecaptcha}
               loadingText={t.login.submitting}
               type="submit"
             >
