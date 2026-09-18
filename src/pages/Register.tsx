@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -19,7 +19,7 @@ import { useTranslation } from '../i18n'
 import { registerSchema } from '../features/auth/schemas/registerSchema'
 import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
 import { authApi, isChallenge, isPendingVerification } from '../features/auth/services/authApi'
-import { getLocalizedRegisterError } from '../features/auth/registerErrors'
+import { getLocalizedRegisterError, getLocalizedRegisterErrorCode } from '../features/auth/registerErrors'
 import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/authTypes'
 
 export default function Register() {
@@ -34,6 +34,8 @@ export default function Register() {
   const [challengeError, setChallengeError] = useState<string>()
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
+  const [isSubmittingRecaptcha, setIsSubmittingRecaptcha] = useState(false)
+  const submissionInFlightRef = useRef(false)
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -61,22 +63,27 @@ export default function Register() {
   }
 
   async function runRegister(values: RegisterFormValues) {
+    if (submissionInFlightRef.current) return
+    submissionInFlightRef.current = true
+    setIsSubmittingRecaptcha(true)
     setErrorMessage(undefined)
     setChallengeError(undefined)
     setLastValues(values)
 
-    let recaptchaToken: string | undefined
-    if (isRecaptchaRequired()) {
-      try {
-        recaptchaToken = await executeRecaptcha('register')
-      } catch {
-        setChallenge(undefined)
-        setErrorMessage(t.auth.recaptchaRequired)
-        return
-      }
-    }
-
     try {
+      let recaptchaToken: string | undefined
+      if (isRecaptchaRequired()) {
+        try {
+          recaptchaToken = await executeRecaptcha('register')
+        } catch {
+          setChallenge(undefined)
+          setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
+          return
+        }
+      }
+
+      // The token is intentionally request-local: every attempt executes
+      // reCAPTCHA again and sends the POST immediately after resolution.
       const outcome = await registerAccount({ ...values, recaptchaToken })
 
       if (isChallenge(outcome)) {
@@ -100,6 +107,9 @@ export default function Register() {
     } catch (error) {
       setChallenge(undefined)
       setErrorMessage(getLocalizedRegisterError(error, t.register.errors))
+    } finally {
+      submissionInFlightRef.current = false
+      setIsSubmittingRecaptcha(false)
     }
   }
 
@@ -240,7 +250,7 @@ export default function Register() {
             <RoyalButton
               block
               className={formStyles.submitButton}
-              isLoading={isSubmitting}
+              isLoading={isSubmitting || isSubmittingRecaptcha}
               loadingText={t.register.submitting}
               type="submit"
             >

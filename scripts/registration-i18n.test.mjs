@@ -30,6 +30,7 @@ test('PT, EN, FR and ES contain pending, fallback and resend copy', async () => 
       'generic', 'emailAlreadyExists', 'gameLoginPending', 'gameLoginLinked',
       'pendingVerification', 'invalidData', 'recaptcha', 'emailDeliveryFailed',
       'verificationRequired', 'unknown', 'resendCode', 'pendingTitle', 'pendingDescription',
+      'recaptchaExecutionFailed', 'recaptchaUnavailable', 'recaptchaExpired',
     ]) assert.match(source, new RegExp(`${key}:`), `${locale} is missing ${key}`)
   }
   const french = await read('src/i18n/locales/fr.ts')

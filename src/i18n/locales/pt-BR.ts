@@ -42,7 +42,8 @@ export type Translations = {
       gameLoginLinked: string; pendingVerification: string; invalidData: string
       recaptcha: string; emailDeliveryFailed: string; verificationRequired: string
       unknown: string; invalidOrExpiredToken: string; rateLimit: string
-      emailAlreadyVerified: string
+      emailAlreadyVerified: string; recaptchaExecutionFailed: string
+      recaptchaUnavailable: string; recaptchaExpired: string
     }
     verification: { resendCode: string; pendingTitle: string; pendingDescription: string }
   }
@@ -348,6 +349,9 @@ const ptBR: Translations = {
       pendingVerification: 'Sua conta já foi criada e está aguardando verificação de e-mail.',
       invalidData: 'Revise os dados informados e tente novamente.',
       recaptcha: 'Não foi possível concluir a verificação de segurança.',
+      recaptchaExecutionFailed: 'Não foi possível iniciar a verificação de segurança. Tente novamente.',
+      recaptchaUnavailable: 'O serviço de segurança está temporariamente indisponível.',
+      recaptchaExpired: 'A verificação de segurança expirou. Tente novamente.',
       emailDeliveryFailed: 'Não foi possível enviar o e-mail de verificação. Tente reenviar o código.',
       verificationRequired: 'Verifique seu e-mail para continuar.',
       unknown: 'Não foi possível concluir o cadastro. Tente novamente.',

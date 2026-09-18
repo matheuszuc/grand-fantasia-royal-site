@@ -20,16 +20,20 @@ export const REGISTER_ERROR_MAP: Record<string, RegisterErrorKey> = {
   EMAIL_ALREADY_VERIFIED: 'emailAlreadyVerified',
   RATE_LIMITED: 'rateLimit',
   RECAPTCHA_REQUIRED: 'recaptcha',
-  RECAPTCHA_FAILED: 'recaptcha',
+  RECAPTCHA_FAILED: 'recaptchaExpired',
   RECAPTCHA_LOW_SCORE: 'recaptcha',
-  RECAPTCHA_SERVICE_UNAVAILABLE: 'recaptcha',
+  RECAPTCHA_SERVICE_UNAVAILABLE: 'recaptchaUnavailable',
+  RECAPTCHA_EXECUTION_FAILED: 'recaptchaExecutionFailed',
   CONFLICT: 'generic',
+}
+
+export function getLocalizedRegisterErrorCode(code: string, messages: RegisterErrors) {
+  return messages[REGISTER_ERROR_MAP[code] ?? 'unknown']
 }
 
 export function getLocalizedRegisterError(error: unknown, messages: RegisterErrors) {
   if (!(error instanceof ApiError)) return messages.unknown
-  const key = error.code ? REGISTER_ERROR_MAP[error.code] : undefined
-  return messages[key ?? 'unknown']
+  return error.code ? getLocalizedRegisterErrorCode(error.code, messages) : messages.unknown
 }
 
 export function getLocalizedVerificationError(error: unknown, messages: RegisterErrors) {
