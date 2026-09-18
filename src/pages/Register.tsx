@@ -12,7 +12,7 @@ import {
 } from '../components/auth'
 import formStyles from '../components/auth/AuthForm.module.css'
 import FormError from '../components/auth/FormError'
-import { executeRecaptcha, isRecaptchaRequired } from '../components/auth/recaptchaV3'
+import RecaptchaV2, { isRecaptchaV2Required, type RecaptchaV2Handle } from '../components/auth/RecaptchaV2'
 import { RoyalButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
@@ -35,6 +35,8 @@ export default function Register() {
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
   const [isSubmittingRecaptcha, setIsSubmittingRecaptcha] = useState(false)
+  const [recaptchaToken, setRecaptchaToken] = useState<string>()
+  const recaptchaRef = useRef<RecaptchaV2Handle>(null)
   const submissionInFlightRef = useRef(false)
   const {
     formState: { errors, isSubmitting },
@@ -71,19 +73,11 @@ export default function Register() {
     setLastValues(values)
 
     try {
-      let recaptchaToken: string | undefined
-      if (isRecaptchaRequired()) {
-        try {
-          recaptchaToken = await executeRecaptcha('register')
-        } catch {
-          setChallenge(undefined)
-          setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
-          return
-        }
+      if (isRecaptchaV2Required() && !recaptchaToken) {
+        setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
+        return
       }
 
-      // The token is intentionally request-local: every attempt executes
-      // reCAPTCHA again and sends the POST immediately after resolution.
       const outcome = await registerAccount({ ...values, recaptchaToken })
 
       if (isChallenge(outcome)) {
@@ -106,6 +100,7 @@ export default function Register() {
       continueRegistration(values.email, outcome.discordRegistrationRequired)
     } catch (error) {
       setChallenge(undefined)
+      recaptchaRef.current?.reset()
       setErrorMessage(getLocalizedRegisterError(error, t.register.errors))
     } finally {
       submissionInFlightRef.current = false
@@ -247,9 +242,14 @@ export default function Register() {
             </div>
             <div id="terms-error"><FormError message={errors.terms?.message} /></div>
 
+            {isRecaptchaV2Required() && (
+              <RecaptchaV2 ref={recaptchaRef} onChange={setRecaptchaToken} />
+            )}
+
             <RoyalButton
               block
               className={formStyles.submitButton}
+              disabled={isRecaptchaV2Required() && !recaptchaToken}
               isLoading={isSubmitting || isSubmittingRecaptcha}
               loadingText={t.register.submitting}
               type="submit"

@@ -71,6 +71,7 @@ export type Translations = {
     title: string; subtitle: string; passwordLabel: string; passwordPlaceholder: string
     confirmLabel: string; confirmPlaceholder: string; submit: string
     submitting: string; backToLogin: string; invalidToken: string
+    passwordInvalid: string; genericError: string
   }
   panel: {
     validating: string; playerArea: string; userPanel: string; logout: string
@@ -440,6 +441,8 @@ const ptBR: Translations = {
     submitting: 'Redefinindo...',
     backToLogin: 'Voltar ao login',
     invalidToken: 'Token inválido ou expirado.',
+    passwordInvalid: 'A senha não atende aos requisitos de segurança.',
+    genericError: 'Não foi possível redefinir sua senha. Tente novamente.',
   },
 
   panel: {

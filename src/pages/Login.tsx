@@ -10,7 +10,7 @@ import {
   RecaptchaChallengeForm,
 } from '../components/auth'
 import formStyles from '../components/auth/AuthForm.module.css'
-import { executeRecaptcha, isRecaptchaRequired } from '../components/auth/recaptchaV3'
+import RecaptchaV2, { isRecaptchaV2Required, type RecaptchaV2Handle } from '../components/auth/RecaptchaV2'
 import { RoyalButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
@@ -44,6 +44,8 @@ export default function Login() {
   const [isSubmittingChallenge, setIsSubmittingChallenge] = useState(false)
   const [isRestartingChallenge, setIsRestartingChallenge] = useState(false)
   const [isSubmittingRecaptcha, setIsSubmittingRecaptcha] = useState(false)
+  const [recaptchaToken, setRecaptchaToken] = useState<string>()
+  const recaptchaRef = useRef<RecaptchaV2Handle>(null)
   const submissionInFlightRef = useRef(false)
 
   useEffect(() => {
@@ -87,19 +89,13 @@ export default function Login() {
     setLastValues(values)
 
     try {
-      let recaptchaToken: string | undefined
-      if (isRecaptchaRequired()) {
-        try {
-          recaptchaToken = await executeRecaptcha('login')
-        } catch {
-          setChallenge(undefined)
-          setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
-          return
-        }
+      if (isRecaptchaV2Required() && !recaptchaToken) {
+        setErrorMessage(getLocalizedRegisterErrorCode('RECAPTCHA_EXECUTION_FAILED', t.register.errors))
+        return
       }
 
-      // Never persist the token: a retry obtains a fresh one and posts it
-      // immediately after grecaptcha.execute resolves.
+      // O token nunca e reutilizado: o widget e resetado apos qualquer erro ou
+      // nova tentativa, forcando um novo checkbox antes do proximo envio.
       const outcome = await login({ ...values, recaptchaToken })
 
       if (isChallenge(outcome)) {
@@ -110,6 +106,7 @@ export default function Login() {
       navigate(getRedirectTarget(), { replace: true })
     } catch (error) {
       setChallenge(undefined)
+      recaptchaRef.current?.reset()
 
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
         setUnverifiedEmail(values.email)
@@ -266,9 +263,14 @@ export default function Login() {
               <Link to="/forgot-password">{t.login.forgotPassword}</Link>
             </div>
 
+            {isRecaptchaV2Required() && (
+              <RecaptchaV2 ref={recaptchaRef} onChange={setRecaptchaToken} />
+            )}
+
             <RoyalButton
               block
               className={formStyles.submitButton}
+              disabled={isRecaptchaV2Required() && !recaptchaToken}
               isLoading={isSubmitting || isSubmittingRecaptcha}
               loadingText={t.login.submitting}
               type="submit"

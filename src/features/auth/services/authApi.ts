@@ -1,5 +1,6 @@
 import { apiRequest } from '../../../services/api'
 import { formMessages } from '../../../utils/formMessages'
+import type { Language } from '../../../i18n'
 import type {
   AuthApiResult,
   AuthChallenge,
@@ -169,10 +170,10 @@ export const authApi = {
     return toResult(response, 'E-mail confirmado com sucesso.')
   },
 
-  async forgotPassword(email: string) {
+  async forgotPassword(email: string, lang: Language, recaptchaToken?: string) {
     const response = await apiRequest<SuccessResponse>('/auth/forgot-password', {
       method: 'POST',
-      body: { email },
+      body: { email, lang, recaptchaToken },
     })
 
     return toResult(response, formMessages.forgotPassword)
@@ -218,8 +219,10 @@ export async function resendVerificationEmail(email?: string): Promise<AuthApiRe
 
 export async function requestPasswordReset(
   payload: ForgotPasswordFormValues,
+  lang: Language,
+  recaptchaToken?: string,
 ): Promise<AuthApiResult> {
-  return authApi.forgotPassword(payload.email)
+  return authApi.forgotPassword(payload.email, lang, recaptchaToken)
 }
 
 export async function resetPassword(

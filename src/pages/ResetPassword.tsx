@@ -14,8 +14,16 @@ import { resetPasswordSchema } from '../features/auth/schemas/resetPasswordSchem
 import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
 import { authApi } from '../features/auth/services/authApi'
 import type { ResetPasswordFormValues } from '../features/auth/types/authTypes'
-import { useTranslation } from '../i18n'
-import { getApiErrorMessage } from '../services/api'
+import { useTranslation, type Translations } from '../i18n'
+import { ApiError } from '../services/api'
+
+function getResetPasswordErrorMessage(error: unknown, t: Translations) {
+  if (error instanceof ApiError) {
+    if (error.code === 'INVALID_OR_EXPIRED_TOKEN') return t.resetPassword.invalidToken
+    if (error.code === 'PASSWORD_FORMAT_INVALID') return t.resetPassword.passwordInvalid
+  }
+  return t.resetPassword.genericError
+}
 
 export default function ResetPassword() {
   const { t } = useTranslation()
@@ -57,7 +65,7 @@ export default function ResetPassword() {
       const result = await authApi.resetPassword(token, values.password)
       setMessage(result.message)
     } catch (error) {
-      setErrorMessage(getApiErrorMessage(error))
+      setErrorMessage(getResetPasswordErrorMessage(error, t))
     }
   }
 
