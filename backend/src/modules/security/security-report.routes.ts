@@ -3,7 +3,8 @@ import type { FastifyInstance } from "fastify";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import {
   getSecurityDailyReportController,
-  getSecurityEventsController
+  getSecurityEventsController,
+  getLiveSecurityEventsController
 } from "./security-report.controller.js";
 import { adminReadRateLimit } from "./rate-limit.js";
 
@@ -25,5 +26,10 @@ export async function adminSecurityRoutes(app: FastifyInstance) {
       preHandler: [requireAdminToolAuth("security_audit"), adminReadRateLimit]
     },
     getSecurityEventsController
+  );
+  app.get(
+    "/live-events",
+    { preHandler: [requireAdminToolAuth("security_audit"), adminReadRateLimit] },
+    getLiveSecurityEventsController
   );
 }

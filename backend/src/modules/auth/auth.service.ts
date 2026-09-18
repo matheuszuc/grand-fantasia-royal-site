@@ -154,6 +154,20 @@ function isBlockedUserStatus(status: string) {
   return status === "suspended" || status === "deleted";
 }
 
+export function loginFailureReasonCode(input: {
+  userFound: boolean;
+  passwordMatches?: boolean;
+  status?: string;
+  locked?: boolean;
+}) {
+  if (!input.userFound) return "USER_NOT_FOUND";
+  if (input.locked) return "ACCOUNT_LOCKED";
+  if (input.status === "suspended" || input.status === "deleted") return "ACCOUNT_DISABLED";
+  if (input.passwordMatches === false) return "INVALID_PASSWORD";
+  if (input.status === "pending_verification") return "PENDING_VERIFICATION";
+  return "UNKNOWN_AUTH_FAILURE";
+}
+
 function isAccountLocked(user: User) {
   return Boolean(user.lockedUntil && user.lockedUntil > new Date());
 }
@@ -733,7 +747,8 @@ export class AuthService {
         ip: requestInfo.ip,
         userAgent: requestInfo.userAgent,
         metadata: {
-          reason: "invalid_credentials"
+          reason: "invalid_credentials",
+          reasonCode: loginFailureReasonCode({ userFound: false })
         }
       });
       throw invalidCredentialsError;
@@ -747,7 +762,8 @@ export class AuthService {
         userId: user.id,
         eventType: "LOGIN_BLOCKED_ACCOUNT_LOCKED",
         ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent
+        userAgent: requestInfo.userAgent,
+        metadata: { reasonCode: loginFailureReasonCode({ userFound: true, locked: true }) }
       });
       throw invalidCredentialsError;
     }
@@ -760,7 +776,8 @@ export class AuthService {
         ip: requestInfo.ip,
         userAgent: requestInfo.userAgent,
         metadata: {
-          reason: "blocked_status"
+          reason: "blocked_status",
+          reasonCode: loginFailureReasonCode({ userFound: true, status: user.status })
         }
       });
       throw invalidCredentialsError;
@@ -787,6 +804,7 @@ export class AuthService {
         userAgent: requestInfo.userAgent,
         metadata: {
           reason: "invalid_credentials",
+          reasonCode: loginFailureReasonCode({ userFound: true, passwordMatches: false }),
           locked: lockedNow
         }
       });
@@ -808,7 +826,8 @@ export class AuthService {
         userId: user.id,
         eventType: "LOGIN_BLOCKED_EMAIL_NOT_VERIFIED",
         ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent
+        userAgent: requestInfo.userAgent,
+        metadata: { reasonCode: user.status === "pending_verification" ? "PENDING_VERIFICATION" : "EMAIL_NOT_VERIFIED" }
       });
       throw emailNotVerifiedError;
     }

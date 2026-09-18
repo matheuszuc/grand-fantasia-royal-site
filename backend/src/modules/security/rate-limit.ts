@@ -159,7 +159,7 @@ export async function loginRateLimit(request: FastifyRequest, _reply: FastifyRep
       eventType: "LOGIN_BLOCKED_RATE_LIMIT",
       ip: request.ip,
       userAgent: request.headers["user-agent"],
-      metadata: email ? { emailHmac: securityEventsService.hashSensitiveValue(email) } : undefined
+      metadata: { reasonCode: "RATE_LIMITED", ...(email ? { emailHmac: securityEventsService.hashSensitiveValue(email) } : {}) }
     });
 
     throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");
@@ -177,7 +177,8 @@ export async function registerRateLimit(request: FastifyRequest, _reply: Fastify
     await securityEventsService.record({
       eventType: "REGISTER_BLOCKED_RATE_LIMIT",
       ip: request.ip,
-      userAgent: request.headers["user-agent"]
+      userAgent: request.headers["user-agent"],
+      metadata: { reasonCode: "RATE_LIMITED" }
     });
 
     throw buildRateLimitError("Muitas tentativas. Tente novamente em instantes.");
@@ -293,7 +294,7 @@ export async function adminWriteRateLimit(request: FastifyRequest, _reply: Fasti
       eventType: "ADMIN_WRITE_BLOCKED_RATE_LIMIT",
       ip: request.ip,
       userAgent: request.headers["user-agent"],
-      metadata: apiKeyId ? { apiKeyId } : undefined
+      metadata: { reasonCode: "RATE_LIMITED", ...(apiKeyId ? { apiKeyId } : {}) }
     });
 
     throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");
@@ -317,7 +318,7 @@ export async function adminReadRateLimit(request: FastifyRequest, _reply: Fastif
       eventType: "ADMIN_READ_BLOCKED_RATE_LIMIT",
       ip: request.ip,
       userAgent: request.headers["user-agent"],
-      metadata: apiKeyId ? { apiKeyId } : undefined
+      metadata: { reasonCode: "RATE_LIMITED", ...(apiKeyId ? { apiKeyId } : {}) }
     });
 
     throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");
