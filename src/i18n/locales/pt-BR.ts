@@ -37,6 +37,14 @@ export type Translations = {
     confirmPasswordLabel: string; confirmPasswordPlaceholder: string
     terms1: string; termsLink: string; terms2: string; privacyLink: string
     submit: string; submitting: string; hasAccount: string; signIn: string
+    errors: {
+      generic: string; emailAlreadyExists: string; gameLoginPending: string
+      gameLoginLinked: string; pendingVerification: string; invalidData: string
+      recaptcha: string; emailDeliveryFailed: string; verificationRequired: string
+      unknown: string; invalidOrExpiredToken: string; rateLimit: string
+      emailAlreadyVerified: string
+    }
+    verification: { resendCode: string; pendingTitle: string; pendingDescription: string }
   }
   recaptchaChallenge: {
     title: string; instruction: string; codeLabel: string; codePlaceholder: string
@@ -332,6 +340,26 @@ const ptBR: Translations = {
     submitting: 'Criando conta...',
     hasAccount: 'Já tem uma conta?',
     signIn: 'Entrar',
+    errors: {
+      generic: 'Não foi possível criar a conta com os dados informados.',
+      emailAlreadyExists: 'Não foi possível criar a conta com os dados informados.',
+      gameLoginPending: 'Este login do jogo está reservado por um cadastro pendente.',
+      gameLoginLinked: 'Este login do jogo já está vinculado a uma conta.',
+      pendingVerification: 'Sua conta já foi criada e está aguardando verificação de e-mail.',
+      invalidData: 'Revise os dados informados e tente novamente.',
+      recaptcha: 'Não foi possível concluir a verificação de segurança.',
+      emailDeliveryFailed: 'Não foi possível enviar o e-mail de verificação. Tente reenviar o código.',
+      verificationRequired: 'Verifique seu e-mail para continuar.',
+      unknown: 'Não foi possível concluir o cadastro. Tente novamente.',
+      invalidOrExpiredToken: 'Código inválido ou expirado.',
+      rateLimit: 'Muitas tentativas. Aguarde antes de tentar novamente.',
+      emailAlreadyVerified: 'Este e-mail já foi verificado.',
+    },
+    verification: {
+      resendCode: 'Reenviar código',
+      pendingTitle: 'Verificação pendente',
+      pendingDescription: 'Sua conta já foi criada e está aguardando verificação de e-mail.',
+    },
   },
 
   recaptchaChallenge: {
