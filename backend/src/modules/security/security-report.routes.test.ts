@@ -57,3 +57,26 @@ test("daily-report retorna o relatorio do service com API key security_audit", a
     mock.restoreAll();
   }
 });
+
+test("rota events exige API key e encaminha filtro por e-mail", async () => {
+  const app = await buildApp();
+  try {
+    const unauthorized = await app.inject({ method: "GET", url: "/admin/security/events?date=2026-09-18&email=user%40example.com" });
+    assert.equal(unauthorized.statusCode, 401);
+
+    mock.method(adminApiKeyService, "findActiveBySecret", async () => securityAuditApiKey);
+    mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+    const getEvents = mock.method(securityReportService, "getEvents", async () => ({
+      items: [], pagination: { page: 1, pageSize: 50, total: 0, totalPages: 0 }
+    }));
+    const response = await app.inject({
+      method: "GET", url: "/admin/security/events?date=2026-09-18&email=user%40example.com",
+      headers: { "x-admin-api-key": "suk_test" }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(getEvents.mock.calls[0]!.arguments[0]!.email, "user@example.com");
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});

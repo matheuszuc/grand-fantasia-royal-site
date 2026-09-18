@@ -31,3 +31,16 @@ export async function getSecurityDailyReportController(
 
   reply.send(report);
 }
+
+// GET /admin/security/events — investigacao paginada, inclusive por e-mail
+// normalizado. O e-mail nunca e pesquisado em metadata nem duplicado no evento.
+export async function getSecurityEventsController(request: FastifyRequest, reply: FastifyReply) {
+  const query = request.query && typeof request.query === "object"
+    ? request.query as Record<string, unknown>
+    : {};
+  const input = Object.fromEntries(Object.entries(query).map(([key, value]) => [
+    key,
+    typeof value === "string" ? value : undefined
+  ]));
+  reply.send(await securityReportService.getEvents(input));
+}

@@ -36,6 +36,23 @@ export type RecaptchaVerdict = {
   errorCodes: string[];
 };
 
+function rejectionDetails(
+  data: RecaptchaVerifyResponse,
+  expectedAction: "login" | "register",
+  reasonCode: string,
+  validations: Partial<Pick<RecaptchaError["details"], "hostnameValid" | "actionValid" | "scoreValid" | "timestampValid">> = {}
+): RecaptchaError["details"] {
+  return {
+    reasonCode,
+    score: typeof data.score === "number" ? data.score : null,
+    requiredScore: env.RECAPTCHA_MIN_SCORE,
+    action: data.action ?? null,
+    expectedAction,
+    errorCodes: data["error-codes"] ?? [],
+    ...validations
+  };
+}
+
 const passthroughVerdict: RecaptchaVerdict = {
   outcome: "pass",
   score: null,
@@ -63,7 +80,10 @@ export class RecaptchaService {
     }
 
     if (!token) {
-      throw new AppError(400, "RECAPTCHA_REQUIRED", "Verificação de segurança obrigatória.");
+      throw new RecaptchaError(400, "RECAPTCHA_REQUIRED", "Verificação de segurança obrigatória.", {
+        reasonCode: "TOKEN_MISSING", score: null, requiredScore: env.RECAPTCHA_MIN_SCORE,
+        action: null, expectedAction, errorCodes: []
+      });
     }
 
     const body = new URLSearchParams({
@@ -82,7 +102,10 @@ export class RecaptchaService {
       });
       data = (await response.json()) as RecaptchaVerifyResponse;
     } catch {
-      throw new AppError(503, "RECAPTCHA_SERVICE_UNAVAILABLE", "Erro ao verificar segurança. Tente novamente.");
+      throw new RecaptchaError(503, "RECAPTCHA_SERVICE_UNAVAILABLE", "Erro ao verificar segurança. Tente novamente.", {
+        reasonCode: "SERVICE_UNAVAILABLE", score: null, requiredScore: env.RECAPTCHA_MIN_SCORE,
+        action: null, expectedAction, errorCodes: []
+      });
     }
 
     // Log the full Google siteverify response so real-world rejections can be
@@ -101,8 +124,6 @@ export class RecaptchaService {
       errorCodes
     });
 
-    const details = { score, action, errorCodes };
-
     // Token invalido/expirado (success:false) continua bloqueio imediato: nao ha
     // score confiavel para oferecer fallback.
     if (!data.success) {
@@ -110,26 +131,28 @@ export class RecaptchaService {
         400,
         "RECAPTCHA_FAILED",
         "Verificação de segurança falhou. Tente novamente.",
-        details
+        rejectionDetails(data, expectedAction, "SITEVERIFY_REJECTED")
       );
     }
 
     const challengeTimestamp = data.challenge_ts ? Date.parse(data.challenge_ts) : Number.NaN;
     const tokenAgeMs = Date.now() - challengeTimestamp;
-    const contextIsValid =
-      data.action === expectedAction &&
-      typeof data.hostname === "string" &&
-      allowedHostnames().has(data.hostname.toLowerCase()) &&
-      Number.isFinite(challengeTimestamp) &&
-      tokenAgeMs >= -30_000 &&
-      tokenAgeMs <= env.RECAPTCHA_TOKEN_TTL_SECONDS * 1_000;
+    const actionValid = data.action === expectedAction;
+    const hostnameValid = typeof data.hostname === "string" && allowedHostnames().has(data.hostname.toLowerCase());
+    const scoreValid = score === null || score >= env.RECAPTCHA_MIN_SCORE;
+    const timestampValid = Number.isFinite(challengeTimestamp) && tokenAgeMs >= -30_000 && tokenAgeMs <= env.RECAPTCHA_TOKEN_TTL_SECONDS * 1_000;
+    const contextIsValid = actionValid && hostnameValid && timestampValid;
 
     if (!contextIsValid) {
+      const reasonCode = !actionValid ? "ACTION_INVALID"
+        : !hostnameValid ? "HOSTNAME_INVALID"
+          : !Number.isFinite(challengeTimestamp) ? "TIMESTAMP_INVALID"
+            : tokenAgeMs < -30_000 ? "TOKEN_FROM_FUTURE" : "TOKEN_EXPIRED";
       throw new RecaptchaError(
         400,
         "RECAPTCHA_FAILED",
         "Verificação de segurança falhou. Tente novamente.",
-        details
+        rejectionDetails(data, expectedAction, reasonCode, { actionValid, hostnameValid, scoreValid, timestampValid })
       );
     }
 

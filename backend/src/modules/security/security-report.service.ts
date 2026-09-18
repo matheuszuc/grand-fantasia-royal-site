@@ -1,5 +1,7 @@
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { normalizeEmail } from "../../utils/normalize-email.js";
+import type { Prisma } from "@prisma/client";
 import {
   securityReportRepository,
   type SecurityEventRow
@@ -173,6 +175,53 @@ export class SecurityReportService {
       successfulLogins: buildSuccessfulLogins(successfulLogins, successfulLoginTotal)
     };
   }
+
+  async getEvents(input: Record<string, string | undefined>) {
+    const date = input.date;
+    if (!date) throw new AppError(400, "BAD_REQUEST", "Parametro date e obrigatorio (YYYY-MM-DD).");
+    const { start, end } = parseBrtDayRange(date);
+    const page = parseBoundedInteger(input.page, 1, 1, 1_000_000, "page");
+    const pageSize = parseBoundedInteger(input.pageSize, 50, 1, 100, "pageSize");
+
+    let resolvedUser: { id: string; email: string; name: string } | null | undefined;
+    let userId = input.userId?.trim() || undefined;
+    if (input.email?.trim()) {
+      const emailNormalized = normalizeEmail(input.email);
+      resolvedUser = await securityReportRepository.findUserByNormalizedEmail(emailNormalized);
+      if (!resolvedUser) return emptyEventsPage(page, pageSize);
+      if (userId && userId !== resolvedUser.id) return emptyEventsPage(page, pageSize);
+      userId = resolvedUser.id;
+    }
+
+    const createdAt = buildTimeRange(start, end, input.startTime, input.endTime);
+    const where: Prisma.SecurityEventWhereInput = {
+      createdAt,
+      ...(userId ? { userId } : {}),
+      ...(input.ipHash?.trim() ? { ipHash: input.ipHash.trim() } : {})
+    };
+    const requestedTypes = resolveEventTypes(input.group, input.severity, input.eventType);
+    if (requestedTypes) where.eventType = { in: requestedTypes };
+
+    const [total, rows] = await Promise.all([
+      securityReportRepository.countEvents(where),
+      securityReportRepository.findEvents(where, (page - 1) * pageSize, pageSize)
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        ...row,
+        group: eventTypeToGroup.get(row.eventType) ?? OTHERS_GROUP,
+        severity: eventSeverity(row.eventType),
+        label: eventLabel(row.eventType),
+        createdAtBrt: toBrtString(row.createdAt),
+        metadata: undefined,
+        sanitizedMetadata: sanitizeMetadata(row.metadata)
+      })),
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+      account: resolvedUser ?? null,
+      metricsNote: "Eventos registrados pelo backend; IP exibido somente como hash."
+    };
+  }
 }
 
 export const securityReportService = new SecurityReportService();
@@ -209,6 +258,82 @@ function parseBrtDayRange(date: string): { start: Date; end: Date } {
   const end = new Date(Date.UTC(year, month - 1, day + 1, 3, 0, 0));
 
   return { start, end };
+}
+
+function parseBoundedInteger(value: string | undefined, fallback: number, min: number, max: number, field: string) {
+  if (value === undefined || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new AppError(400, "BAD_REQUEST", `Parametro ${field} invalido.`);
+  }
+  return parsed;
+}
+
+function buildTimeRange(dayStart: Date, dayEnd: Date, startTime?: string, endTime?: string) {
+  const parse = (value: string | undefined, allow24: boolean) => {
+    if (!value) return undefined;
+    if (allow24 && value === "24:00") return 24 * 60;
+    const match = /^(\d{2}):(\d{2})$/.exec(value);
+    if (!match) throw new AppError(400, "BAD_REQUEST", "Horario invalido (esperado HH:mm).");
+    const minutes = Number(match[1]) * 60 + Number(match[2]);
+    if (Number(match[1]) > 23 || Number(match[2]) > 59) throw new AppError(400, "BAD_REQUEST", "Horario invalido.");
+    return minutes;
+  };
+  const from = parse(startTime, false) ?? 0;
+  const to = parse(endTime, true) ?? 24 * 60;
+  if (from >= to) throw new AppError(400, "BAD_REQUEST", "Intervalo de horario invalido.");
+  return {
+    gte: new Date(dayStart.getTime() + from * 60_000),
+    lt: new Date(Math.min(dayStart.getTime() + to * 60_000, dayEnd.getTime()))
+  };
+}
+
+function resolveEventTypes(group?: string, severity?: string, exactType?: string) {
+  let types = exactType?.trim() ? [exactType.trim().toUpperCase()] : [...eventTypeToGroup.keys()];
+  if (group?.trim()) {
+    const selected = EVENT_GROUPS.find((entry) => entry.name === group.trim());
+    if (!selected && group.trim() !== OTHERS_GROUP) throw new AppError(400, "BAD_REQUEST", "Grupo invalido.");
+    types = types.filter((type) => (eventTypeToGroup.get(type) ?? OTHERS_GROUP) === group.trim());
+  }
+  if (severity?.trim()) {
+    if (!["low", "medium", "high", "critical"].includes(severity)) throw new AppError(400, "BAD_REQUEST", "Severidade invalida.");
+    types = types.filter((type) => eventSeverity(type) === severity);
+  }
+  return exactType?.trim() || group?.trim() || severity?.trim() ? types : undefined;
+}
+
+function eventSeverity(eventType: string) {
+  if (["CSRF_FAILED", "FORBIDDEN_ORIGIN", "LOGIN_BLOCKED_ACCOUNT_LOCKED"].includes(eventType)) return "high";
+  if (eventType.includes("REJECTED") || eventType.includes("RATE_LIMIT") || eventType.includes("FAILED")) return "medium";
+  return "low";
+}
+
+function eventLabel(eventType: string) {
+  const labels: Record<string, string> = {
+    LOGIN_SUCCESS: "Login realizado com sucesso",
+    LOGIN_FAILED: "Login falhou",
+    LOGIN_REJECTED_RECAPTCHA: "Login rejeitado pelo reCAPTCHA",
+    LOGIN_BLOCKED_RATE_LIMIT: "Login bloqueado por rate limit",
+    LOGIN_BLOCKED_ACCOUNT_LOCKED: "Login bloqueado: conta temporariamente bloqueada",
+    FORBIDDEN_ORIGIN: "Origem não autorizada",
+    CSRF_FAILED: "Validação CSRF falhou"
+  };
+  return labels[eventType] ?? eventType.replaceAll("_", " ").toLowerCase();
+}
+
+const SAFE_METADATA_KEYS = new Set([
+  "code", "reason", "reasonCode", "score", "requiredScore", "action", "expectedAction",
+  "hostnameValid", "actionValid", "scoreValid", "timestampValid", "errorCodes", "locked"
+]);
+
+function sanitizeMetadata(metadata: Prisma.JsonValue) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const safe = Object.fromEntries(Object.entries(metadata).filter(([key]) => SAFE_METADATA_KEYS.has(key)));
+  return Object.keys(safe).length ? safe : null;
+}
+
+function emptyEventsPage(page: number, pageSize: number) {
+  return { items: [], pagination: { page, pageSize, total: 0, totalPages: 0 }, account: null, metricsNote: "" };
 }
 
 // Formata um instante UTC como horario BRT "YYYY-MM-DD HH:mm:ss" (UTC-3 fixo).

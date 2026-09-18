@@ -74,8 +74,15 @@ export class AppError extends Error {
 // callers can log them (score/action/error-codes) before re-throwing. The HTTP
 // contract is unchanged: this is still an AppError with a safe code/message.
 export type RecaptchaErrorDetails = {
+  reasonCode: string;
   score: number | null;
+  requiredScore?: number;
   action: string | null;
+  expectedAction?: string;
+  hostnameValid?: boolean;
+  actionValid?: boolean;
+  scoreValid?: boolean;
+  timestampValid?: boolean;
   errorCodes: string[];
 };
 

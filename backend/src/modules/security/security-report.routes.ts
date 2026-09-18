@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
-import { getSecurityDailyReportController } from "./security-report.controller.js";
+import { getSecurityDailyReportController, getSecurityEventsController } from "./security-report.controller.js";
 import { adminReadRateLimit } from "./rate-limit.js";
 
 // Rotas de LEITURA de seguranca admin (prefixo /admin/security). Acessadas SOMENTE pela
@@ -9,6 +9,12 @@ import { adminReadRateLimit } from "./rate-limit.js";
 // CSRF/Origin. Somente consulta (agrega security_events), sem confirmationCode. Rate limit
 // de leitura dedicado (adminReadRateLimit).
 export async function adminSecurityRoutes(app: FastifyInstance) {
+  app.get(
+    "/events",
+    { preHandler: [requireAdminToolAuth("security_audit"), adminReadRateLimit] },
+    getSecurityEventsController
+  );
+
   app.get(
     "/daily-report",
     {

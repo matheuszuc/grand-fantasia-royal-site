@@ -209,19 +209,28 @@ function passwordMatchesIdentifier(password: string, login: string, email: strin
 async function recordRecaptchaRejection(
   eventType: "LOGIN_REJECTED_RECAPTCHA" | "REGISTER_REJECTED_RECAPTCHA",
   error: unknown,
-  requestInfo: RequestInfo
+  requestInfo: RequestInfo,
+  userId?: string | null
 ) {
   const details = error instanceof RecaptchaError ? error.details : null;
   const code = error instanceof AppError ? error.code : "UNKNOWN";
 
   await securityEventsService.record({
     eventType,
+    userId,
     ip: requestInfo.ip,
     userAgent: requestInfo.userAgent,
     metadata: {
       code,
+      reasonCode: details?.reasonCode ?? code,
       score: details?.score ?? null,
+      ...(details?.requiredScore !== undefined ? { requiredScore: details.requiredScore } : {}),
       action: details?.action ?? null,
+      ...(details?.expectedAction !== undefined ? { expectedAction: details.expectedAction } : {}),
+      ...(details?.hostnameValid !== undefined ? { hostnameValid: details.hostnameValid } : {}),
+      ...(details?.actionValid !== undefined ? { actionValid: details.actionValid } : {}),
+      ...(details?.scoreValid !== undefined ? { scoreValid: details.scoreValid } : {}),
+      ...(details?.timestampValid !== undefined ? { timestampValid: details.timestampValid } : {}),
       errorCodes: details?.errorCodes ?? []
     }
   });
@@ -239,7 +248,18 @@ async function blockOnHardRecaptcha(
     400,
     "RECAPTCHA_LOW_SCORE",
     "Verificação de segurança falhou. Tente novamente.",
-    { score: verdict.score, action: verdict.action, errorCodes: verdict.errorCodes }
+    {
+      reasonCode: "SCORE_BELOW_HARD_BLOCK_THRESHOLD",
+      score: verdict.score,
+      requiredScore: env.RECAPTCHA_HARD_BLOCK_SCORE,
+      action: verdict.action,
+      expectedAction: eventType === "LOGIN_REJECTED_RECAPTCHA" ? "login" : "register",
+      hostnameValid: true,
+      actionValid: true,
+      scoreValid: false,
+      timestampValid: true,
+      errorCodes: verdict.errorCodes
+    }
   );
   await recordRecaptchaRejection(eventType, error, requestInfo);
   throw error;
@@ -675,17 +695,19 @@ export class AuthService {
     requestInfo: RequestInfo
   ): Promise<LoginResult | RecaptchaChallengeResult> {
     const parsedInput = loginSchema.parse(input) satisfies LoginInput;
+    const emailNormalized = normalizeEmail(parsedInput.email);
+    // Associacao apenas para telemetria interna. A resposta publica permanece
+    // identica e nunca informa se o e-mail existe.
+    const user = await usersService.findByEmail(emailNormalized);
 
     let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
       verdict = await recaptchaService.verify(parsedInput.recaptchaToken, "login");
     } catch (error) {
       // Token invalido/ausente/servico indisponivel: bloqueio imediato (Fase 1).
-      await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo);
+      await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo, user?.id);
       throw error;
     }
-    const emailNormalized = normalizeEmail(parsedInput.email);
-    const user = await usersService.findByEmail(emailNormalized);
 
     if (!user) {
       await passwordService.verifyLoginPassword(undefined, parsedInput.password);
@@ -777,7 +799,25 @@ export class AuthService {
     // Credentials are valid at this point. Only now decide the reCAPTCHA outcome,
     // so we never e-mail a code or reveal account existence for a failed login.
     if (verdict.outcome === "hard_block") {
-      await blockOnHardRecaptcha("LOGIN_REJECTED_RECAPTCHA", verdict, requestInfo);
+      const error = new RecaptchaError(
+        400,
+        "RECAPTCHA_LOW_SCORE",
+        "Verificação de segurança falhou. Tente novamente.",
+        {
+          reasonCode: "SCORE_BELOW_HARD_BLOCK_THRESHOLD",
+          score: verdict.score,
+          requiredScore: env.RECAPTCHA_HARD_BLOCK_SCORE,
+          action: verdict.action,
+          expectedAction: "login",
+          hostnameValid: true,
+          actionValid: true,
+          scoreValid: false,
+          timestampValid: true,
+          errorCodes: verdict.errorCodes
+        }
+      );
+      await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo, user.id);
+      throw error;
     }
 
     if (verdict.outcome === "intermediate") {
