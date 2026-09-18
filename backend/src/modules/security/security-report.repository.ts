@@ -10,11 +10,17 @@ export type SecurityEventRow = Awaited<
 >[number];
 
 export class SecurityReportRepository {
-  findLiveEvents(input: { since?: Date; afterId?: string; take: number }) {
+  // Sem "since" (carga inicial): busca os N mais recentes (DESC) e devolve em
+  // ordem ASC. Com "since" (poll incremental): busca direto em ASC a partir do
+  // cursor. As duas chamadas sempre devolvem oldest-first, porque o consumidor
+  // (Life Admin Tool) insere cada item recebido no topo da lista na ordem em que
+  // chega — se a ordem fosse DESC na carga inicial, o item mais antigo do lote
+  // acabaria marcado como "mais recente" na UI.
+  async findLiveEvents(input: { since?: Date; afterId?: string; take: number }) {
     const where = input.since
       ? { OR: [{ createdAt: { gt: input.since } }, ...(input.afterId ? [{ createdAt: input.since, id: { gt: input.afterId } }] : [])] }
       : undefined;
-    return prisma.securityEvent.findMany({
+    const rows = await prisma.securityEvent.findMany({
       where,
       orderBy: input.since ? [{ createdAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
       take: input.take,
@@ -23,6 +29,7 @@ export class SecurityReportRepository {
         metadata: true, createdAt: true, user: { select: { email: true, name: true } }
       }
     });
+    return input.since ? rows : rows.reverse();
   }
 
   findUserByNormalizedEmail(emailNormalized: string) {

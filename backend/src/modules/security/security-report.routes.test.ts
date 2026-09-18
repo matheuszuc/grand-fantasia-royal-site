@@ -112,6 +112,32 @@ test("events encaminha o filtro adicional por e-mail", async () => {
   }
 });
 
+test("live-events exige API key (401 sem chave)", async () => {
+  const app = await buildApp();
+  try {
+    const response = await app.inject({ method: "GET", url: "/admin/security/live-events" });
+    assert.equal(response.statusCode, 401);
+  } finally {
+    await app.close();
+  }
+});
+
+test("live-events rejeita API key com escopo diferente de security_audit (403)", async () => {
+  const app = await buildApp();
+  mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
+    ...securityAuditApiKey,
+    scope: "finance"
+  }));
+  mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
+  try {
+    const response = await app.inject({
+      method: "GET", url: "/admin/security/live-events",
+      headers: { "x-admin-api-key": "suk_test" }
+    });
+    assert.equal(response.statusCode, 403);
+  } finally { await app.close(); mock.restoreAll(); }
+});
+
 test("live-events exige security_audit e retorna somente dados sanitizados", async () => {
   const app = await buildApp();
   const event = {
