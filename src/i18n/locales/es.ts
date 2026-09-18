@@ -97,6 +97,26 @@ const es: Translations = {
     submitting: 'Creando cuenta...',
     hasAccount: 'Ã‚Â¿Ya tienes una cuenta?',
     signIn: 'Iniciar sesiÃƒÂ³n',
+    errors: {
+      generic: 'No pudimos crear la cuenta con los datos proporcionados.',
+      emailAlreadyExists: 'No pudimos crear la cuenta con los datos proporcionados.',
+      gameLoginPending: 'Este usuario del juego está reservado por un registro pendiente.',
+      gameLoginLinked: 'Este usuario del juego ya está vinculado a una cuenta.',
+      pendingVerification: 'Tu cuenta ya fue creada y está pendiente de verificación por correo electrónico.',
+      invalidData: 'Revisa los datos e inténtalo de nuevo.',
+      recaptcha: 'No pudimos completar la verificación de seguridad.',
+      emailDeliveryFailed: 'No pudimos enviar el correo de verificación. Intenta reenviar el código.',
+      verificationRequired: 'Verifica tu correo electrónico para continuar.',
+      unknown: 'No pudimos completar el registro. Inténtalo de nuevo.',
+      invalidOrExpiredToken: 'Código inválido o caducado.',
+      rateLimit: 'Demasiados intentos. Espera antes de volver a intentarlo.',
+      emailAlreadyVerified: 'Este correo electrónico ya está verificado.',
+    },
+    verification: {
+      resendCode: 'Reenviar código',
+      pendingTitle: 'Verificación pendiente',
+      pendingDescription: 'Tu cuenta ya fue creada y está pendiente de verificación por correo electrónico.',
+    },
   },
 
   recaptchaChallenge: {

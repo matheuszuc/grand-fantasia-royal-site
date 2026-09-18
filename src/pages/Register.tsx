@@ -18,9 +18,9 @@ import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { registerSchema } from '../features/auth/schemas/registerSchema'
 import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
-import { authApi, isChallenge } from '../features/auth/services/authApi'
+import { authApi, isChallenge, isPendingVerification } from '../features/auth/services/authApi'
+import { getLocalizedRegisterError } from '../features/auth/registerErrors'
 import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/authTypes'
-import { getApiErrorMessage } from '../services/api'
 
 export default function Register() {
   const { register: registerAccount } = useAuth()
@@ -84,10 +84,22 @@ export default function Register() {
         return
       }
 
+      if (isPendingVerification(outcome)) {
+        navigate('/verify-email', {
+          state: {
+            email: values.email,
+            mode: 'sent',
+            pendingRegistration: true,
+            retryAfterSeconds: outcome.retryAfterSeconds,
+          },
+        })
+        return
+      }
+
       continueRegistration(values.email, outcome.discordRegistrationRequired)
     } catch (error) {
       setChallenge(undefined)
-      setErrorMessage(getApiErrorMessage(error))
+      setErrorMessage(getLocalizedRegisterError(error, t.register.errors))
     }
   }
 

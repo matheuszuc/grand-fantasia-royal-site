@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 
-import type { User } from "@prisma/client";
+import { Prisma, type User } from "@prisma/client";
 
 import { env, isProduction } from "../../config/env.js";
 import { getSessionCookieOptions } from "../../config/cookies.js";
@@ -83,10 +83,23 @@ export function isChallengeResult(
   return Boolean(value) && typeof value === "object" && "challenge" in (value as object);
 }
 
+export function isPendingVerificationResult(
+  value: unknown
+): value is PendingVerificationResult {
+  return Boolean(value) && typeof value === "object" && "pendingVerification" in (value as object);
+}
+
 type SuccessResponse = {
   success: true;
+  code?: string;
   message: string;
   retryAfterSeconds?: number;
+};
+
+export type PendingVerificationResult = {
+  pendingVerification: true;
+  code: "PENDING_VERIFICATION" | "PENDING_WITHOUT_VALID_TOKEN";
+  retryAfterSeconds: number;
 };
 
 const invalidCredentialsError = new AppError(
@@ -115,6 +128,7 @@ const emailNotVerifiedError = new AppError(
 
 const emailVerificationGenericResponse: SuccessResponse = {
   success: true,
+  code: "PENDING_VERIFICATION",
   message: "Se este e-mail estiver cadastrado e pendente de confirmação, enviaremos uma nova mensagem."
 };
 
@@ -269,7 +283,7 @@ export class AuthService {
   async register(
     input: unknown,
     requestInfo: RequestInfo
-  ): Promise<AuthenticatedUser | RecaptchaChallengeResult> {
+  ): Promise<AuthenticatedUser | RecaptchaChallengeResult | PendingVerificationResult> {
     const parsedInput = registerSchema.parse(input) satisfies RegisterInput;
     const termsAcceptedAt = new Date();
 
@@ -292,19 +306,33 @@ export class AuthService {
 
     const gameLogin = normalizeGameLogin(parsedInput.name);
     const existingUser = await usersRepository.findByNormalizedEmail(emailNormalized);
-
-    if (existingUser) {
-      throw new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
-    }
-
-    // Reject if this game login is already linked to a site account.
     const [existingGameAccount, existingPendingGameAccount] = await Promise.all([
       prisma.gameAccount.findUnique({ where: { gameLogin } }),
       prisma.pendingGameAccount.findUnique({ where: { gameLogin } })
     ]);
 
-    if (existingGameAccount || existingPendingGameAccount) {
-      throw new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
+    if (existingUser) {
+      const ownPending = existingPendingGameAccount?.userId === existingUser.id
+        ? existingPendingGameAccount
+        : await prisma.pendingGameAccount.findUnique({ where: { userId: existingUser.id } });
+      const resumable = existingUser.status === "pending_verification"
+        && !existingUser.emailVerifiedAt
+        && ownPending?.gameLogin === gameLogin
+        && await passwordService.verifyPassword(existingUser.passwordHash, parsedInput.password);
+
+      if (resumable) {
+        return this.resumePendingRegistration(existingUser, requestInfo);
+      }
+
+      throw new AppError(409, "EMAIL_ALREADY_EXISTS", "Não foi possível criar a conta.");
+    }
+
+    if (existingGameAccount) {
+      throw new AppError(409, "GAME_LOGIN_LINKED", "Não foi possível criar a conta.");
+    }
+
+    if (existingPendingGameAccount) {
+      throw new AppError(409, "GAME_LOGIN_PENDING", "Não foi possível criar a conta.");
     }
 
     if (passwordMatchesIdentifier(parsedInput.password, gameLogin, emailNormalized)) {
@@ -352,6 +380,42 @@ export class AuthService {
     return getSafeUser(user);
   }
 
+  private async resumePendingRegistration(
+    user: User,
+    requestInfo: RequestInfo
+  ): Promise<PendingVerificationResult> {
+    const hasValidToken = Boolean(await prisma.emailVerificationToken.findFirst({
+      where: {
+        userId: user.id,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+        codeAttemptCount: { lt: 5 }
+      },
+      select: { id: true }
+    }));
+    const delivery = await this.requestEmailVerificationForUser(user, requestInfo, {
+      enforceCooldown: hasValidToken
+    });
+
+    return {
+      pendingVerification: true,
+      code: hasValidToken ? "PENDING_VERIFICATION" : "PENDING_WITHOUT_VALID_TOKEN",
+      retryAfterSeconds: delivery.retryAfterSeconds
+    };
+  }
+
+  private async registrationConflictAfterRace(emailNormalized: string, gameLogin: string) {
+    const [user, linked, pending] = await Promise.all([
+      usersRepository.findByNormalizedEmail(emailNormalized),
+      prisma.gameAccount.findUnique({ where: { gameLogin } }),
+      prisma.pendingGameAccount.findUnique({ where: { gameLogin } })
+    ]);
+    if (user) return new AppError(409, "EMAIL_ALREADY_EXISTS", "Não foi possível criar a conta.");
+    if (linked) return new AppError(409, "GAME_LOGIN_LINKED", "Não foi possível criar a conta.");
+    if (pending) return new AppError(409, "GAME_LOGIN_PENDING", "Não foi possível criar a conta.");
+    return new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
+  }
+
   private async finalizeRegistration(
     gameLogin: string,
     emailNormalized: string,
@@ -360,16 +424,24 @@ export class AuthService {
     requestInfo: RequestInfo,
     invitation: { id: string; inviterUserId: string } | null = null
   ): Promise<User> {
-    const user = await passwordSynchronizationService.createSynchronizedAccount({
-      gameLogin,
-      email: emailNormalized,
-      password,
-      termsAcceptedAt,
-      requestInfo,
-      invitation: invitation ? { invitationCodeId: invitation.id, inviterUserId: invitation.inviterUserId } : null
-    });
-    await this.requestEmailVerificationForUser(user, requestInfo);
-    return user;
+    try {
+      const user = await passwordSynchronizationService.createSynchronizedAccount({
+        gameLogin,
+        email: emailNormalized,
+        password,
+        termsAcceptedAt,
+        requestInfo,
+        invitation: invitation ? { invitationCodeId: invitation.id, inviterUserId: invitation.inviterUserId } : null
+      });
+      await this.requestEmailVerificationForUser(user, requestInfo);
+      return user;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw await this.registrationConflictAfterRace(emailNormalized, gameLogin);
+      }
+      throw error;
+    }
   }
 
   // Finalizes a registration that was held behind an e-mail fallback challenge.
@@ -434,6 +506,7 @@ export class AuthService {
       return {
         ...emailVerificationGenericResponse,
         retryAfterSeconds: delivery.retryAfterSeconds,
+        code: delivery.sent ? "PENDING_VERIFICATION" : "RATE_LIMITED",
         message: delivery.sent ? emailVerificationGenericResponse.message
           : `Aguarde ${delivery.retryAfterSeconds}s para reenviar. Você pode confirmar com o código já recebido.`
       };
@@ -499,6 +572,7 @@ export class AuthService {
 
     return {
       success: true,
+      code: "EMAIL_VERIFIED",
       message: "E-mail verificado com sucesso."
     };
   }
@@ -587,6 +661,7 @@ export class AuthService {
 
     return {
       success: true,
+      code: "EMAIL_VERIFIED",
       message: "E-mail confirmado com sucesso."
     };
   }
@@ -1028,7 +1103,7 @@ export class AuthService {
     if (options.enforceCooldown) {
       const now = Date.now();
       const tokens = await prisma.emailVerificationToken.findMany({
-        where: { userId: user.id, createdAt: { gt: new Date(now - Math.max(3600, env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS) * 1000) } },
+        where: { userId: user.id, usedAt: null, createdAt: { gt: new Date(now - Math.max(3600, env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS) * 1000) } },
         orderBy: { createdAt: "desc" }
       });
       const latest = tokens[0];
@@ -1042,11 +1117,23 @@ export class AuthService {
 
     const verification = await this.createEmailVerificationToken(user, requestInfo);
 
-    await emailService.sendVerificationEmail({
-      email: user.email,
-      verificationCode: verification.code,
-      expiresInMinutes: env.EMAIL_VERIFICATION_EXPIRES_MINUTES
-    });
+    try {
+      await emailService.sendVerificationEmail({
+        email: user.email,
+        verificationCode: verification.code,
+        expiresInMinutes: env.EMAIL_VERIFICATION_EXPIRES_MINUTES
+      });
+    } catch {
+      await prisma.emailVerificationToken.updateMany({
+        where: { id: verification.id, usedAt: null },
+        data: { usedAt: new Date() }
+      });
+      throw new AppError(
+        503,
+        "EMAIL_DELIVERY_FAILED_AFTER_CREATE",
+        "Não foi possível enviar o e-mail de verificação."
+      );
+    }
     await securityEventsService.record({
       userId: user.id,
       eventType: "EMAIL_VERIFY_REQUESTED",
@@ -1064,7 +1151,7 @@ export class AuthService {
     const tokenHash = tokenService.hashToken(token);
     const codeHash = tokenService.hashToken(code);
 
-    await prisma.$transaction([
+    const [, verificationToken] = await prisma.$transaction([
       prisma.emailVerificationToken.updateMany({
         where: {
           userId: user.id,
@@ -1089,6 +1176,7 @@ export class AuthService {
 
     return {
       token,
+      id: verificationToken.id,
       code
     };
   }

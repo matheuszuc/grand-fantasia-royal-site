@@ -97,6 +97,26 @@ const enUS: Translations = {
     submitting: 'Creating account...',
     hasAccount: 'Already have an account?',
     signIn: 'Sign in',
+    errors: {
+      generic: 'We could not create the account with the provided information.',
+      emailAlreadyExists: 'We could not create the account with the provided information.',
+      gameLoginPending: 'This game login is reserved by a pending registration.',
+      gameLoginLinked: 'This game login is already linked to an account.',
+      pendingVerification: 'Your account has already been created and is awaiting email verification.',
+      invalidData: 'Review the information and try again.',
+      recaptcha: 'We could not complete the security verification.',
+      emailDeliveryFailed: 'We could not send the verification email. Try resending the code.',
+      verificationRequired: 'Verify your email to continue.',
+      unknown: 'We could not complete registration. Try again.',
+      invalidOrExpiredToken: 'Invalid or expired code.',
+      rateLimit: 'Too many attempts. Wait before trying again.',
+      emailAlreadyVerified: 'This email has already been verified.',
+    },
+    verification: {
+      resendCode: 'Resend code',
+      pendingTitle: 'Verification pending',
+      pendingDescription: 'Your account has already been created and is awaiting email verification.',
+    },
   },
 
   recaptchaChallenge: {

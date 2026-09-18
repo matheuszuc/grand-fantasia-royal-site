@@ -19,6 +19,12 @@ export type RegisterSuccessResponse = AuthUserResponse & {
   discordRegistrationRequired: boolean
 }
 
+export type PendingVerificationResponse = {
+  pendingVerification: true
+  code: 'PENDING_VERIFICATION' | 'PENDING_WITHOUT_VALID_TOKEN'
+  retryAfterSeconds: number
+}
+
 // Login/register can either complete (returning the user) or, when reCAPTCHA
 // lands in the intermediate band, return a challenge to be finished via
 // submitRecaptchaFallback. The two shapes are discriminated by isChallenge().
@@ -27,7 +33,7 @@ type ChallengeResponse = {
 }
 
 export type LoginOutcome = AuthUserResponse | ChallengeResponse
-export type RegisterOutcome = RegisterSuccessResponse | ChallengeResponse
+export type RegisterOutcome = RegisterSuccessResponse | ChallengeResponse | PendingVerificationResponse
 
 export function isChallenge(
   outcome: LoginOutcome | RegisterOutcome,
@@ -35,8 +41,15 @@ export function isChallenge(
   return 'challenge' in outcome
 }
 
+export function isPendingVerification(
+  outcome: RegisterOutcome,
+): outcome is PendingVerificationResponse {
+  return 'pendingVerification' in outcome
+}
+
 type SuccessResponse = {
   success: true
+  code?: string
   message: string
   retryAfterSeconds?: number
 }
@@ -48,6 +61,7 @@ type CsrfResponse = {
 function toResult(response: SuccessResponse, fallbackMessage: string): AuthApiResult {
   return {
     ok: true,
+    code: response.code,
     message: response.message || fallbackMessage,
     retryAfterSeconds: response.retryAfterSeconds,
   }

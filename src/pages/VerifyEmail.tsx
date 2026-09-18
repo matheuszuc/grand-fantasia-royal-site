@@ -7,14 +7,15 @@ import Alert from '../components/ui/Alert'
 import RoyalButton from '../components/ui/RoyalButton'
 import { useAuth } from '../contexts/AuthContext'
 import { authApi } from '../features/auth/services/authApi'
+import { getLocalizedVerificationError } from '../features/auth/registerErrors'
 import type { AuthApiResult } from '../features/auth/types/authTypes'
 import { useTranslation } from '../i18n'
-import { getApiErrorMessage } from '../services/api'
 import styles from './VerifyEmail.module.css'
 
 type VerifyEmailState = {
   email?: string
   mode?: 'sent'
+  pendingRegistration?: boolean
   retryAfterSeconds?: number
 }
 
@@ -27,7 +28,7 @@ export default function VerifyEmail() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
-  const { email: initialEmail, retryAfterSeconds } = (location.state ?? {}) as VerifyEmailState
+  const { email: initialEmail, pendingRegistration, retryAfterSeconds } = (location.state ?? {}) as VerifyEmailState
   const email = initialEmail ?? user?.email ?? ''
   const token = searchParams.get('token')?.trim() ?? ''
   const activeTokenRef = useRef<string | null>(null)
@@ -48,7 +49,9 @@ export default function VerifyEmail() {
 
     if (!token) {
       setVerificationStatus('idle')
-      setMessage(t.verifyEmail.codeSent)
+      setMessage(pendingRegistration
+        ? t.register.verification.pendingDescription
+        : t.verifyEmail.codeSent)
       return
     }
 
@@ -88,7 +91,7 @@ export default function VerifyEmail() {
     return () => {
       isCurrentEffect = false
     }
-  }, [token, t.verifyEmail.codeSent, t.verifyEmail.emailSuccess, t.verifyEmail.tokenInvalid])
+  }, [pendingRegistration, token, t.register.verification.pendingDescription, t.verifyEmail.codeSent, t.verifyEmail.emailSuccess, t.verifyEmail.tokenInvalid])
 
   useEffect(() => {
     if (cooldown <= 0) return undefined
@@ -113,10 +116,12 @@ export default function VerifyEmail() {
 
     try {
       const result = await authApi.resendVerification(email)
-      setMessage(result.message)
+      setMessage(result.code === 'RATE_LIMITED'
+        ? t.register.errors.rateLimit
+        : t.verifyEmail.codeSent)
       setCooldown(result.retryAfterSeconds ?? 60)
     } catch (error) {
-      setErrorMessage(getApiErrorMessage(error))
+      setErrorMessage(getLocalizedVerificationError(error, t.register.errors))
     } finally {
       setIsSending(false)
     }
@@ -140,12 +145,12 @@ export default function VerifyEmail() {
     setErrorMessage(undefined)
 
     try {
-      const result = await authApi.verifyEmailCode(email, code.trim())
+      await authApi.verifyEmailCode(email, code.trim())
       setVerificationStatus('success')
-      setMessage(result.message)
+      setMessage(t.verifyEmail.emailSuccess)
     } catch (error) {
       setVerificationStatus('error')
-      setErrorMessage(getApiErrorMessage(error))
+      setErrorMessage(getLocalizedVerificationError(error, t.register.errors))
     } finally {
       setIsConfirmingCode(false)
     }
@@ -215,7 +220,7 @@ export default function VerifyEmail() {
                   type="button"
                   variant="ghost"
                 >
-                  {cooldown > 0 ? `${t.verifyEmail.resendIn} ${cooldown}s` : t.verifyEmail.resend}
+                  {cooldown > 0 ? `${t.verifyEmail.resendIn} ${cooldown}s` : t.register.verification.resendCode}
                 </RoyalButton>
               )}
             </div>

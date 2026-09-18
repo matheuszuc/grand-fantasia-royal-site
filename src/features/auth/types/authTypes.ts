@@ -10,6 +10,7 @@ export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>
 
 export type AuthApiResult = {
+  code?: string
   retryAfterSeconds?: number
   ok: boolean
   message: string

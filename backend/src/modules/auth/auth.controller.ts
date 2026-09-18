@@ -8,7 +8,7 @@ import {
 } from "../../config/cookies.js";
 import { env } from "../../config/env.js";
 import { createRegistrationDiscordGrant } from "../integrations/registration-discord-grant.js";
-import { authService, isChallengeResult } from "./auth.service.js";
+import { authService, isChallengeResult, isPendingVerificationResult } from "./auth.service.js";
 import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
@@ -32,6 +32,11 @@ export async function registerController(request: FastifyRequest, reply: Fastify
 
   // Intermediate reCAPTCHA score: registration is held behind an e-mail code.
   if (isChallengeResult(result)) {
+    reply.status(200).send(result);
+    return;
+  }
+
+  if (isPendingVerificationResult(result)) {
     reply.status(200).send(result);
     return;
   }
