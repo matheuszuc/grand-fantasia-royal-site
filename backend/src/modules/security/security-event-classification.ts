@@ -17,6 +17,7 @@ const DEFINITIONS: Record<string, SecurityEventClassification> = {
   LOGIN_BLOCKED_EMAIL_NOT_VERIFIED: { group: "Bloqueios de acesso", category: "protection", label: "Login bloqueado: e-mail não verificado", severity: "low" },
   LOGIN_REJECTED_RECAPTCHA: { group: "reCAPTCHA", category: "protection", label: "Login rejeitado pelo reCAPTCHA", severity: "medium" },
   REGISTER_REJECTED_RECAPTCHA: { group: "reCAPTCHA", category: "protection", label: "Registro rejeitado pelo reCAPTCHA", severity: "medium" },
+  FORGOT_PASSWORD_REJECTED_RECAPTCHA: { group: "reCAPTCHA", category: "protection", label: "Recuperação de senha rejeitada pelo reCAPTCHA", severity: "medium" },
   RECAPTCHA_FALLBACK_RATE_LIMITED: { group: "reCAPTCHA", category: "protection", label: "Fallback reCAPTCHA limitado", severity: "medium" },
   RECAPTCHA_FALLBACK_ISSUED: { group: "reCAPTCHA", category: "normal", label: "Fallback reCAPTCHA emitido", severity: "low" },
   RECAPTCHA_FALLBACK_VERIFIED: { group: "reCAPTCHA", category: "normal", label: "Fallback reCAPTCHA verificado", severity: "low" },

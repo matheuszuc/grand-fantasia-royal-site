@@ -9,13 +9,8 @@ import { RecaptchaError } from "../../utils/safe-error.js";
 
 const rejection = () => new RecaptchaError(400, "RECAPTCHA_FAILED", "Verificação de segurança falhou. Tente novamente.", {
   reasonCode: "HOSTNAME_INVALID",
-  score: 0.9,
-  requiredScore: 0.5,
   action: "login",
-  expectedAction: "login",
-  actionValid: true,
   hostnameValid: false,
-  timestampValid: true,
   errorCodes: []
 });
 

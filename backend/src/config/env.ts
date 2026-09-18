@@ -86,17 +86,14 @@ const envSchema = z.object({
   CODEX_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   CODEX_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   RECAPTCHA_ENABLED: booleanStringSchema.default(false),
-  RECAPTCHA_SECRET_KEY: z.string().optional(),
+  // reCAPTCHA v2 checkbox ("I'm not a robot"). success/hostname only — sem score.
+  RECAPTCHA_V2_SECRET_KEY: z.string().optional(),
   RECAPTCHA_ALLOWED_HOSTNAMES: z.string().default("").transform((value) => value.split(",").map((item) => item.trim()).filter(Boolean)),
   RECAPTCHA_TOKEN_TTL_SECONDS: z.coerce.number().int().min(30).max(600).default(120),
-  // reCAPTCHA v3 devolve um "score" entre 0 e 1. Requisicoes com score abaixo
-  // deste limite sao rejeitadas (RECAPTCHA_FAILED). Tokens v2 (sem score) nao
-  // sao afetados por esta verificacao.
-  RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
-  // Fallback por e-mail para score na faixa intermediaria (Fase 2). Score abaixo
-  // de HARD_BLOCK e bloqueio direto; entre HARD_BLOCK e MIN_SCORE dispara o
-  // fallback (codigo de 6 digitos por e-mail); >= MIN_SCORE passa direto.
-  RECAPTCHA_HARD_BLOCK_SCORE: z.coerce.number().min(0).max(1).default(0.1),
+  // reCAPTCHA v2 nao tem score/faixa intermediaria, entao o fallback por e-mail
+  // (codigo de 6 digitos) nao e mais acionado por reCAPTCHA. As variaveis abaixo
+  // ficam reservadas por enquanto (usadas pelo servico de fallback) e podem ser
+  // removidas quando esse codigo for descontinuado.
   RECAPTCHA_FALLBACK_TTL_MINUTES: z.coerce.number().int().positive().default(10),
   RECAPTCHA_FALLBACK_MAX_PER_HOUR: z.coerce.number().int().positive().default(3),
   RECAPTCHA_FALLBACK_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
@@ -316,8 +313,8 @@ if (isProduction) {
   if (!env.RECAPTCHA_ENABLED) {
     productionErrors.push("RECAPTCHA_ENABLED must be true in production");
   }
-  if (env.RECAPTCHA_ENABLED && !env.RECAPTCHA_SECRET_KEY) {
-    productionErrors.push("RECAPTCHA_SECRET_KEY is required when RECAPTCHA_ENABLED=true");
+  if (env.RECAPTCHA_ENABLED && !env.RECAPTCHA_V2_SECRET_KEY) {
+    productionErrors.push("RECAPTCHA_V2_SECRET_KEY is required when RECAPTCHA_ENABLED=true");
   }
 
   // Reset em massa da Escala de Recompensas exige codigo de confirmacao em producao.
@@ -369,9 +366,9 @@ if (isProduction) {
   }
 }
 
-if (env.RECAPTCHA_ENABLED && !env.RECAPTCHA_SECRET_KEY) {
+if (env.RECAPTCHA_ENABLED && !env.RECAPTCHA_V2_SECRET_KEY) {
   console.error(
-    "Invalid environment configuration: RECAPTCHA_SECRET_KEY is required when RECAPTCHA_ENABLED=true"
+    "Invalid environment configuration: RECAPTCHA_V2_SECRET_KEY is required when RECAPTCHA_ENABLED=true"
   );
   process.exit(1);
 }

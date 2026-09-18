@@ -28,6 +28,7 @@ import {
   authCookieSchema,
   changePasswordSchema,
   emailOnlySchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
@@ -36,6 +37,7 @@ import {
   type AuthenticatedUser,
   type ChangePasswordInput,
   type EmailOnlyInput,
+  type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
   type ResetPasswordInput,
@@ -217,11 +219,11 @@ function passwordMatchesIdentifier(password: string, login: string, email: strin
   );
 }
 
-// Record a security event whenever reCAPTCHA rejects an auth attempt, capturing
-// Google's score/action/error-codes for later diagnosis. Records before the
-// error is re-thrown so blocking behaviour is unchanged. Mirrors the pattern in
+// Record a security event whenever reCAPTCHA v2 rejects an auth attempt,
+// capturing Google's action/error-codes for later diagnosis. Records before
+// the error is re-thrown so blocking behaviour is unchanged.
 async function recordRecaptchaRejection(
-  eventType: "LOGIN_REJECTED_RECAPTCHA" | "REGISTER_REJECTED_RECAPTCHA",
+  eventType: "LOGIN_REJECTED_RECAPTCHA" | "REGISTER_REJECTED_RECAPTCHA" | "FORGOT_PASSWORD_REJECTED_RECAPTCHA",
   error: unknown,
   requestInfo: RequestInfo,
   userId?: string | null
@@ -237,46 +239,11 @@ async function recordRecaptchaRejection(
     metadata: {
       code,
       reasonCode: details?.reasonCode ?? code,
-      score: details?.score ?? null,
-      ...(details?.requiredScore !== undefined ? { requiredScore: details.requiredScore } : {}),
       action: details?.action ?? null,
-      ...(details?.expectedAction !== undefined ? { expectedAction: details.expectedAction } : {}),
       ...(details?.hostnameValid !== undefined ? { hostnameValid: details.hostnameValid } : {}),
-      ...(details?.actionValid !== undefined ? { actionValid: details.actionValid } : {}),
-      ...(details?.scoreValid !== undefined ? { scoreValid: details.scoreValid } : {}),
-      ...(details?.timestampValid !== undefined ? { timestampValid: details.timestampValid } : {}),
       errorCodes: details?.errorCodes ?? []
     }
   });
-}
-
-// hard_block (score < RECAPTCHA_HARD_BLOCK_SCORE): records the rejection with the
-// full reCAPTCHA context and throws. Same user-facing block as before Fase 2; the
-// dedicated RECAPTCHA_LOW_SCORE code distinguishes it from invalid tokens.
-async function blockOnHardRecaptcha(
-  eventType: "LOGIN_REJECTED_RECAPTCHA" | "REGISTER_REJECTED_RECAPTCHA",
-  verdict: { score: number | null; action: string | null; errorCodes: string[] },
-  requestInfo: RequestInfo
-): Promise<never> {
-  const error = new RecaptchaError(
-    400,
-    "RECAPTCHA_LOW_SCORE",
-    "Verificação de segurança falhou. Tente novamente.",
-    {
-      reasonCode: "SCORE_BELOW_HARD_BLOCK_THRESHOLD",
-      score: verdict.score,
-      requiredScore: env.RECAPTCHA_HARD_BLOCK_SCORE,
-      action: verdict.action,
-      expectedAction: eventType === "LOGIN_REJECTED_RECAPTCHA" ? "login" : "register",
-      hostnameValid: true,
-      actionValid: true,
-      scoreValid: false,
-      timestampValid: true,
-      errorCodes: verdict.errorCodes
-    }
-  );
-  await recordRecaptchaRejection(eventType, error, requestInfo);
-  throw error;
 }
 
 export class AuthService {
@@ -287,11 +254,9 @@ export class AuthService {
     const parsedInput = registerSchema.parse(input) satisfies RegisterInput;
     const termsAcceptedAt = new Date();
 
-    let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
-      verdict = await recaptchaService.verify(parsedInput.recaptchaToken, "register");
+      await recaptchaService.verify(parsedInput.recaptchaToken, "register");
     } catch (error) {
-      // Token invalido/ausente/servico indisponivel: bloqueio imediato (Fase 1).
       await recordRecaptchaRejection("REGISTER_REJECTED_RECAPTCHA", error, requestInfo);
       throw error;
     }
@@ -337,35 +302,6 @@ export class AuthService {
 
     if (passwordMatchesIdentifier(parsedInput.password, gameLogin, emailNormalized)) {
       throw new AppError(400, "BAD_REQUEST", "A senha não pode ser igual ao seu login ou e-mail.");
-    }
-
-    // hard_block: score muito baixo -> bloqueio direto, antes de qualquer efeito
-    // colateral (nenhuma conta no jogo e criada).
-    if (verdict.outcome === "hard_block") {
-      await blockOnHardRecaptcha("REGISTER_REJECTED_RECAPTCHA", verdict, requestInfo);
-    }
-
-    // No intermediate score, no account is created on either side. The challenge
-    // stores only an Argon2id verifier; the client must submit the password again
-    // after the e-mail code, while it is available only in request memory.
-    if (verdict.outcome === "intermediate") {
-      const passwordHash = await passwordService.hashPassword(parsedInput.password);
-      const challenge = await recaptchaFallbackService.createChallenge({
-        email: emailNormalized,
-        score: verdict.score,
-        payload: {
-          purpose: "register",
-          gameLogin,
-          emailNormalized,
-          passwordHash,
-          termsAcceptedAt: termsAcceptedAt.toISOString(),
-          invitationCodeId: invitation?.id,
-          inviterUserId: invitation?.inviterUserId
-        },
-        requestInfo
-      });
-
-      return toChallengeResult(challenge);
     }
 
     const user = await this.finalizeRegistration(
@@ -667,7 +603,15 @@ export class AuthService {
   }
 
   async forgotPassword(input: unknown, requestInfo: RequestInfo): Promise<SuccessResponse> {
-    const parsedInput = emailOnlySchema.parse(input) satisfies EmailOnlyInput;
+    const parsedInput = forgotPasswordSchema.parse(input) satisfies ForgotPasswordInput;
+
+    try {
+      await recaptchaService.verify(parsedInput.recaptchaToken, "forgot_password");
+    } catch (error) {
+      await recordRecaptchaRejection("FORGOT_PASSWORD_REJECTED_RECAPTCHA", error, requestInfo);
+      throw error;
+    }
+
     const emailNormalized = normalizeEmail(parsedInput.email);
     const user = await usersService.findByEmail(emailNormalized);
 
@@ -675,7 +619,7 @@ export class AuthService {
       const resetToken = await this.createPasswordResetToken(user.id, requestInfo);
       const resetLink = buildFrontendLink("/reset-password", resetToken);
 
-      await emailService.sendPasswordResetEmail(user.email, resetLink);
+      await emailService.sendPasswordResetEmail(user.email, resetLink, parsedInput.lang);
       await securityEventsService.record({
         userId: user.id,
         eventType: "PASSWORD_RESET_REQUESTED",
@@ -775,11 +719,9 @@ export class AuthService {
     // identica e nunca informa se o e-mail existe.
     const user = await usersService.findByEmail(emailNormalized);
 
-    let verdict: Awaited<ReturnType<typeof recaptchaService.verify>>;
     try {
-      verdict = await recaptchaService.verify(parsedInput.recaptchaToken, "login");
+      await recaptchaService.verify(parsedInput.recaptchaToken, "login");
     } catch (error) {
-      // Token invalido/ausente/servico indisponivel: bloqueio imediato (Fase 1).
       await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo, user?.id);
       throw error;
     }
@@ -869,41 +811,6 @@ export class AuthService {
         userAgent: requestInfo.userAgent
       });
       throw emailNotVerifiedError;
-    }
-
-    // Credentials are valid at this point. Only now decide the reCAPTCHA outcome,
-    // so we never e-mail a code or reveal account existence for a failed login.
-    if (verdict.outcome === "hard_block") {
-      const error = new RecaptchaError(
-        400,
-        "RECAPTCHA_LOW_SCORE",
-        "Verificação de segurança falhou. Tente novamente.",
-        {
-          reasonCode: "SCORE_BELOW_HARD_BLOCK_THRESHOLD",
-          score: verdict.score,
-          requiredScore: env.RECAPTCHA_HARD_BLOCK_SCORE,
-          action: verdict.action,
-          expectedAction: "login",
-          hostnameValid: true,
-          actionValid: true,
-          scoreValid: false,
-          timestampValid: true,
-          errorCodes: verdict.errorCodes
-        }
-      );
-      await recordRecaptchaRejection("LOGIN_REJECTED_RECAPTCHA", error, requestInfo, user.id);
-      throw error;
-    }
-
-    if (verdict.outcome === "intermediate") {
-      const challenge = await recaptchaFallbackService.createChallenge({
-        email: user.email,
-        score: verdict.score,
-        payload: { purpose: "login", userId: user.id, rememberMe: parsedInput.rememberMe },
-        requestInfo
-      });
-
-      return toChallengeResult(challenge);
     }
 
     return this.finalizeLogin(user, requestInfo, parsedInput.rememberMe);

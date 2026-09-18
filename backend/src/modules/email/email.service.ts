@@ -3,6 +3,63 @@ import { Resend } from "resend";
 import { env, isDevelopment, isProduction } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
 import { createExternalRequestSignal } from "../../utils/external-http.js";
+import type { SupportedLanguage } from "../auth/auth.schemas.js";
+
+type PasswordResetTexts = {
+  subject: string;
+  heading: string;
+  intro: string;
+  cta: string;
+  ignore: string;
+};
+
+const PASSWORD_RESET_TEXTS: Record<SupportedLanguage, PasswordResetTexts> = {
+  "pt-BR": {
+    subject: "Redefina sua senha no Grand Fantasia Royal",
+    heading: "Redefina sua senha",
+    intro: "Use o link abaixo para criar uma nova senha.",
+    cta: "Redefinir senha",
+    ignore: "Se você não solicitou a redefinição, ignore esta mensagem."
+  },
+  "en-US": {
+    subject: "Reset your password on Grand Fantasia Royal",
+    heading: "Reset password",
+    intro: "Use the link below to create a new password.",
+    cta: "Reset password",
+    ignore: "If you did not request this reset, ignore this message."
+  },
+  es: {
+    subject: "Restablece tu contraseña en Grand Fantasia Royal",
+    heading: "Restablecer contraseña",
+    intro: "Usa el enlace abajo para crear una nueva contraseña.",
+    cta: "Restablecer contraseña",
+    ignore: "Si no solicitaste este restablecimiento, ignora este mensaje."
+  },
+  fr: {
+    subject: "Réinitialisez votre mot de passe sur Grand Fantasia Royal",
+    heading: "Réinitialiser le mot de passe",
+    intro: "Utilisez le lien ci-dessous pour créer un nouveau mot de passe.",
+    cta: "Réinitialiser le mot de passe",
+    ignore: "Si vous n'avez pas demandé cette réinitialisation, ignorez ce message."
+  }
+};
+
+function buildPasswordResetEmail(resetLink: string, lang: SupportedLanguage) {
+  const texts = PASSWORD_RESET_TEXTS[lang];
+
+  return {
+    subject: texts.subject,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+        <h1 style="margin: 0 0 16px;">${texts.heading}</h1>
+        <p>${texts.intro}</p>
+        <p><a href="${resetLink}">${texts.cta}</a></p>
+        <p>${texts.ignore}</p>
+      </div>
+    `,
+    text: `${texts.cta}: ${resetLink}\n\n${texts.ignore}`
+  };
+}
 
 export class TimeoutResend extends Resend {
   constructor(key: string, private readonly timeoutMs: number) {
@@ -216,31 +273,26 @@ export class EmailService {
     }
   }
 
-  async sendPasswordResetEmail(email: string, resetLink: string) {
+  async sendPasswordResetEmail(email: string, resetLink: string, lang: SupportedLanguage = "pt-BR") {
     assertEmailProviderAllowed();
 
     if (env.EMAIL_PROVIDER === "console") {
       console.info("[dev-email] Password reset email", {
         to: email,
-        resetLink
+        resetLink,
+        lang
       });
       return;
     }
 
     try {
+      const message = buildPasswordResetEmail(resetLink, lang);
       const result = await this.getResendClient().emails.send({
         from: env.EMAIL_FROM,
         to: email,
-        subject: "Redefina sua senha no Grand Fantasia Royal",
-        html: `
-          <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
-            <h1 style="margin: 0 0 16px;">Redefina sua senha</h1>
-            <p>Use o link abaixo para criar uma nova senha.</p>
-            <p><a href="${resetLink}">Redefinir senha</a></p>
-            <p>Se voce nao solicitou a redefinicao, ignore esta mensagem.</p>
-          </div>
-        `,
-        text: `Use o link para redefinir sua senha: ${resetLink}\n\nSe voce nao solicitou a redefinicao, ignore esta mensagem.`
+        subject: message.subject,
+        html: message.html,
+        text: message.text
       });
 
       if (result.error) {

@@ -192,6 +192,8 @@ const enUS: Translations = {
     submitting: 'Resetting...',
     backToLogin: 'Back to login',
     invalidToken: 'Invalid or expired token.',
+    passwordInvalid: 'Password does not meet the security requirements.',
+    genericError: 'We could not reset your password. Please try again.',
   },
 
   panel: {
