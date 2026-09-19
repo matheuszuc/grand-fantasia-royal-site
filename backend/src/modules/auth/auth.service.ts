@@ -957,7 +957,7 @@ export class AuthService {
       throw new AppError(401, "UNAUTHORIZED", "Não autorizado.");
     }
 
-    const csrfToken = csrfService.generateToken();
+    const csrfToken = csrfService.deriveTokenForSession(parsedCookie.data.sessionToken);
     await sessionsService.setCsrfTokenHash(session.id, csrfService.hashToken(csrfToken));
     await sessionsService.touch(session.id);
 
