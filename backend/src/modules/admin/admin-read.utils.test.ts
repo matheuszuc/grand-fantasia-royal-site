@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   endOfUtcDay,
+  getGameDeliverySource,
+  getGameDeliverySourceFilter,
   getPagination,
   getSaoPauloMonthRange,
   maskIpAddress,
@@ -62,5 +64,22 @@ test("schemas administrativos convertem filtros sem aceitar parametros extras", 
     adminGameDeliveriesQuerySchema.parse({ source: "daily_login" }).source,
     "daily_login"
   );
+  assert.equal(
+    adminGameDeliveriesQuerySchema.parse({ source: "battle_pass" }).source,
+    "battle_pass"
+  );
   assert.equal(adminUsersQuerySchema.safeParse({ unknown: "value" }).success, false);
+});
+
+test("filtro e identificacao de entregas do Passe usam a relacao do claim", () => {
+  assert.deepEqual(getGameDeliverySourceFilter("battle_pass"), {
+    battlePassClaims: { some: {} }
+  });
+  assert.equal(getGameDeliverySource({
+    battlePassClaims: [{ level: 2, track: "FREE" }],
+    idempotencyKey: "game-battle-pass:season:s1:level:2:track:FREE:user:u1",
+    rewardTierClaimId: null,
+    orderId: null,
+    type: "BATTLE_PASS"
+  }), "battle_pass");
 });

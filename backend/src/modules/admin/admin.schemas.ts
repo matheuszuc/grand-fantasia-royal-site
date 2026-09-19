@@ -47,7 +47,7 @@ export const adminGameDeliveriesQuerySchema = z.object({
   ...paginationFields,
   status: optionalText,
   type: optionalText,
-  source: z.enum(["daily_login", "reward_scale", "credit_purchase"]).optional(),
+  source: z.enum(["daily_login", "battle_pass", "reward_scale", "credit_purchase"]).optional(),
   itemId: z.coerce.number().int().positive().optional(),
   gameLogin: optionalText,
   dateFrom: optionalDate,

@@ -26,6 +26,8 @@ import {
 } from "./admin.schemas.js";
 import {
   endOfUtcDay,
+  getGameDeliverySource,
+  getGameDeliverySourceFilter,
   getPagination,
   getSaoPauloMonthRange,
   maskIpAddress,
@@ -377,9 +379,7 @@ export async function getAdminGameDeliveriesController(
   const where: Prisma.GameDeliveryWhereInput = {
     ...(query.status ? { status: query.status } : {}),
     ...(query.type ? { type: query.type } : {}),
-    ...(query.source === "daily_login" ? { idempotencyKey: { startsWith: "game-daily-login:" } } : {}),
-    ...(query.source === "reward_scale" ? { rewardTierClaimId: { not: null } } : {}),
-    ...(query.source === "credit_purchase" ? { orderId: { not: null }, type: "CREDIT_AP" } : {}),
+    ...getGameDeliverySourceFilter(query.source),
     ...(query.itemId ? { itemId: query.itemId } : {}),
     ...(query.gameLogin ? {
       gfAccountName: { contains: query.gameLogin, mode: "insensitive" }
@@ -398,6 +398,10 @@ export async function getAdminGameDeliveriesController(
       where,
       orderBy: { createdAt: "desc" },
       include: {
+        battlePassClaims: {
+          select: { level: true, track: true },
+          take: 1
+        },
         user: { select: { email: true, name: true } }
       }
     })
@@ -409,15 +413,11 @@ export async function getAdminGameDeliveriesController(
       userName: d.user.name,
       userEmail: d.user.email,
       type: d.type,
-      source: d.idempotencyKey.startsWith("game-daily-login:")
-        ? "daily_login"
-        : d.rewardTierClaimId
-          ? "reward_scale"
-          : d.orderId
-            ? "credit_purchase"
-            : d.type.toLowerCase(),
+      source: getGameDeliverySource(d),
       status: d.status,
       rewardTierCode: d.rewardTierCode ?? null,
+      battlePassLevel: d.battlePassClaims[0]?.level ?? null,
+      battlePassTrack: d.battlePassClaims[0]?.track ?? null,
       gameLogin: d.gfAccountName ?? null,
       itemId: d.itemId ?? null,
       quantity: d.itemQuantity ?? d.apAmount ?? null,
