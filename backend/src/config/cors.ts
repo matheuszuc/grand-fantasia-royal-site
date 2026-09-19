@@ -3,13 +3,14 @@ import type { FastifyCorsOptions } from "@fastify/cors";
 import { env, isDevelopment } from "./env.js";
 
 const developmentOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
+const officialFrontendOrigins = ["https://gfroyal.com", "https://www.gfroyal.com"];
 
 function getOrigin(value: string) {
   return new URL(value).origin;
 }
 
 function getAllowedOrigins() {
-  const origins = new Set<string>();
+  const origins = new Set<string>(officialFrontendOrigins);
 
   origins.add(getOrigin(env.FRONTEND_URL));
 
