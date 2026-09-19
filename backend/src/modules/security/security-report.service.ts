@@ -450,7 +450,18 @@ export function sanitizeSecurityMetadata(metadata: unknown) {
   const referer = sanitizeUrlMetadata(source.referer);
   if (origin !== undefined) safe.origin = origin;
   if (referer !== undefined) safe.referer = referer;
+  if (typeof source.method === "string") safe.method = source.method.slice(0, 10);
+  const path = sanitizePathMetadata(source.path);
+  if (path !== undefined) safe.path = path;
   return Object.keys(safe).length ? safe : null;
+}
+
+// Mantem apenas o path (sem query string/hash), evitando vazar tokens ou
+// parametros sensiveis que porventura estejam na URL da requisicao.
+function sanitizePathMetadata(value: unknown) {
+  if (value === null) return null;
+  if (typeof value !== "string") return undefined;
+  return value.split(/[?#]/)[0]?.slice(0, 300);
 }
 
 function sanitizeUrlMetadata(value: unknown) {
