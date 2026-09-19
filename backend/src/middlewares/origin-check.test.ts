@@ -30,10 +30,13 @@ test("origin check e CORS compartilham a mesma allowlist", () => {
     // ...e o middleware precisa aceitar exatamente a mesma.
     assert.equal(isRequestOriginAllowed({ origin: secondary }), true);
     assert.equal(isRequestOriginAllowed({ origin: "https://gfroyal.com" }), true);
+    assert.equal(isRequestOriginAllowed({ origin: "https://www.gfroyal.com" }), true);
+    assert.equal(isRequestOriginAllowed({ referer: "https://www.gfroyal.com/" }), true);
     assert.equal(isRequestOriginAllowed({ referer: `${secondary}/dashboard` }), true);
 
     assert.equal(isRequestOriginAllowed({ origin: "https://evil.test" }), false);
     assert.equal(isRequestOriginAllowed({ origin: "https://gfroyal.com.evil.test" }), false);
+    assert.equal(isRequestOriginAllowed({ origin: "https://www.gfroyal.com.evil.test" }), false);
     assert.equal(isRequestOriginAllowed({ referer: "https://evil.test/dashboard" }), false);
     // Sem Origin nem Referer nao ha o que liberar.
     assert.equal(isRequestOriginAllowed({}), false);
