@@ -914,7 +914,8 @@ export class AuthService {
         userId: session.user.id,
         eventType: "CSRF_FAILED",
         ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent
+        userAgent: requestInfo.userAgent,
+        metadata: { reasonCode: csrfToken ? "CSRF_MISMATCH" : "CSRF_TOKEN_MISSING", path: "/auth/logout", method: "POST" }
       });
       throw new AppError(403, "CSRF_FAILED", "Requisição não autorizada.");
     }
