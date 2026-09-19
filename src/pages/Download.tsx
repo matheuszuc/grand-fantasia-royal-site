@@ -26,7 +26,7 @@ export default function Download() {
               <a className="download-mirror" href={href} key={href} rel="noopener noreferrer" target="_blank">
                 <RoyalIcon name="download" size="lg" />
                 <span>
-                  <strong>{t.downloadPage.mirrorLabel} {index + 1}</strong>
+                  <strong>{t.downloadPage.linkLabel} {index + 1}</strong>
                   <small>{t.downloadPage.provider}</small>
                 </span>
               </a>

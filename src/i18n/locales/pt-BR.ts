@@ -5,7 +5,7 @@ export type Translations = {
     dashboard: string; discord: string
   }
   downloadPage: {
-    kicker: string; title: string; description: string; mirrorLabel: string
+    kicker: string; title: string; description: string; linkLabel: string
     provider: string; note: string; support: string; stepsLabel: string; steps: string[]
   }
   hallOfFame: {
@@ -266,9 +266,9 @@ const ptBR: Translations = {
     kicker: 'Cliente do servidor',
     title: 'Baixar Grand Fantasia Royal',
     description: 'Escolha um dos servidores abaixo para baixar o jogo.',
-    mirrorLabel: 'Espelho',
+    linkLabel: 'Link',
     provider: 'Google Drive',
-    note: 'Se um dos links estiver indisponível ou lento, utilize outro espelho.',
+    note: 'Se um dos links estiver indisponível ou lento, utilize outro link.',
     support: 'Suporte no Discord',
     stepsLabel: 'Instruções de instalação',
     steps: [
@@ -853,7 +853,8 @@ const ptBR: Translations = {
     discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Conta do jogo vinculada', gameLoginLabel: 'gameLogin',
     nextPage: 'Proxima pagina', previousPage: 'Pagina anterior', pageOf: 'Pagina {page} de {total}', closeLabel: 'Fechar',
     providerLabel: 'Provedor', dateFromLabel: 'Data inicial', dateToLabel: 'Data final', externalIdLabel: 'ID externo',
-    originLabel: 'Origem', itemIdLabel: 'Item ID', quantityLabel: 'Quantidade', dailyLoginOrigin: 'Login Diario', rewardScaleOrigin: 'Escala de Recompensas',
+    originLabel: 'Origem', itemIdLabel: 'Item ID', quantityLabel: 'Quantidade', dailyLoginOrigin: 'Login Diario', battlePassOrigin: 'Passe de Batalha', rewardScaleOrigin: 'Escala de Recompensas',
+    battlePassLevelLabel: 'Nivel do Passe', battlePassTrackLabel: 'Trilha do Passe', battlePassFreeTrack: 'Gratuita', battlePassPremiumTrack: 'Premium',
     targetLabel: 'Alvo', ipLabel: 'IP', detailsLabel: 'Detalhes seguros', previousMonthLabel: 'Mes anterior', purchaseOrigin: 'Compra de Royal Coin',
   },
 

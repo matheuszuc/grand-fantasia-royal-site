@@ -59,6 +59,8 @@ export type AdminGameDelivery = {
   source: string
   status: string
   rewardTierCode: string | null
+  battlePassLevel: number | null
+  battlePassTrack: 'FREE' | 'PREMIUM' | null
   gameLogin: string | null
   itemId: number | null
   quantity: number | null

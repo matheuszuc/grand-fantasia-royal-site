@@ -17,9 +17,9 @@ const fr: Translations = {
     kicker: 'Client du serveur',
     title: 'Télécharger Grand Fantasia Royal',
     description: 'Choisissez l’un des serveurs ci-dessous pour télécharger le jeu.',
-    mirrorLabel: 'Miroir',
+    linkLabel: 'Lien',
     provider: 'Google Drive',
-    note: 'Si l’un des liens est indisponible ou lent, utilisez un autre miroir.',
+    note: 'Si l’un des liens est indisponible ou lent, utilisez un autre lien.',
     support: 'Assistance sur Discord',
     stepsLabel: 'Instructions d’installation',
     steps: [
@@ -619,7 +619,8 @@ const fr: Translations = {
     userSearchPlaceholder: 'Nom, e-mail ou gameLogin', orderSearchPlaceholder: 'Commande, nom ou e-mail', discordLinkedLabel: 'Discord connecte', gameLinkedLabel: 'Compte de jeu lie', gameLoginLabel: 'gameLogin',
     nextPage: 'Page suivante', previousPage: 'Page precedente', pageOf: 'Page {page} sur {total}', closeLabel: 'Fermer',
     providerLabel: 'Fournisseur', dateFromLabel: 'Date de debut', dateToLabel: 'Date de fin', externalIdLabel: 'ID externe',
-    originLabel: 'Origine', itemIdLabel: 'Item ID', quantityLabel: 'Quantite', dailyLoginOrigin: 'Connexion quotidienne', rewardScaleOrigin: 'Echelle de recompenses',
+    originLabel: 'Origine', itemIdLabel: 'Item ID', quantityLabel: 'Quantite', dailyLoginOrigin: 'Connexion quotidienne', battlePassOrigin: 'Passe de combat', rewardScaleOrigin: 'Echelle de recompenses',
+    battlePassLevelLabel: 'Niveau du Passe', battlePassTrackLabel: 'Voie du Passe', battlePassFreeTrack: 'Gratuite', battlePassPremiumTrack: 'Premium',
     targetLabel: 'Cible', ipLabel: 'IP', detailsLabel: 'Details securises', previousMonthLabel: 'Mois precedent', purchaseOrigin: 'Achat de Royal Coin',
   },
 

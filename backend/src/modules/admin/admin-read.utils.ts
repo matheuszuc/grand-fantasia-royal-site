@@ -1,4 +1,30 @@
+import type { Prisma } from "@prisma/client";
+
 const SENSITIVE_KEY_PATTERN = /password|secret|token|confirmationcode|apikey|cookie|authorization|hash/i;
+
+export type AdminGameDeliverySource = "daily_login" | "battle_pass" | "reward_scale" | "credit_purchase";
+
+export function getGameDeliverySourceFilter(source?: AdminGameDeliverySource): Prisma.GameDeliveryWhereInput {
+  if (source === "daily_login") return { idempotencyKey: { startsWith: "game-daily-login:" } };
+  if (source === "battle_pass") return { battlePassClaims: { some: {} } };
+  if (source === "reward_scale") return { rewardTierClaimId: { not: null } };
+  if (source === "credit_purchase") return { orderId: { not: null }, type: "CREDIT_AP" };
+  return {};
+}
+
+export function getGameDeliverySource(delivery: {
+  battlePassClaims: unknown[];
+  idempotencyKey: string;
+  rewardTierClaimId: string | null;
+  orderId: string | null;
+  type: string;
+}) {
+  if (delivery.battlePassClaims.length > 0) return "battle_pass";
+  if (delivery.idempotencyKey.startsWith("game-daily-login:")) return "daily_login";
+  if (delivery.rewardTierClaimId) return "reward_scale";
+  if (delivery.orderId) return "credit_purchase";
+  return delivery.type.toLowerCase();
+}
 
 export function getPagination(page: number, pageSize: number) {
   return {
