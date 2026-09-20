@@ -13,7 +13,6 @@ import {
   adminBattlePassRoutes
 } from "./modules/battle-pass/admin-battle-pass.routes.js";
 import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
-import { missionWebhookRoutes } from "./modules/battle-pass/mission-webhook.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordContentPublicRoutes, discordContentWebhookRoutes } from "./modules/discord-content/discord-content.routes.js";
@@ -101,13 +100,6 @@ export async function buildApp() {
     prefix: "/api/daily-login"
   });
   await app.register(battlePassRoutes, {
-    prefix: "/api/battle-pass"
-  });
-  // OBSOLETO: webhook do antigo gf-mission-watcher (processo externo que nao existe
-  // mais). Substituido pelo cron de polling de mission-state-cron.service.ts. Manter
-  // registrado apenas ate o novo mecanismo ser validado em producao; depois remover
-  // junto com os arquivos mission-webhook.*.
-  await app.register(missionWebhookRoutes, {
     prefix: "/api/battle-pass"
   });
   await app.register(discordIntegrationRoutes, {

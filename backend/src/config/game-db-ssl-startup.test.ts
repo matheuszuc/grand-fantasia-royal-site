@@ -24,7 +24,6 @@ function startup(overrides: Record<string, string | undefined> = {}, listen = fa
       RECAPTCHA_ENABLED: "true", RECAPTCHA_SECRET_KEY: "test-only",
       ADMIN_RESET_CONFIRMATION_CODE: "test-reset-code-123456789!",
       ADMIN_HIGH_VALUE_CONFIRMATION_CODE: "test-high-value-code-123456789!",
-      BATTLE_PASS_WEBHOOK_SECRET: "test-webhook-secret-123456789",
       DISCORD_CONTENT_WEBHOOK_SECRET: "test-discord-secret-123456789",
       PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: "a".repeat(43),
       WOOVI_APP_ID: "test-app", WOOVI_WEBHOOK_PUBLIC_KEY: "test-public-key",
