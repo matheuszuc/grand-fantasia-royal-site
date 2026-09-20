@@ -13,7 +13,6 @@ import {
   resetRateLimitsForTests
 } from "./rate-limit.js";
 import { securityEventsService } from "./security-events.service.js";
-import { isReceivedAtWithinWindow } from "../battle-pass/mission-webhook.service.js";
 import { readChallengePayload } from "./recaptcha-fallback.service.js";
 import { encryptSensitiveJson } from "./pending-game-account-crypto.js";
 import { getIdleCutoff } from "../sessions/sessions.repository.js";
@@ -79,23 +78,6 @@ test("HMAC de eventos de seguranca nao deriva de DATABASE_URL", () => {
     env.SECURITY_EVENT_HMAC_KEY = previousKey;
     env.DATABASE_URL = previousUrl;
   }
-});
-
-// Item 13 — receivedAt precisa estar preso ao relogio do servidor, para que a
-// posse do segredo do webhook nao permita preencher uma temporada inteira de uma
-// vez variando o discriminador de dedup.
-test("webhook de missao recusa receivedAt fora da janela de tolerancia", () => {
-  const now = Date.UTC(2026, 8, 8, 12, 0, 0);
-  const skewMs = 10 * 60 * 1000;
-
-  assert.equal(isReceivedAtWithinWindow(new Date(now).toISOString(), now, skewMs), true);
-  assert.equal(isReceivedAtWithinWindow(new Date(now - 5 * 60_000).toISOString(), now, skewMs), true);
-  // Backfill de uma temporada inteira e exatamente o cenario abusivo.
-  assert.equal(isReceivedAtWithinWindow(new Date(now - 30 * 86_400_000).toISOString(), now, skewMs), false);
-  assert.equal(isReceivedAtWithinWindow(new Date(now + 60 * 60_000).toISOString(), now, skewMs), false);
-  // Ausente ou nao-parseavel mantem o comportamento anterior (nao e ataque).
-  assert.equal(isReceivedAtWithinWindow(undefined, now, skewMs), true);
-  assert.equal(isReceivedAtWithinWindow("2026/09/08 09:00:00 horario do jogo", now, skewMs), true);
 });
 
 // Item 17 — o payload do desafio de reCAPTCHA (verificador Argon2id + e-mail)

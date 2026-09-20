@@ -49,9 +49,6 @@ const envSchema = z.object({
   // absolutos, encurtando a vida util de um cookie vazado.
   SESSION_IDLE_TIMEOUT_HOURS: z.coerce.number().int().positive().default(48),
   SECURITY_EVENT_HMAC_KEY: z.string().min(32).optional(),
-  // Tolerancia entre receivedAt (ISO gerado pelo watcher de missoes) e o relogio
-  // do backend. Ver mission-webhook.service.ts.
-  BATTLE_PASS_MISSION_MAX_SKEW_MINUTES: z.coerce.number().int().positive().default(10),
   DISCORD_CLIENT_ID: z.string().min(1).optional(),
   DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   DISCORD_REDIRECT_URI: z.string().url().optional(),
@@ -125,11 +122,6 @@ const envSchema = z.object({
   // Controla somente novas compras/visibilidade da trilha Premium. Entitlements
   // ACTIVE continuam visiveis e resgataveis mesmo quando a venda esta desligada.
   BATTLE_PASS_PREMIUM_ENABLED: booleanStringSchema.default(true),
-  // Segredo compartilhado com o watcher externo de missoes (processo separado que roda
-  // na VPS do jogo e faz POST em /api/battle-pass/mission-completed). Comparado com
-  // timing-safe equal contra o header Authorization: Bearer <secret>. Em dev pode ficar
-  // ausente (endpoint responde 503 SERVICE_UNAVAILABLE); em prod e obrigatorio.
-  BATTLE_PASS_WEBHOOK_SECRET: z.string().min(16).optional(),
   DISCORD_CONTENT_WEBHOOK_SECRET: z.string().min(16).optional(),
   // Cron de vitorias de Arena: intervalo entre execucoes. Expressao node-cron.
   // Padrao a cada 10 minutos. Se vazio, o cron nao e registrado.
@@ -335,11 +327,6 @@ if (isProduction) {
     productionErrors.push("ADMIN_HIGH_VALUE_CONFIRMATION_CODE must differ from ADMIN_RESET_CONFIRMATION_CODE");
   }
 
-  // Webhook do watcher externo de missoes: se o secret nao estiver definido em prod,
-  // o endpoint fecha para todo mundo (503) e o watcher nunca consegue entregar eventos.
-  if (!env.BATTLE_PASS_WEBHOOK_SECRET) {
-    productionErrors.push("BATTLE_PASS_WEBHOOK_SECRET is required in production");
-  }
   if (!env.DISCORD_CONTENT_WEBHOOK_SECRET) {
     productionErrors.push("DISCORD_CONTENT_WEBHOOK_SECRET is required in production");
   }

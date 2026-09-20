@@ -23,9 +23,9 @@ export class CsrfService {
       .digest("base64url");
   }
 
-  // Comparacao em tempo constante, mesmo padrao ja usado em oauth-state.ts e
-  // mission-webhook.service.ts. Os dois lados sao digests hex de tamanho fixo,
-  // mas o `===` anterior era o unico ponto do codebase que divergia do padrao.
+  // Comparacao em tempo constante, mesmo padrao ja usado em oauth-state.ts.
+  // Os dois lados sao digests hex de tamanho fixo, mas o `===` anterior era o
+  // unico ponto do codebase que divergia do padrao.
   verifyToken(token: string | undefined, expectedHash: string | null) {
     if (!token || !expectedHash) {
       return false;

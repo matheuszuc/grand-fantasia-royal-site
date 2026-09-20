@@ -5,7 +5,7 @@
 - O vinculo e preservado desde o cadastro, mas contagens, detalhes administrativos e snapshots consideram apenas convidados com `User.status = active`. Contas pendentes passam a aparecer automaticamente assim que o fluxo de confirmacao as ativa; nao ha reprocessamento nem alteracao no registro de convite.
 - O cron roda por padrao as 00:05 em `America/Sao_Paulo` e fecha o dia anterior.
 - XP e Gold sao somados entre todos os personagens ativos da conta. Aumento contra o snapshot do dia anterior conta como atividade.
-- Missoes do `mission-webhook` geram eventos deduplicados de atividade mesmo quando o Passe de Batalha nao concede XP.
+- Missoes concluidas (detectadas via polling em `mission-state-cron.service.ts`) geram eventos deduplicados de atividade mesmo quando o Passe de Batalha nao concede XP.
 - Cinco dias consecutivos marcam o convite como validado. Um dia inativo ou uma lacuna de snapshots zera o streak; a validacao ja atingida e permanente.
 - Nenhuma recompensa, entrega ou notificacao e automatica.
 

@@ -9,7 +9,7 @@ const SEASON_ID = "00000000-0000-0000-0000-0000000000bb";
 
 // Prisma Client v6 model delegates sao Proxies lazily-bound, entao atribuicao
 // direta de propriedade (nao mock.method) e o jeito que funciona para stub-and-
-// restore neste codebase (ver mission-webhook.routes.test.ts / arena-wins.service.test.ts).
+// restore neste codebase (ver arena-wins.service.test.ts).
 function stubPrismaMethod<T extends object, K extends keyof T>(target: T, method: K, impl: T[K]) {
   const original = target[method];
   target[method] = impl;
