@@ -7,9 +7,12 @@ import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.
 import { adminWriteRateLimit, rankingRateLimit } from "../security/rate-limit.js";
 import {
   getAdminChampionsController,
+  getAdminRankingSnapshotController,
+  getAdminRankingSnapshotsController,
   getAdminRankingHistoryController,
   getMonthlyMvpRankingController,
   getMvpRankingController,
+  postAdminRankingSnapshotController,
   postAdminSnapshotRankingController
 } from "./ranking.controller.js";
 
@@ -63,5 +66,31 @@ export async function adminRankingRoutes(app: FastifyInstance) {
     "/history",
     { preHandler: [requireAdminToolAuth("ranking_reset")] },
     getAdminRankingHistoryController
+  );
+
+  // Fotografias privadas para acompanhamento administrativo. Compartilham o escopo
+  // administrativo do ranking, mas nunca executam o reset nem alteram baselines.
+  app.post(
+    "/admin-snapshots",
+    {
+      preHandler: [
+        requireAdminToolAuth("ranking_reset"),
+        adminWriteRateLimit,
+        requireJsonContentType
+      ]
+    },
+    postAdminRankingSnapshotController
+  );
+
+  app.get(
+    "/admin-snapshots",
+    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    getAdminRankingSnapshotsController
+  );
+
+  app.get(
+    "/admin-snapshots/:id",
+    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    getAdminRankingSnapshotController
   );
 }

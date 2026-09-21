@@ -13,6 +13,13 @@ const snapshotRankingBodySchema = z
   })
   .strict();
 
+const adminSnapshotListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20)
+}).strict();
+
+const adminSnapshotParamsSchema = z.object({ id: z.string().uuid() }).strict();
+
 function getSearchParam(query: unknown) {
   if (!query || typeof query !== "object" || !("search" in query)) {
     return undefined;
@@ -97,4 +104,19 @@ export async function postAdminSnapshotRankingController(
 
 export async function getAdminRankingHistoryController(_request: FastifyRequest, reply: FastifyReply) {
   reply.send({ seasons: await rankingSeasonService.getHistory() });
+}
+
+export async function postAdminRankingSnapshotController(request: FastifyRequest, reply: FastifyReply) {
+  const snapshot = await rankingSeasonService.captureAdminSnapshot({ initiatedBy: request.adminActor?.userId });
+  reply.status(201).send({ snapshot });
+}
+
+export async function getAdminRankingSnapshotsController(request: FastifyRequest, reply: FastifyReply) {
+  const query = adminSnapshotListQuerySchema.parse(request.query ?? {});
+  reply.send(await rankingSeasonService.listAdminSnapshots(query.page, query.pageSize));
+}
+
+export async function getAdminRankingSnapshotController(request: FastifyRequest, reply: FastifyReply) {
+  const { id } = adminSnapshotParamsSchema.parse(request.params ?? {});
+  reply.send({ snapshot: await rankingSeasonService.getAdminSnapshot(id) });
 }
