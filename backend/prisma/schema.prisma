@@ -1260,3 +1260,17 @@ model RankingSeasonHistory {
   @@index([savedAt])
   @@map("ranking_season_history")
 }
+
+// Fotografia administrativa e privada do ranking atual. Nao encerra a season,
+// nao altera baselines e nao e consumida pelo Hall da Fama publico.
+model RankingAdminSnapshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  capturedAt      DateTime @default(now()) @map("captured_at")
+  capturedBy      String?  @map("captured_by")
+  seasonStartedAt DateTime? @map("season_started_at")
+  playerCount     Int      @map("player_count")
+  ranking         Json     @db.JsonB
+
+  @@index([capturedAt])
+  @@map("ranking_admin_snapshots")
+}
