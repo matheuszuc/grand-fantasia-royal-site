@@ -29,7 +29,7 @@ function stubDelegate<T extends object>(
   return mocked;
 }
 
-test("registration sends a code; immediate resend preserves it and reports remaining seconds; expiry sends again", async (t) => {
+test("registration sends a code; immediate resend preserves it with a generic response; expiry sends again", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-09-09T12:00:00Z") });
   const previous = env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS;
   env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS = 60;
@@ -60,8 +60,9 @@ test("registration sends a code; immediate resend preserves it and reports remai
     assert.equal(tokens[0]!.codeHash, tokenService.hashToken(firstCode));
     t.mock.timers.tick(15_000);
     const blocked = await authService.resendVerification({ email: user.email }, {});
-    assert.equal(blocked.retryAfterSeconds, 45);
-    assert.match(blocked.message, /Aguarde 45s/);
+    assert.equal(blocked.code, "PENDING_VERIFICATION", "cooldown must not reveal a pending account");
+    assert.equal(blocked.retryAfterSeconds, 60);
+    assert.doesNotMatch(blocked.message, /Aguarde/);
     assert.equal(send.mock.callCount(), 1);
     assert.equal(invalidate.mock.callCount(), 1, "cooldown must not invalidate the original code");
     t.mock.timers.tick(45_000);

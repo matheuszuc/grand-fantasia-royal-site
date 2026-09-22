@@ -139,6 +139,14 @@ const forgotPasswordGenericResponse: SuccessResponse = {
   message: "Se este e-mail existir, enviaremos instruções para redefinir sua senha."
 };
 
+function existingEmailRegistrationResult(): PendingVerificationResult {
+  return {
+    pendingVerification: true,
+    code: "PENDING_VERIFICATION",
+    retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
+  };
+}
+
 function getSafeUser(user: User): AuthenticatedUser {
   return {
     id: user.id,
@@ -303,7 +311,9 @@ export class AuthService {
         return this.resumePendingRegistration(existingUser, requestInfo);
       }
 
-      throw new AppError(409, "EMAIL_ALREADY_EXISTS", "Não foi possível criar a conta.");
+      // E-mail ja cadastrado: responde igual a um cadastro pendente para nao
+      // confirmar publicamente que o e-mail existe (anti-enumeracao).
+      return existingEmailRegistrationResult();
     }
 
     if (existingGameAccount) {
@@ -360,7 +370,7 @@ export class AuthService {
       prisma.gameAccount.findUnique({ where: { gameLogin } }),
       prisma.pendingGameAccount.findUnique({ where: { gameLogin } })
     ]);
-    if (user) return new AppError(409, "EMAIL_ALREADY_EXISTS", "Não foi possível criar a conta.");
+    if (user) return new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
     if (linked) return new AppError(409, "GAME_LOGIN_LINKED", "Não foi possível criar a conta.");
     if (pending) return new AppError(409, "GAME_LOGIN_PENDING", "Não foi possível criar a conta.");
     return new AppError(409, "CONFLICT", "Não foi possível criar a conta.");
@@ -453,13 +463,8 @@ export class AuthService {
           : "verification email resend blocked by cooldown",
         emailNormalized
       );
-      return {
-        ...emailVerificationGenericResponse,
-        retryAfterSeconds: delivery.retryAfterSeconds,
-        code: delivery.sent ? "PENDING_VERIFICATION" : "RATE_LIMITED",
-        message: delivery.sent ? emailVerificationGenericResponse.message
-          : `Aguarde ${delivery.retryAfterSeconds}s para reenviar. Você pode confirmar com o código já recebido.`
-      };
+      // Cooldown ativo nao altera a resposta: um codigo/mensagem proprio revelaria
+      // que o e-mail pertence a uma conta pendente.
     } else {
       // No pending user (not found, already verified, or blocked). Response stays
       // generic so the caller cannot tell whether the e-mail exists.

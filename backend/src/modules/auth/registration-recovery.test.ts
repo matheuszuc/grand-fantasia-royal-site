@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { Prisma, type User } from "@prisma/client";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { emailService } from "../email/email.service.js";
@@ -96,7 +97,7 @@ test("pending account without a usable token gets a fresh verification attempt",
   assert.ok(tokenWhere.expiresAt.gt instanceof Date);
 });
 
-test("an active e-mail remains a generic public conflict", async (t) => {
+test("an existing active e-mail is indistinguishable from a pending registration", async (t) => {
   mockRegistrationBase(t);
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => ({
     ...pendingUser,
@@ -106,26 +107,26 @@ test("an active e-mail remains a generic public conflict", async (t) => {
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
   stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => null);
 
-  await assert.rejects(() => authService.register(input, {}), (error: unknown) => {
-    assert.ok(error instanceof AppError);
-    assert.equal(error.code, "EMAIL_ALREADY_EXISTS");
-    assert.equal(error.message, "Não foi possível criar a conta.");
-    return true;
+  const result = await authService.register(input, {});
+  assert.deepEqual(result, {
+    pendingVerification: true,
+    code: "PENDING_VERIFICATION",
+    retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
   });
 });
 
-test("pending account with a different password stays a safe e-mail conflict", async (t) => {
+test("pending account with a different password gets the same generic pending response", async (t) => {
   mockRegistrationBase(t);
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => pendingUser);
   t.mock.method(passwordService, "verifyPassword", async () => false);
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
   stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer" }));
 
-  await assert.rejects(() => authService.register(input, {}), (error: unknown) => {
-    assert.ok(error instanceof AppError);
-    assert.equal(error.code, "EMAIL_ALREADY_EXISTS");
-    assert.equal(error.message, "Não foi possível criar a conta.");
-    return true;
+  const result = await authService.register(input, {});
+  assert.deepEqual(result, {
+    pendingVerification: true,
+    code: "PENDING_VERIFICATION",
+    retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
   });
 });
 
@@ -155,7 +156,7 @@ test("Prisma P2002 is converted to a coherent conflict instead of 500", async (t
     throw new Prisma.PrismaClientKnownRequestError("unique collision", { code: "P2002", clientVersion: "test" });
   });
 
-  await assert.rejects(() => authService.register(input, {}), (error: unknown) => error instanceof AppError && error.code === "EMAIL_ALREADY_EXISTS");
+  await assert.rejects(() => authService.register(input, {}), (error: unknown) => error instanceof AppError && error.code === "CONFLICT");
 });
 
 test("failed e-mail delivery invalidates the created token so cooldown cannot trap the user", async (t) => {
