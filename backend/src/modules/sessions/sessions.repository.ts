@@ -93,6 +93,20 @@ export class SessionsRepository {
     });
   }
 
+  revokeActiveByUserIdExceptSession(userId: string, exceptSessionId: string, reason: string) {
+    return prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        id: { not: exceptSessionId }
+      },
+      data: {
+        revokedAt: new Date(),
+        revokedReason: reason
+      }
+    });
+  }
+
   revokeExpired(now = new Date(), reason = "expired") {
     return prisma.session.updateMany({
       where: {

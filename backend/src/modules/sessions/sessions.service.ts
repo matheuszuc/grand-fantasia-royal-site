@@ -60,6 +60,13 @@ export class SessionsService {
     return sessionsRepository.revokeActiveByUserId(userId, reason);
   }
 
+  // Used on sensitive account-configuration changes (e.g. linking/unlinking
+  // Discord) so any other leaked/stale session dies immediately, without
+  // logging out the session that just performed the change.
+  revokeOtherSessionsForUser(userId: string, exceptSessionId: string, reason: string) {
+    return sessionsRepository.revokeActiveByUserIdExceptSession(userId, exceptSessionId, reason);
+  }
+
   cleanupExpiredSessions(now = new Date()) {
     return sessionsRepository.revokeExpired(now, "expired");
   }

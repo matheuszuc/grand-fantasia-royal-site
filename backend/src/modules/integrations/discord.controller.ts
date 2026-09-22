@@ -15,6 +15,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
+import { sessionsService } from "../sessions/sessions.service.js";
 import { discordCallbackQuerySchema, discordConnectQuerySchema } from "./discord.schemas.js";
 import { discordIntegrationService } from "./discord.service.js";
 import { createOauthState, verifyOauthState } from "./oauth-state.js";
@@ -38,6 +39,18 @@ async function getVerifiedUser(request: FastifyRequest) {
   await authService.requireVerifiedUser(user, getRequestInfo(request));
 
   return user;
+}
+
+// Linking/unlinking Discord is a sensitive account-configuration change, so any
+// other active session (e.g. a stale/leaked token) is revoked, mirroring the
+// session rotation already done on password change. The session that just
+// performed the change is kept alive.
+async function revokeOtherSessionsAfterDiscordChange(request: FastifyRequest, userId: string, reason: string) {
+  const session = await sessionsService.findValidSession(request.cookies[sessionCookieName] ?? "");
+  if (!session) {
+    return;
+  }
+  await sessionsService.revokeOtherSessionsForUser(userId, session.id, reason);
 }
 
 function frontendResultUrl(result: string, returnTo: "integrations" | "daily-login" | "battle-pass" | "register") {
@@ -188,6 +201,7 @@ export async function getDiscordCallbackController(request: FastifyRequest, repl
 
     const profile = await discordIntegrationService.exchangeCode(query.code);
     await discordIntegrationService.link(user.id, profile);
+    await revokeOtherSessionsAfterDiscordChange(request, user.id, "discord_linked");
     reply.redirect(frontendResultUrl("connected", returnTo));
   } catch (error) {
     const code = error instanceof AppError ? error.code : "DISCORD_OAUTH_FAILED";
@@ -201,5 +215,7 @@ export async function deleteDiscordConnectionController(
   reply: FastifyReply
 ) {
   const user = await getVerifiedUser(request);
-  reply.send(await discordIntegrationService.disconnect(user.id));
+  const result = await discordIntegrationService.disconnect(user.id);
+  await revokeOtherSessionsAfterDiscordChange(request, user.id, "discord_unlinked");
+  reply.send(result);
 }
