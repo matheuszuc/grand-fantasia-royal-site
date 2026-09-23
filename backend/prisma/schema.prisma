@@ -259,6 +259,18 @@ model SecurityEvent {
   @@map("security_events")
 }
 
+// Contadores de rate limit sensiveis (login, cadastro, reset, pagamento, admin) em
+// banco: sobrevivem a reinicios e valem entre instancias. A chave e um HMAC, nunca o
+// e-mail/IP em claro.
+model RateLimitCounter {
+  keyHash   String   @id @map("key_hash")
+  count     Int
+  resetAt   DateTime @map("reset_at")
+
+  @@index([resetAt])
+  @@map("rate_limit_counters")
+}
+
 model SecurityEventWriteBucket {
   eventType   String   @map("event_type")
   ipHash      String   @map("ip_hash")

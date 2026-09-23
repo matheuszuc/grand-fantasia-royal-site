@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 
 import { Prisma, type User } from "@prisma/client";
 
@@ -157,6 +157,11 @@ function getSafeUser(user: User): AuthenticatedUser {
     status: user.status,
     emailVerified: Boolean(user.emailVerifiedAt)
   };
+}
+
+// Vincula um desafio de login a senha vigente: redefinir a senha invalida o desafio.
+function credentialFingerprint(passwordHash: string) {
+  return createHash("sha256").update(`login-challenge:${passwordHash}`, "utf8").digest("hex");
 }
 
 function isBlockedUserStatus(status: string) {
@@ -478,7 +483,15 @@ export class AuthService {
       logResendEvent("verification email resend ignored (generic response)");
     }
 
+    return this.resendVerificationGenericResponse();
+  }
+
+  resendVerificationGenericResponse(): SuccessResponse {
     return { ...emailVerificationGenericResponse, retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS };
+  }
+
+  forgotPasswordGenericResponse(): SuccessResponse {
+    return forgotPasswordGenericResponse;
   }
 
   async verifyEmail(input: unknown, requestInfo: RequestInfo): Promise<SuccessResponse> {
@@ -597,7 +610,7 @@ export class AuthService {
       throw invalidVerificationCodeError;
     }
 
-    const codeHash = tokenService.hashToken(parsedInput.code);
+    const codeHash = tokenService.hashShortCode(parsedInput.code);
 
     if (verificationToken.codeHash !== codeHash) {
       await securityEventsService.record({
@@ -769,8 +782,12 @@ export class AuthService {
     }
 
     // Conta inexistente, bloqueada e suspensa pagam o mesmo custo Argon2id para
-    // nao criar um oraculo temporal de enumeracao.
-    if (isAccountLocked(user)) {
+    // nao criar um oraculo temporal de enumeracao. O bloqueio temporario nao vale
+    // para um IP de onde o proprio usuario ja entrou: senao qualquer pessoa manteria
+    // a vitima trancada errando a senha de proposito.
+    const lockBypassedByKnownIp = isAccountLocked(user)
+      && await sessionsService.isKnownLoginIp(user.id, requestInfo.ip);
+    if (isAccountLocked(user) && !lockBypassedByKnownIp) {
       await passwordService.verifyLoginPassword(undefined, parsedInput.password);
       await securityEventsService.record({
         userId: user.id,
@@ -846,17 +863,44 @@ export class AuthService {
       throw emailNotVerifiedError;
     }
 
-    return this.finalizeLogin(user, requestInfo, parsedInput.rememberMe);
+    if (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && user.role === "ADMIN") {
+      const challenge = await recaptchaFallbackService.createChallenge({
+        email: user.email,
+        score: null,
+        payload: {
+          purpose: "login",
+          userId: user.id,
+          rememberMe: parsedInput.rememberMe,
+          credentialFingerprint: credentialFingerprint(user.passwordHash)
+        },
+        requestInfo
+      });
+      await securityEventsService.record({
+        userId: user.id,
+        eventType: "ADMIN_LOGIN_SECOND_FACTOR_REQUIRED",
+        ip: requestInfo.ip,
+        userAgent: requestInfo.userAgent
+      });
+      return toChallengeResult(challenge);
+    }
+
+    return this.finalizeLogin(user, requestInfo, parsedInput.rememberMe, lockBypassedByKnownIp);
   }
 
   // Issues the session and marks the successful login. Shared by the direct login
   // path and completeLoginFallback.
-  private async finalizeLogin(user: User, requestInfo: RequestInfo, rememberMe = false): Promise<LoginResult> {
+  private async finalizeLogin(
+    user: User,
+    requestInfo: RequestInfo,
+    rememberMe = false,
+    allowLockedFromKnownIp = false
+  ): Promise<LoginResult> {
     const { session, updatedUser } = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
       const current = await tx.user.findUnique({ where: { id: user.id } });
       if (!current || current.passwordHash !== user.passwordHash || isBlockedUserStatus(current.status)
-          || isAccountLocked(current) || (env.EMAIL_REQUIRE_VERIFIED && !current.emailVerifiedAt)) {
+          || (isAccountLocked(current) && !allowLockedFromKnownIp)
+          || (env.EMAIL_REQUIRE_VERIFIED && !current.emailVerifiedAt)) {
         throw invalidCredentialsError;
       }
       if (env.SINGLE_ACTIVE_SESSION) {
@@ -908,7 +952,11 @@ export class AuthService {
       !user ||
       isAccountLocked(user) ||
       isBlockedUserStatus(user.status) ||
-      (env.EMAIL_REQUIRE_VERIFIED && !user.emailVerifiedAt)
+      (env.EMAIL_REQUIRE_VERIFIED && !user.emailVerifiedAt) ||
+      (payload.credentialFingerprint !== undefined
+        && payload.credentialFingerprint !== credentialFingerprint(user.passwordHash)) ||
+      // Um desafio sem vinculo com a senha nao pode concluir o login de um ADMIN.
+      (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && user.role === "ADMIN" && payload.credentialFingerprint === undefined)
     ) {
       throw invalidCredentialsError;
     }
@@ -1102,7 +1150,7 @@ export class AuthService {
     const token = tokenService.generateSecureToken();
     const code = generateVerificationCode(env.EMAIL_VERIFICATION_CODE_LENGTH);
     const tokenHash = tokenService.hashToken(token);
-    const codeHash = tokenService.hashToken(code);
+    const codeHash = tokenService.hashShortCode(code);
 
     await tx.emailVerificationToken.updateMany({
       where: { userId: user.id, usedAt: null }, data: { usedAt: now }

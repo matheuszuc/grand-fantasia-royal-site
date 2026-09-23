@@ -1,13 +1,18 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-import { env, isProduction } from "../../config/env.js";
+import { env, isDevelopment, isProduction } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+
+// Chave efemera para NODE_ENV=test: um ambiente de homologacao rodando como "test"
+// nunca cifra dados reais com uma chave publicada no codigo-fonte.
+const ephemeralTestKey = randomBytes(32);
 
 function encryptionKey() {
   if (!env.PENDING_GAME_ACCOUNT_ENCRYPTION_KEY) {
     if (isProduction) {
       throw new AppError(503, "PASSWORD_SYNC_FAILED", "Cadastro temporariamente indisponivel.");
     }
+    if (!isDevelopment) return ephemeralTestKey;
     return createHash("sha256").update("site-universe-pending-game-account-dev-only").digest();
   }
 

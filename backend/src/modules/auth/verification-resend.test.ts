@@ -58,7 +58,7 @@ test("registration sends a code; immediate resend preserves it with a generic re
     assert.equal(send.mock.callCount(), 1);
     const firstCode = send.mock.calls[0]!.arguments[0]!.verificationCode;
     assert.match(firstCode, /^\d{6,8}$/);
-    assert.equal(tokens[0]!.codeHash, tokenService.hashToken(firstCode));
+    assert.equal(tokens[0]!.codeHash, tokenService.hashShortCode(firstCode));
     t.mock.timers.tick(15_000);
     const blocked = await authService.resendVerification({ email: user.email }, {});
     assert.equal(blocked.code, "PENDING_VERIFICATION", "cooldown must not reveal a pending account");
@@ -71,7 +71,7 @@ test("registration sends a code; immediate resend preserves it with a generic re
     assert.equal(resent.retryAfterSeconds, 60);
     assert.equal(send.mock.callCount(), 2);
     assert.equal(tokens.length, 2);
-    assert.equal(tokens[1]!.codeHash, tokenService.hashToken(send.mock.calls[1]!.arguments[0]!.verificationCode));
+    assert.equal(tokens[1]!.codeHash, tokenService.hashShortCode(send.mock.calls[1]!.arguments[0]!.verificationCode));
     const again = await authService.resendVerification({ email: user.email }, {});
     assert.equal(again.retryAfterSeconds, 60);
     assert.equal(send.mock.callCount(), 2);

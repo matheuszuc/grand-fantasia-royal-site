@@ -37,7 +37,7 @@ test("fallback reCAPTCHA incrementa tentativa por UPDATE atomico com RETURNING",
   prisma.recaptchaFallbackChallenge.findUnique = (async () => ({
     id: "00000000-0000-4000-8000-000000000001",
     challengeTokenHash: tokenService.hashToken("token"),
-    codeHash: tokenService.hashToken("111111"), purpose: "login", email: "a@b.com",
+    codeHash: tokenService.hashShortCode("111111"), purpose: "login", email: "a@b.com",
     payload: { purpose: "login", userId: "u" }, score: 0.2, status: "pending",
     expiresAt: new Date(Date.now() + 60_000), attempts: 4, ipHash: null,
     userAgentHash: null, createdAt: new Date()

@@ -9,7 +9,8 @@ function digest(value: string) {
 }
 
 function sign(value: string, secret: string) {
-  return createHmac("sha256", secret).update(value).digest("base64url");
+  const key = createHmac("sha256", secret).update("discord-oauth-state:key:v1").digest();
+  return createHmac("sha256", key).update(value).digest("base64url");
 }
 
 function safeEqual(left: string, right: string) {

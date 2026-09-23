@@ -1,11 +1,14 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { sessionCookieName } from "../../config/cookies.js";
-import { env } from "../../config/env.js";
+import { env, isProduction } from "../../config/env.js";
+import { prisma } from "../../database/prisma.js";
 import { normalizeEmail } from "../../utils/normalize-email.js";
 import { AppError } from "../../utils/safe-error.js";
 import { sessionsService } from "../sessions/sessions.service.js";
+import { usersRepository } from "../users/users.repository.js";
 import { securityEventsService } from "./security-events.service.js";
+import { tokenService } from "./token.service.js";
 
 type RateLimitBucket = {
   count: number;
@@ -20,12 +23,9 @@ type ConsumeRateLimitInput = {
   now?: number;
 };
 
-// LIMITACAO CONHECIDA E ACEITA (premissa de instancia unica): os contadores vivem
-// no heap do processo. Rodar N instancias do backend multiplica na pratica cada
-// limite por N, e um restart zera todos os contadores. As defesas que NAO dependem
-// disto e sobrevivem a ambos os casos sao o lock de conta em banco
-// (LOGIN_ACCOUNT_LOCK_MAX_FAILURES) e os contadores de tentativa por desafio.
-// Antes de escalar horizontalmente, migrar estes buckets para Redis/Postgres.
+// Buckets em memoria: usados pelos limites de alto volume (ranking, codex, leitura
+// admin) e, fora de producao, por todos. Em producao os limites sensiveis usam
+// consumePersistentRateLimit (Postgres), que sobrevive a restart e vale entre instancias.
 const buckets = new Map<string, RateLimitBucket>();
 const MAX_BUCKETS = 10_000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
@@ -102,6 +102,36 @@ export function consumeRateLimit(input: ConsumeRateLimitInput) {
   return true;
 }
 
+// Contador atomico em Postgres: uma unica instrucao abre a janela, incrementa ou
+// reinicia a janela vencida. A chave e armazenada como HMAC (pode conter e-mail/IP).
+export async function consumePersistentRateLimit(input: ConsumeRateLimitInput) {
+  const now = new Date(input.now ?? Date.now());
+  const resetAt = new Date(now.getTime() + parseWindowToMs(input.window));
+  const keyHash = tokenService.hashOptionalValue(`rate-limit:${input.key}`)!;
+  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
+    INSERT INTO "rate_limit_counters" ("key_hash", "count", "reset_at")
+    VALUES (${keyHash}, 1, ${resetAt})
+    ON CONFLICT ("key_hash") DO UPDATE SET
+      "count" = CASE WHEN "rate_limit_counters"."reset_at" <= ${now} THEN 1
+                     ELSE "rate_limit_counters"."count" + 1 END,
+      "reset_at" = CASE WHEN "rate_limit_counters"."reset_at" <= ${now} THEN ${resetAt}
+                        ELSE "rate_limit_counters"."reset_at" END
+    RETURNING "count"`;
+  return (rows[0]?.count ?? Number.POSITIVE_INFINITY) <= input.max;
+}
+
+// Limites sensiveis: persistentes em producao; em desenvolvimento/testes, memoria.
+async function consumeSensitiveRateLimit(input: ConsumeRateLimitInput) {
+  return isProduction ? consumePersistentRateLimit(input) : consumeRateLimit(input);
+}
+
+async function consumeAllSensitive(keys: string[], max: number, window: string) {
+  // Consome todas as chaves (sem curto-circuito), como o comportamento anterior.
+  const results = [];
+  for (const key of keys) results.push(await consumeSensitiveRateLimit({ key, max, window }));
+  return results.every(Boolean);
+}
+
 export function resetRateLimitsForTests() {
   buckets.clear();
   lastCleanupAt = 0;
@@ -129,21 +159,23 @@ function buildRateLimitError(message: string) {
   return new AppError(429, "RATE_LIMITED", message);
 }
 
+async function isKnownLoginIpForEmail(email: string, ip: string) {
+  const user = await usersRepository.findByNormalizedEmail(email);
+  return user ? sessionsService.isKnownLoginIp(user.id, ip) : false;
+}
+
 export async function loginRateLimit(request: FastifyRequest, _reply: FastifyReply) {
   const email = getEmailFromBody(request.body);
   const keys = [`login:ip:${request.ip}`];
 
-  if (email) {
+  // O bucket por e-mail protege contra forca bruta distribuida, mas tambem permite que
+  // terceiros esgotem o limite da vitima. Um IP de onde o dono ja entrou fica isento
+  // dele (continua sujeito ao bucket por IP).
+  if (email && !(await isKnownLoginIpForEmail(email, request.ip))) {
     keys.push(`login:email:${email}`);
   }
 
-  const allowed = keys.every((key) =>
-    consumeRateLimit({
-      key,
-      max: env.LOGIN_RATE_LIMIT_MAX,
-      window: env.LOGIN_RATE_LIMIT_WINDOW
-    })
-  );
+  const allowed = await consumeAllSensitive(keys, env.LOGIN_RATE_LIMIT_MAX, env.LOGIN_RATE_LIMIT_WINDOW);
 
   if (!allowed) {
     await securityEventsService.record({
@@ -158,7 +190,7 @@ export async function loginRateLimit(request: FastifyRequest, _reply: FastifyRep
 }
 
 export async function registerRateLimit(request: FastifyRequest, _reply: FastifyReply) {
-  const allowed = consumeRateLimit({
+  const allowed = await consumeSensitiveRateLimit({
     key: `register:ip:${request.ip}`,
     max: env.REGISTER_RATE_LIMIT_MAX,
     window: env.REGISTER_RATE_LIMIT_WINDOW
@@ -187,12 +219,10 @@ export async function emailVerificationRateLimit(
     keys.push(`email-verification:email:${email}`);
   }
 
-  const allowed = keys.every((key) =>
-    consumeRateLimit({
-      key,
-      max: env.EMAIL_VERIFICATION_RATE_LIMIT_MAX,
-      window: env.EMAIL_VERIFICATION_RATE_LIMIT_WINDOW
-    })
+  const allowed = await consumeAllSensitive(
+    keys,
+    env.EMAIL_VERIFICATION_RATE_LIMIT_MAX,
+    env.EMAIL_VERIFICATION_RATE_LIMIT_WINDOW
   );
 
   if (!allowed) {
@@ -208,7 +238,7 @@ export async function recaptchaFallbackRateLimit(
   request: FastifyRequest,
   _reply: FastifyReply
 ) {
-  const allowed = consumeRateLimit({
+  const allowed = await consumeSensitiveRateLimit({
     key: `recaptcha-fallback:ip:${request.ip}`,
     max: env.EMAIL_VERIFICATION_RATE_LIMIT_MAX,
     window: env.EMAIL_VERIFICATION_RATE_LIMIT_WINDOW
@@ -227,12 +257,10 @@ export async function passwordResetRateLimit(request: FastifyRequest, _reply: Fa
     keys.push(`password-reset:email:${email}`);
   }
 
-  const allowed = keys.every((key) =>
-    consumeRateLimit({
-      key,
-      max: env.PASSWORD_RESET_RATE_LIMIT_MAX,
-      window: env.PASSWORD_RESET_RATE_LIMIT_WINDOW
-    })
+  const allowed = await consumeAllSensitive(
+    keys,
+    env.PASSWORD_RESET_RATE_LIMIT_MAX,
+    env.PASSWORD_RESET_RATE_LIMIT_WINDOW
   );
 
   if (!allowed) {
@@ -263,7 +291,15 @@ export async function paymentCreationRateLimit(request: FastifyRequest, _reply: 
     throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
   }
 
-  if (!consumePaymentCreationRateLimit({ userId: session.userId, ip: request.ip })) {
+  const allowed = isProduction
+    ? await consumeAllSensitive(
+      [`payment-create:user:${session.userId}`, `payment-create:ip:${request.ip}`],
+      env.PAYMENT_CREATION_RATE_LIMIT_MAX,
+      env.PAYMENT_CREATION_RATE_LIMIT_WINDOW
+    )
+    : consumePaymentCreationRateLimit({ userId: session.userId, ip: request.ip });
+
+  if (!allowed) {
     throw buildRateLimitError("Muitas tentativas de criar pagamento. Tente novamente em instantes.");
   }
 }
@@ -274,7 +310,7 @@ export async function paymentCreationRateLimit(request: FastifyRequest, _reply: 
 // padrao de registerRateLimit (429 + evento de seguranca).
 export async function adminWriteRateLimit(request: FastifyRequest, _reply: FastifyReply) {
   const apiKeyId = request.adminActor?.apiKeyId;
-  const allowed = consumeRateLimit({
+  const allowed = await consumeSensitiveRateLimit({
     key: `admin-write:${request.ip}:${apiKeyId ?? "cookie"}`,
     max: env.ADMIN_WRITE_RATE_LIMIT_MAX,
     window: env.ADMIN_WRITE_RATE_LIMIT_WINDOW
