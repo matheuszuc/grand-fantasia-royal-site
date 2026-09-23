@@ -1,6 +1,27 @@
+import { PENDING_REGISTRATION_TTL_MS } from "./password-synchronization.service.js";
 import { prisma } from "../../database/prisma.js";
 
 const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
+
+export async function cleanupExpiredRegistrationReservations(now = new Date()) {
+  const cutoff = new Date(now.getTime() - PENDING_REGISTRATION_TTL_MS);
+  const expired = await prisma.pendingGameAccount.findMany({
+    where: { createdAt: { lte: cutoff } }, orderBy: { createdAt: "asc" },
+    take: 500, select: { userId: true, gameLogin: true }
+  });
+  let removed = 0;
+  for (const pending of expired) {
+    removed += await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${pending.userId}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"registration:" + pending.gameLogin}))`;
+      const result = await tx.pendingGameAccount.deleteMany({
+        where: { userId: pending.userId, gameLogin: pending.gameLogin, createdAt: { lte: cutoff } }
+      });
+      return result.count;
+    });
+  }
+  return removed;
+}
 
 export async function runDataRetention(now = new Date()) {
   const authCutoff = daysAgo(now, 30);
@@ -62,7 +83,9 @@ export async function runDataRetention(now = new Date()) {
     })
   ]);
 
+  const expiredRegistrationReservations = await cleanupExpiredRegistrationReservations(now);
   return {
+    expiredRegistrationReservations,
     sessions: sessions.count,
     emailTokens: emailTokens.count,
     passwordTokens: passwordTokens.count,

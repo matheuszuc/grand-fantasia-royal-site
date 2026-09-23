@@ -24,7 +24,7 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
       env.WIKI_PUBLIC_ENABLED = enabled;
       const status = await app.inject("/api/codex/status");
       assert.deepEqual(status.json(), { enabled });
-      assert.equal(status.headers["cache-control"], "no-store");
+      assert.equal(status.headers["cache-control"], "private, no-store");
       for (const url of ["/api/admin/battle-pass/catalog", "/admin/battle-pass/catalog"]) {
         const response = await app.inject({ method: "GET", url, headers: { "x-admin-api-key": "battle_pass" } });
         assert.equal(response.statusCode, 200);

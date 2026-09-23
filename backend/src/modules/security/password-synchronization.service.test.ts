@@ -109,6 +109,7 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
     transactionCalls += 1;
     if (phase === "register") {
       return callback({
+        $executeRaw: async () => 0,
         user: {
           create: async (args: { data: Record<string, unknown> }) => {
             createdUserData = args.data;
@@ -116,6 +117,7 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
           }
         },
         pendingGameAccount: {
+          deleteMany: async () => ({ count: 0 }),
           create: async (args: { data: { encryptedPasswordHash: string } }) => {
             encryptedPasswordHash = args.data.encryptedPasswordHash;
             return args.data;
@@ -134,7 +136,7 @@ test("cadastro nao cria conta GF antes do e-mail e a ativacao cria somente depoi
         create: async () => ({})
       },
       pendingGameAccount: {
-        findUnique: async () => ({ userId: user.id, gameLogin: "player1", encryptedPasswordHash }),
+        findUnique: async () => ({ userId: user.id, gameLogin: "player1", encryptedPasswordHash, createdAt: new Date() }),
         delete: async () => ({})
       },
       user: {
@@ -191,8 +193,9 @@ test("cadastro com codigo valido grava convidador e convidado na mesma transacao
     emailVerifiedAt: null
   };
   prisma.$transaction = (async (callback: (tx: unknown) => unknown) => callback({
+    $executeRaw: async () => 0,
     user: { create: async () => user },
-    pendingGameAccount: { create: async () => ({}) },
+    pendingGameAccount: { deleteMany: async () => ({ count: 0 }), create: async () => ({}) },
     invitation: {
       create: async (args: { data: Record<string, string> }) => {
         invitationData = args.data;

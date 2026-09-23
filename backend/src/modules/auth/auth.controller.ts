@@ -8,7 +8,8 @@ import {
 } from "../../config/cookies.js";
 import { env } from "../../config/env.js";
 import { createRegistrationDiscordGrant } from "../integrations/registration-discord-grant.js";
-import { authService, isChallengeResult, isPendingVerificationResult } from "./auth.service.js";
+import { authService, isChallengeResult } from "./auth.service.js";
+import { AppError } from "../../utils/safe-error.js";
 import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
@@ -27,29 +28,32 @@ function getSingleHeaderValue(value: string | string[] | undefined) {
   return value;
 }
 
+function sendRegistrationPending(reply: FastifyReply) {
+  return reply.status(200).send({ pendingVerification: true, code: "PENDING_VERIFICATION",
+    retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS });
+}
+
 export async function registerController(request: FastifyRequest, reply: FastifyReply) {
-  const result = await authService.register(request.body, getRequestInfo(request));
-
-  // Intermediate reCAPTCHA score: registration is held behind an e-mail code.
-  if (isChallengeResult(result)) {
-    reply.status(200).send(result);
-    return;
+  try {
+    const result = await authService.register(request.body, getRequestInfo(request));
+    if (isChallengeResult(result)) return reply.status(200).send(result);
+  } catch (error) {
+    if (!(error instanceof AppError) || !["CONFLICT", "GAME_LOGIN_LINKED", "GAME_LOGIN_PENDING",
+      "EMAIL_DELIVERY_FAILED_AFTER_CREATE"].includes(error.code)) throw error;
   }
+  // Same status, body and cookies for existing, new and unavailable registrations.
+  return sendRegistrationPending(reply);
+}
 
-  if (isPendingVerificationResult(result)) {
-    reply.status(200).send(result);
-    return;
+function sendVerifiedEmail(reply: FastifyReply, result: Awaited<ReturnType<typeof authService.verifyEmail>>) {
+  const { verifiedUserId, ...response } = result;
+  const discordRegistrationRequired = Boolean(verifiedUserId && env.DISCORD_CLIENT_SECRET);
+  if (verifiedUserId && env.DISCORD_CLIENT_SECRET) {
+    reply.setCookie(registrationDiscordGrantCookieName,
+      createRegistrationDiscordGrant(verifiedUserId, env.DISCORD_CLIENT_SECRET),
+      getRegistrationDiscordGrantCookieOptions());
   }
-
-  const discordRegistrationRequired = Boolean(env.DISCORD_CLIENT_SECRET);
-  if (env.DISCORD_CLIENT_SECRET) {
-    reply.setCookie(
-      registrationDiscordGrantCookieName,
-      createRegistrationDiscordGrant(result.id, env.DISCORD_CLIENT_SECRET),
-      getRegistrationDiscordGrantCookieOptions()
-    );
-  }
-  reply.status(201).send({ user: result, discordRegistrationRequired });
+  return reply.send({ ...response, discordRegistrationRequired });
 }
 
 export async function loginController(request: FastifyRequest, reply: FastifyReply) {
@@ -85,16 +89,8 @@ export async function recaptchaFallbackController(
   }
 
   // purpose === "register"
-  const user = await authService.completeRegisterFallback(challengeToken, code, password, requestInfo);
-  const discordRegistrationRequired = Boolean(env.DISCORD_CLIENT_SECRET);
-  if (env.DISCORD_CLIENT_SECRET) {
-    reply.setCookie(
-      registrationDiscordGrantCookieName,
-      createRegistrationDiscordGrant(user.id, env.DISCORD_CLIENT_SECRET),
-      getRegistrationDiscordGrantCookieOptions()
-    );
-  }
-  reply.status(201).send({ user, discordRegistrationRequired });
+  await authService.completeRegisterFallback(challengeToken, code, password, requestInfo);
+  return sendRegistrationPending(reply);
 }
 
 export async function logoutController(request: FastifyRequest, reply: FastifyReply) {
@@ -120,13 +116,13 @@ export async function resendVerificationController(
 export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
   const result = await authService.verifyEmail(request.body, getRequestInfo(request));
 
-  reply.send(result);
+  sendVerifiedEmail(reply, result);
 }
 
 export async function verifyEmailCodeController(request: FastifyRequest, reply: FastifyReply) {
   const result = await authService.verifyEmailCode(request.body, getRequestInfo(request));
 
-  reply.send(result);
+  sendVerifiedEmail(reply, result);
 }
 
 export async function forgotPasswordController(request: FastifyRequest, reply: FastifyReply) {

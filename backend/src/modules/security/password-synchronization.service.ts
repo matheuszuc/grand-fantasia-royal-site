@@ -16,6 +16,17 @@ import {
   encryptPendingGamePasswordHash
 } from "./pending-game-account-crypto.js";
 
+export const PENDING_REGISTRATION_TTL_MS = 48 * 60 * 60 * 1000;
+export function pendingRegistrationExpired(pending: { createdAt: Date }, now = Date.now()) {
+  return pending.createdAt.getTime() + PENDING_REGISTRATION_TTL_MS <= now;
+}
+
+async function releaseExpiredReservation(tx: Prisma.TransactionClient, gameLogin: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"registration:" + gameLogin}))`;
+  await tx.pendingGameAccount.deleteMany({ where: { gameLogin,
+    createdAt: { lte: new Date(Date.now() - PENDING_REGISTRATION_TTL_MS) } } });
+}
+
 export type PasswordSynchronizationSource =
   | "SITE_CHANGE"
   | "SITE_RESET"
@@ -75,6 +86,7 @@ export class PasswordSynchronizationService {
 
     try {
       const user = await prisma.$transaction(async (tx) => {
+        await releaseExpiredReservation(tx, input.gameLogin);
         const createdUser = await tx.user.create({
           data: {
             name: input.gameLogin,
@@ -116,6 +128,26 @@ export class PasswordSynchronizationService {
     }
   }
 
+  async renewPendingRegistration(user: User, gameLogin: string, password: string) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+      const current = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.passwordHash !== user.passwordHash || current.emailVerifiedAt
+          || current.status !== "pending_verification") {
+        throw new AppError(409, "CONFLICT", "Nao foi possivel retomar o cadastro.");
+      }
+      await releaseExpiredReservation(tx, gameLogin);
+      const pending = await tx.pendingGameAccount.findUnique({ where: { gameLogin } });
+      if (pending && pending.userId !== user.id) {
+        throw new AppError(409, "GAME_LOGIN_PENDING", "Nao foi possivel criar a conta.");
+      }
+      const data = { gameLogin, encryptedPasswordHash: encryptPendingGamePasswordHash(createGamePasswordHash(password)), createdAt: new Date() };
+      await tx.pendingGameAccount.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+      await tx.user.update({ where: { id: user.id }, data: { name: gameLogin } });
+      await tx.emailVerificationToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+    });
+  }
+
   async activatePendingGameAccount(input: {
     userId: string;
     verificationTokenId: string;
@@ -152,7 +184,16 @@ export class PasswordSynchronizationService {
 
         if (!existingLink) {
           if (!pending) {
-            throw new AppError(503, "PASSWORD_SYNC_FAILED", "Cadastro pendente inconsistente.");
+            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Reserva expirada. Cadastre-se novamente para reservar um login.");
+          }
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"registration:" + pending.gameLogin}))`;
+          if (pendingRegistrationExpired(pending)) {
+            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Cadastro expirado. Cadastre-se novamente para reservar um login.");
+          }
+          // Re-read after the name lock: another registration may have reclaimed it.
+          const reservation = await tx.pendingGameAccount.findUnique({ where: { userId: input.userId } });
+          if (!reservation || reservation.gameLogin !== pending.gameLogin) {
+            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Cadastro expirado. Cadastre-se novamente.");
           }
           gameLogin = pending.gameLogin;
           createdGameAccount = await gameAccountService.createAccount({
@@ -229,101 +270,112 @@ export class PasswordSynchronizationService {
     let resolvedGameLogin: string | null = null;
 
     try {
-      const result = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
-        const user = await tx.user.findUnique({ where: { id: input.userId } });
-        if (!user) throw new AppError(404, "NOT_FOUND", "Usuario nao encontrado.");
+      // Keep the serialization lock until the inner COMMIT and any compensation finish.
+      const result = await prisma.$transaction(async (lockTx) => {
+        await lockTx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
+        let changedSnapshot: Awaited<ReturnType<typeof gameAccountService.getPasswordSnapshot>> | null = null;
+        let committedResult: { gameLogin: string; revokedSessions: number } | undefined;
+        try {
+          return await prisma.$transaction(async (tx) => {
+            const user = await tx.user.findUnique({ where: { id: input.userId } });
+            if (!user) throw new AppError(404, "NOT_FOUND", "Usuario nao encontrado.");
 
-        if (input.currentPassword !== undefined) {
-          const matches = await passwordService.verifyPassword(user.passwordHash, input.currentPassword);
-          if (!matches) {
-            throw new AppError(400, "CURRENT_PASSWORD_INVALID", "A senha atual esta incorreta.");
-          }
-          if (await passwordService.verifyPassword(user.passwordHash, input.newPassword)) {
-            throw new AppError(400, "BAD_REQUEST", "A nova senha deve ser diferente da senha atual.");
-          }
-        }
+            if (input.currentPassword !== undefined) {
+              const matches = await passwordService.verifyPassword(user.passwordHash, input.currentPassword);
+              if (!matches) {
+                throw new AppError(400, "CURRENT_PASSWORD_INVALID", "A senha atual esta incorreta.");
+              }
+              if (await passwordService.verifyPassword(user.passwordHash, input.newPassword)) {
+                throw new AppError(400, "BAD_REQUEST", "A nova senha deve ser diferente da senha atual.");
+              }
+            }
 
-        const link = await tx.gameAccount.findFirst({
-          where: { userId: input.userId, status: "linked" },
-          select: { gameLogin: true, gameAccountId: true }
-        });
-        if (!link?.gameAccountId) {
-          const pending = await tx.pendingGameAccount.findUnique({ where: { userId: input.userId } });
-          if (!pending || user.emailVerifiedAt) {
-            throw new AppError(409, "GAME_ACCOUNT_NOT_LINKED", "A conta do site nao esta vinculada ao jogo.");
-          }
-
-          const now = new Date();
-          await tx.pendingGameAccount.update({
-            where: { userId: input.userId },
-            data: { encryptedPasswordHash: encryptPendingGamePasswordHash(newGameHash) }
-          });
-          await tx.user.update({
-            where: { id: input.userId },
-            data: { passwordHash: newSiteHash, failedLoginCount: 0, lockedUntil: null }
-          });
-          let mutationResult: { revokedSessions: number } | void;
-          if (input.siteMutation) {
-            mutationResult = await input.siteMutation(tx, { passwordHash: newSiteHash, now });
-          } else {
-            await tx.passwordResetToken.updateMany({
-              where: { userId: input.userId, usedAt: null },
-              data: { usedAt: now }
+            const link = await tx.gameAccount.findFirst({
+              where: { userId: input.userId, status: "linked" },
+              select: { gameLogin: true, gameAccountId: true }
             });
-            const revoked = await tx.session.updateMany({
-              where: { userId: input.userId, revokedAt: null },
-              data: { revokedAt: now, revokedReason: "password_change" }
+            if (!link?.gameAccountId) {
+              const pending = await tx.pendingGameAccount.findUnique({ where: { userId: input.userId } });
+              if (user.emailVerifiedAt || user.status !== "pending_verification") {
+                throw new AppError(409, "GAME_ACCOUNT_NOT_LINKED", "A conta do site nao esta vinculada ao jogo.");
+              }
+
+              const now = new Date();
+              if (pending) await tx.pendingGameAccount.update({
+                where: { userId: input.userId },
+                data: { encryptedPasswordHash: encryptPendingGamePasswordHash(newGameHash) }
+              });
+              await tx.user.update({
+                where: { id: input.userId },
+                data: { passwordHash: newSiteHash, failedLoginCount: 0, lockedUntil: null }
+              });
+              let mutationResult: { revokedSessions: number } | void;
+              if (input.siteMutation) {
+                mutationResult = await input.siteMutation(tx, { passwordHash: newSiteHash, now });
+              } else {
+                await tx.passwordResetToken.updateMany({
+                  where: { userId: input.userId, usedAt: null },
+                  data: { usedAt: now }
+                });
+                const revoked = await tx.session.updateMany({
+                  where: { userId: input.userId, revokedAt: null },
+                  data: { revokedAt: now, revokedReason: "password_change" }
+                });
+                mutationResult = { revokedSessions: revoked.count };
+              }
+              resolvedGameLogin = pending?.gameLogin ?? user.name;
+              return {
+                gameLogin: resolvedGameLogin,
+                revokedSessions: mutationResult?.revokedSessions ?? 0
+              };
+            }
+            resolvedGameLogin = link.gameLogin;
+
+            const snapshot = await gameAccountService.getPasswordSnapshot({
+              gameLogin: link.gameLogin,
+              gameAccountId: link.gameAccountId
             });
-            mutationResult = { revokedSessions: revoked.count };
-          }
-          resolvedGameLogin = pending.gameLogin;
-          return {
-            gameLogin: pending.gameLogin,
-            revokedSessions: mutationResult?.revokedSessions ?? 0
-          };
-        }
-        resolvedGameLogin = link.gameLogin;
+            if (snapshot.gameAccountId !== link.gameAccountId) {
+              await tx.gameAccount.updateMany({
+                where: { userId: input.userId, gameLogin: link.gameLogin },
+                data: { gameAccountId: snapshot.gameAccountId }
+              });
+            }
+            const now = new Date();
 
-        const snapshot = await gameAccountService.getPasswordSnapshot({
-          gameLogin: link.gameLogin,
-          gameAccountId: link.gameAccountId
-        });
-        if (snapshot.gameAccountId !== link.gameAccountId) {
-          await tx.gameAccount.updateMany({
-            where: { userId: input.userId, gameLogin: link.gameLogin },
-            data: { gameAccountId: snapshot.gameAccountId }
-          });
-        }
-        const now = new Date();
-
-        const mutationResult = await runCompensatedUpdate({
-          updateGame: () => gameAccountService.updatePasswordHash(snapshot, newGameHash),
-          updateSite: async () => {
+            // Capture before writing: an ambiguous game write is also reconciled by CAS.
+            changedSnapshot = snapshot;
+            await gameAccountService.updatePasswordHash(snapshot, newGameHash);
             await tx.user.update({
               where: { id: input.userId },
               data: { passwordHash: newSiteHash, failedLoginCount: 0, lockedUntil: null }
             });
-            if (input.siteMutation) return input.siteMutation(tx, { passwordHash: newSiteHash, now });
-
-            await tx.passwordResetToken.updateMany({
-              where: { userId: input.userId, usedAt: null },
-              data: { usedAt: now }
-            });
-            const revoked = await tx.session.updateMany({
-              where: { userId: input.userId, revokedAt: null },
-              data: { revokedAt: now, revokedReason: "password_change" }
-            });
-            return { revokedSessions: revoked.count };
-          },
-          compensateGame: () => gameAccountService.restorePasswordHashes(snapshot, newGameHash)
-        });
-
-        return {
-          gameLogin: link.gameLogin,
-          revokedSessions: mutationResult?.revokedSessions ?? 0
-        };
-      }, { timeout: 30_000 });
+            let mutationResult: { revokedSessions: number } | void;
+            if (input.siteMutation) {
+              mutationResult = await input.siteMutation(tx, { passwordHash: newSiteHash, now });
+            } else {
+              await tx.passwordResetToken.updateMany({
+                where: { userId: input.userId, usedAt: null }, data: { usedAt: now }
+              });
+              const revoked = await tx.session.updateMany({
+                where: { userId: input.userId, revokedAt: null },
+                data: { revokedAt: now, revokedReason: "password_change" }
+              });
+              mutationResult = { revokedSessions: revoked.count };
+            }
+            committedResult = { gameLogin: link.gameLogin, revokedSessions: mutationResult?.revokedSessions ?? 0 };
+            return committedResult;
+          }, { timeout: 30_000 });
+        } catch (error) {
+          if (changedSnapshot) {
+            // A lost COMMIT acknowledgement must not revert a committed site password.
+            const persisted = await lockTx.user.findUnique({ where: { id: input.userId } });
+            if (persisted?.passwordHash === newSiteHash && committedResult) return committedResult;
+            await gameAccountService.restorePasswordHashes(changedSnapshot, newGameHash);
+          }
+          throw error;
+        }
+      }, { timeout: 60_000 });
 
       await this.audit(input.userId, result.gameLogin, input.source, true, input.requestInfo, undefined, {
         revokedSessions: result.revokedSessions

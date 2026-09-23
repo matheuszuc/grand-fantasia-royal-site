@@ -11,7 +11,7 @@ import { emailService } from "../email/email.service.js";
 import { sessionsService } from "../sessions/sessions.service.js";
 import { csrfService } from "../security/csrf.service.js";
 import { passwordService } from "../security/password.service.js";
-import { passwordSynchronizationService } from "../security/password-synchronization.service.js";
+import { passwordSynchronizationService, pendingRegistrationExpired } from "../security/password-synchronization.service.js";
 import { recaptchaService } from "../security/recaptcha.service.js";
 import {
   recaptchaFallbackService,
@@ -92,6 +92,7 @@ export function isPendingVerificationResult(
 }
 
 type SuccessResponse = {
+  verifiedUserId?: string;
   success: true;
   code?: string;
   message: string;
@@ -292,6 +293,10 @@ export class AuthService {
     }
 
     const gameLogin = normalizeGameLogin(parsedInput.name);
+    if (passwordMatchesIdentifier(parsedInput.password, gameLogin, emailNormalized)) {
+      throw new AppError(400, "BAD_REQUEST", "A senha não pode ser igual ao seu login ou e-mail.");
+    }
+
     const existingUser = await usersRepository.findByNormalizedEmail(emailNormalized);
     const [existingGameAccount, existingPendingGameAccount] = await Promise.all([
       prisma.gameAccount.findUnique({ where: { gameLogin } }),
@@ -304,10 +309,20 @@ export class AuthService {
         : await prisma.pendingGameAccount.findUnique({ where: { userId: existingUser.id } });
       const resumable = existingUser.status === "pending_verification"
         && !existingUser.emailVerifiedAt
-        && ownPending?.gameLogin === gameLogin
+        && (!ownPending || pendingRegistrationExpired(ownPending) || ownPending.gameLogin === gameLogin)
+        && !existingGameAccount
+        && (!existingPendingGameAccount || existingPendingGameAccount.userId === existingUser.id || pendingRegistrationExpired(existingPendingGameAccount))
         && await passwordService.verifyPassword(existingUser.passwordHash, parsedInput.password);
 
       if (resumable) {
+        if (!ownPending || pendingRegistrationExpired(ownPending)) {
+          try {
+            await passwordSynchronizationService.renewPendingRegistration(existingUser, gameLogin, parsedInput.password);
+          } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return existingEmailRegistrationResult();
+            throw error;
+          }
+        }
         return this.resumePendingRegistration(existingUser, requestInfo);
       }
 
@@ -320,12 +335,8 @@ export class AuthService {
       throw new AppError(409, "GAME_LOGIN_LINKED", "Não foi possível criar a conta.");
     }
 
-    if (existingPendingGameAccount) {
+    if (existingPendingGameAccount && !pendingRegistrationExpired(existingPendingGameAccount)) {
       throw new AppError(409, "GAME_LOGIN_PENDING", "Não foi possível criar a conta.");
-    }
-
-    if (passwordMatchesIdentifier(parsedInput.password, gameLogin, emailNormalized)) {
-      throw new AppError(400, "BAD_REQUEST", "A senha não pode ser igual ao seu login ou e-mail.");
     }
 
     const user = await this.finalizeRegistration(
@@ -353,9 +364,7 @@ export class AuthService {
       },
       select: { id: true }
     }));
-    const delivery = await this.requestEmailVerificationForUser(user, requestInfo, {
-      enforceCooldown: hasValidToken
-    });
+    const delivery = await this.requestEmailVerificationForUser(user, requestInfo);
 
     return {
       pendingVerification: true,
@@ -453,9 +462,7 @@ export class AuthService {
     const user = await usersService.findByEmail(emailNormalized);
 
     if (user && !user.emailVerifiedAt && !isBlockedUserStatus(user.status)) {
-      const delivery = await this.requestEmailVerificationForUser(user, requestInfo, {
-        enforceCooldown: true
-      });
+      const delivery = await this.requestEmailVerificationForUser(user, requestInfo);
 
       logResendEvent(
         delivery.sent
@@ -528,6 +535,7 @@ export class AuthService {
     return {
       success: true,
       code: "EMAIL_VERIFIED",
+      verifiedUserId: verificationToken.userId,
       message: "E-mail verificado com sucesso."
     };
   }
@@ -617,6 +625,7 @@ export class AuthService {
     return {
       success: true,
       code: "EMAIL_VERIFIED",
+      verifiedUserId: verificationToken.userId,
       message: "E-mail confirmado com sucesso."
     };
   }
@@ -843,12 +852,22 @@ export class AuthService {
   // Issues the session and marks the successful login. Shared by the direct login
   // path and completeLoginFallback.
   private async finalizeLogin(user: User, requestInfo: RequestInfo, rememberMe = false): Promise<LoginResult> {
-    if (env.SINGLE_ACTIVE_SESSION) {
-      await sessionsService.revokeActiveSessionsForUser(user.id, "new_login");
-    }
-
-    const session = await sessionsService.createSession(user.id, requestInfo, rememberMe);
-    const updatedUser = await usersService.markLoginSuccess(user.id);
+    const { session, updatedUser } = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+      const current = await tx.user.findUnique({ where: { id: user.id } });
+      if (!current || current.passwordHash !== user.passwordHash || isBlockedUserStatus(current.status)
+          || isAccountLocked(current) || (env.EMAIL_REQUIRE_VERIFIED && !current.emailVerifiedAt)) {
+        throw invalidCredentialsError;
+      }
+      if (env.SINGLE_ACTIVE_SESSION) {
+        await tx.session.updateMany({ where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: "new_login" } });
+      }
+      const session = await sessionsService.createSession(user.id, requestInfo, rememberMe, tx);
+      const updatedUser = await tx.user.update({ where: { id: user.id },
+        data: { failedLoginCount: 0, lastFailedLoginAt: null, lockedUntil: null, lastLoginAt: new Date() } });
+      return { session, updatedUser };
+    });
 
     await securityEventsService.record({
       userId: user.id,
@@ -1029,14 +1048,15 @@ export class AuthService {
   // without replacing the existing code when throttled.
   async requestEmailVerificationForUser(
     user: User,
-    requestInfo: RequestInfo,
-    options: { enforceCooldown?: boolean } = {}
+    requestInfo: RequestInfo
   ): Promise<{ sent: boolean; retryAfterSeconds: number }> {
-    if (options.enforceCooldown) {
+    const reservation = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
       const now = Date.now();
-      const tokens = await prisma.emailVerificationToken.findMany({
-        where: { userId: user.id, usedAt: null, createdAt: { gt: new Date(now - Math.max(3600, env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS) * 1000) } },
-        orderBy: { createdAt: "desc" }
+      const tokens = await tx.emailVerificationToken.findMany({
+        where: { userId: user.id, createdAt: { gt: new Date(now - Math.max(3600, env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS) * 1000) } },
+        orderBy: { createdAt: "desc" },
+        take: env.EMAIL_VERIFICATION_MAX_PER_HOUR
       });
       const latest = tokens[0];
       const cooldownUntil = latest ? latest.createdAt.getTime() + env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000 : 0;
@@ -1044,10 +1064,11 @@ export class AuthService {
       const capToken = hourlyTokens[env.EMAIL_VERIFICATION_MAX_PER_HOUR - 1];
       const hourlyUntil = capToken ? capToken.createdAt.getTime() + 3600_000 : 0;
       const retryAfterSeconds = Math.max(0, Math.ceil((Math.max(cooldownUntil, hourlyUntil) - now) / 1000));
-      if (retryAfterSeconds > 0) return { sent: false, retryAfterSeconds };
-    }
-
-    const verification = await this.createEmailVerificationToken(user, requestInfo);
+      if (retryAfterSeconds > 0) return { verification: null, retryAfterSeconds };
+      return { verification: await this.createEmailVerificationToken(user, requestInfo, tx), retryAfterSeconds: 0 };
+    });
+    const verification = reservation.verification;
+    if (!verification) return { sent: false, retryAfterSeconds: reservation.retryAfterSeconds };
 
     try {
       await emailService.sendVerificationEmail({
@@ -1076,35 +1097,22 @@ export class AuthService {
     return { sent: true, retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS };
   }
 
-  private async createEmailVerificationToken(user: User, requestInfo: RequestInfo) {
+  private async createEmailVerificationToken(user: User, requestInfo: RequestInfo, tx: Prisma.TransactionClient) {
     const now = new Date();
     const token = tokenService.generateSecureToken();
     const code = generateVerificationCode(env.EMAIL_VERIFICATION_CODE_LENGTH);
     const tokenHash = tokenService.hashToken(token);
     const codeHash = tokenService.hashToken(code);
 
-    const [, verificationToken] = await prisma.$transaction([
-      prisma.emailVerificationToken.updateMany({
-        where: {
-          userId: user.id,
-          usedAt: null
-        },
-        data: {
-          usedAt: now
-        }
-      }),
-      prisma.emailVerificationToken.create({
-        data: {
-          userId: user.id,
-          tokenHash,
-          codeHash,
-          sentToEmail: user.email,
-          requestIpHash: tokenService.hashOptionalValue(requestInfo.ip),
-          userAgentHash: tokenService.hashOptionalValue(requestInfo.userAgent),
-          expiresAt: addMinutes(now, env.EMAIL_VERIFICATION_EXPIRES_MINUTES)
-        }
-      })
-    ]);
+    await tx.emailVerificationToken.updateMany({
+      where: { userId: user.id, usedAt: null }, data: { usedAt: now }
+    });
+    const verificationToken = await tx.emailVerificationToken.create({
+      data: { userId: user.id, tokenHash, codeHash, sentToEmail: user.email,
+        requestIpHash: tokenService.hashOptionalValue(requestInfo.ip),
+        userAgentHash: tokenService.hashOptionalValue(requestInfo.userAgent),
+        expiresAt: addMinutes(now, env.EMAIL_VERIFICATION_EXPIRES_MINUTES) }
+    });
 
     return {
       token,

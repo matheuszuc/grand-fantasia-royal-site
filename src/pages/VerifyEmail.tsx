@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthCard from '../components/auth/AuthCard'
 import AuthHeader from '../components/auth/AuthHeader'
 import PublicLayout from '../components/layout/PublicLayout'
@@ -26,6 +26,7 @@ const verificationRequestsByToken = new Map<string, Promise<AuthApiResult>>()
 export default function VerifyEmail() {
   const { t } = useTranslation()
   const location = useLocation()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const { email: initialEmail, pendingRegistration, retryAfterSeconds } = (location.state ?? {}) as VerifyEmailState
@@ -66,11 +67,12 @@ export default function VerifyEmail() {
     }
 
     verificationRequest
-      .then(() => {
+      .then((result) => {
         if (!isCurrentEffect || activeTokenRef.current !== token) {
           return
         }
 
+        if (result.discordRegistrationRequired) navigate('/register/discord', { replace: true, state: { email } })
         setVerificationStatus('success')
         setMessage(t.verifyEmail.emailSuccess)
       })
@@ -91,7 +93,7 @@ export default function VerifyEmail() {
     return () => {
       isCurrentEffect = false
     }
-  }, [pendingRegistration, token, t.register.verification.pendingDescription, t.verifyEmail.codeSent, t.verifyEmail.emailSuccess, t.verifyEmail.tokenInvalid])
+  }, [navigate, email, pendingRegistration, token, t.register.verification.pendingDescription, t.verifyEmail.codeSent, t.verifyEmail.emailSuccess, t.verifyEmail.tokenInvalid])
 
   useEffect(() => {
     if (cooldown <= 0) return undefined
@@ -145,7 +147,8 @@ export default function VerifyEmail() {
     setErrorMessage(undefined)
 
     try {
-      await authApi.verifyEmailCode(email, code.trim())
+      const result = await authApi.verifyEmailCode(email, code.trim())
+      if (result.discordRegistrationRequired) navigate('/register/discord', { replace: true, state: { email } })
       setVerificationStatus('success')
       setMessage(t.verifyEmail.emailSuccess)
     } catch (error) {

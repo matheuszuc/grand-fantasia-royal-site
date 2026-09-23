@@ -1,4 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { env } from "../../config/env.js";
+
+const privacyHashKey = env.SECURITY_EVENT_HMAC_KEY || randomBytes(32);
 
 export class TokenService {
   generateSecureToken(bytes = 32) {
@@ -18,7 +21,7 @@ export class TokenService {
       return null;
     }
 
-    return this.hashToken(value);
+    return createHmac("sha256", privacyHashKey).update("request-identifier:v1:").update(value, "utf8").digest("hex");
   }
 }
 

@@ -49,6 +49,7 @@ export function isPendingVerification(
 }
 
 type SuccessResponse = {
+  discordRegistrationRequired?: boolean
   success: true
   code?: string
   message: string
@@ -62,6 +63,7 @@ type CsrfResponse = {
 function toResult(response: SuccessResponse, fallbackMessage: string): AuthApiResult {
   return {
     ok: true,
+    discordRegistrationRequired: response.discordRegistrationRequired,
     code: response.code,
     message: response.message || fallbackMessage,
     retryAfterSeconds: response.retryAfterSeconds,
@@ -100,7 +102,7 @@ export const authApi = {
     code: string,
     password: string,
   ) {
-    return apiRequest<RegisterSuccessResponse>('/auth/recaptcha-fallback', {
+    return apiRequest<PendingVerificationResponse>('/auth/recaptcha-fallback', {
       method: 'POST',
       body: { challengeToken, code, purpose: 'register', password },
     })

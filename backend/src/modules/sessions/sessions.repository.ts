@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 
@@ -48,8 +49,8 @@ export class SessionsRepository {
     });
   }
 
-  create(input: CreateSessionInput) {
-    return prisma.session.create({
+  create(input: CreateSessionInput, database: Prisma.TransactionClient = prisma) {
+    return database.session.create({
       data: {
         userId: input.userId,
         sessionTokenHash: input.sessionTokenHash,

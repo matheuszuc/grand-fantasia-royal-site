@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { sessionsRepository } from "./sessions.repository.js";
 import { tokenService } from "../security/token.service.js";
 import { env } from "../../config/env.js";
@@ -19,7 +20,7 @@ export class SessionsService {
     return sessionsRepository.touch(sessionId);
   }
 
-  async createSession(userId: string, requestInfo: RequestInfo, rememberMe = false) {
+  async createSession(userId: string, requestInfo: RequestInfo, rememberMe = false, database?: Prisma.TransactionClient) {
     const sessionToken = tokenService.generateOpaqueToken();
     const sessionTokenHash = tokenService.hashToken(sessionToken);
     const durationMs = rememberMe
@@ -33,7 +34,7 @@ export class SessionsService {
       ipHash: tokenService.hashOptionalValue(requestInfo.ip),
       userAgentHash: tokenService.hashOptionalValue(requestInfo.userAgent),
       expiresAt
-    });
+    }, database);
 
     return {
       sessionToken,

@@ -43,7 +43,8 @@ test("registration sends a code; immediate resend preserves it with a generic re
   t.mock.method(passwordSynchronizationService, "createSynchronizedAccount", async () => user);
   t.mock.method(usersService, "findByEmail", async () => user);
   t.mock.method(securityEventsService, "record", async () => {});
-  stubDelegate(t, prisma, "$transaction", async (operations: Promise<unknown>[]) => Promise.all(operations));
+  stubDelegate(t, prisma, "$executeRaw", async () => 0);
+  stubDelegate(t, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
   const invalidate = stubDelegate(t, prisma.emailVerificationToken, "updateMany", async () => ({ count: 0 }));
   stubDelegate(t, prisma.emailVerificationToken, "create", async ({ data }: { data: { codeHash: string } }) => {
     const token = { ...data, createdAt: new Date() };
