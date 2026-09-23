@@ -31,16 +31,40 @@ function defaultPeriodStart(now: Date) {
 }
 
 export class RankingSeasonService {
-  async getRanking(
+  private readonly publicCache = new Map<string, { expiresAt: number; value: Promise<SeasonRankingEntry[]> }>();
+  private publicReads = 0;
+
+  async getRanking(search: string | undefined, options: { allowReanchor?: boolean; database?: RankingDatabase } = {}): Promise<SeasonRankingEntry[]> {
+    if (options.database || options.allowReanchor) return this.readRanking(search, options);
+    const key = search?.trim() ?? "";
+    const now = Date.now();
+    for (const [cachedKey, entry] of this.publicCache) {
+      if (entry.expiresAt <= now) this.publicCache.delete(cachedKey);
+    }
+    const cached = this.publicCache.get(key);
+    if (cached) return cached.value;
+    if (this.publicReads >= 4) throw new AppError(429, "RATE_LIMITED", "Ranking ocupado. Tente novamente em instantes.");
+    if (this.publicCache.size >= 100) this.publicCache.delete(this.publicCache.keys().next().value!);
+    this.publicReads++;
+    const entry = { expiresAt: now + 10_000, value: Promise.resolve([] as SeasonRankingEntry[]) };
+    entry.value = this.readRanking(search, options).catch(error => {
+      if (this.publicCache.get(key) === entry) this.publicCache.delete(key);
+      throw error;
+    }).finally(() => { this.publicReads--; });
+    this.publicCache.set(key, entry);
+    return entry.value;
+  }
+
+  private async readRanking(
     search: string | undefined,
     { allowReanchor = false, database = prisma }: { allowReanchor?: boolean; database?: RankingDatabase } = {}
   ): Promise<SeasonRankingEntry[]> {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return [];
     const normalized = typeof search === "string" && search.trim() ? search.trim() : null;
-    const [characters, baselines] = await Promise.all([
-      gfDatabaseService.getActiveRankingCharacters(normalized, 5_000),
-      database.rankingSeasonBaseline.findMany()
-    ]);
+    const characters = await gfDatabaseService.getActiveRankingCharacters(normalized, 5_000);
+    const baselines = await database.rankingSeasonBaseline.findMany({
+      where: { characterId: { in: characters.map(row => row.character_id) } }, take: 5_000
+    });
     const calculated = computeSeasonEntries(characters, baselines);
     const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
 
@@ -64,7 +88,7 @@ export class RankingSeasonService {
       throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
     }
     const now = input.now ?? new Date();
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       await this.acquireOperationLock(tx);
       const last = await tx.rankingSeasonHistory.findFirst({ orderBy: { savedAt: "desc" }, select: { savedAt: true } });
       if (last && now.getTime() - last.savedAt.getTime() < RESET_COOLDOWN_MS) {
@@ -77,6 +101,8 @@ export class RankingSeasonService {
       const reset = await this.updateRankingBaselines(tx, now, characters);
       return { ...reset, snapshotSavedAt: captured.savedAt, historyEntries: captured.historyEntries };
     }, { maxWait: 5_000, timeout: 60_000 });
+    this.publicCache.clear();
+    return result;
   }
 
   // Fecha somente a classificacao. O cron chama no domingo anterior ao reset do GF;

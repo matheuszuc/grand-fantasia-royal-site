@@ -39,7 +39,7 @@ function testFiles(directory) {
 }
 const args = process.argv.includes('--migrate')
   ? ['node_modules/prisma/build/index.js', 'migrate', 'deploy']
-  : ['--require', './scripts/node-test-bootstrap.cjs', '--import', 'tsx', '--test', '--test-concurrency=1', ...testFiles(join(root, 'src'))];
+  : ['--require', './scripts/node-test-bootstrap.cjs', '--import', 'tsx', '--test', '--test-concurrency=1', ...testFiles(join(root, 'src')).filter(path => !process.env.ROYAL_TEST_FILTER || path.replaceAll('\\', '/').includes(process.env.ROYAL_TEST_FILTER))];
 const child = spawnSync(process.execPath, args, { cwd: root, env: isolatedEnv, stdio: 'inherit' });
 if (child.error) console.error(child.error.message);
 process.exitCode = child.status ?? 1;

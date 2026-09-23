@@ -43,11 +43,25 @@ export async function buildApp() {
     // request.ip por X-Forwarded-For. Assim, clientes diretos nao conseguem forjar IP.
     trustProxy: env.TRUSTED_PROXY_CIDRS,
     logger: {
-      level: env.NODE_ENV === "production" ? "info" : "debug"
+      level: env.NODE_ENV === "production" ? "info" : "debug",
+      serializers: {
+        req(request) {
+          return { method: request.method, url: request.url?.split("?")[0], id: request.id };
+        }
+      },
+      redact: ["req.headers.authorization", "req.headers.cookie", "res.headers.set-cookie"]
     }
   });
 
   registerErrorHandler(app);
+  app.setNotFoundHandler((_request, reply) => {
+    return reply.status(404).send({ error: { code: "NOT_FOUND", message: "Recurso nao encontrado." } });
+  });
+  app.addHook("onSend", async (_request, reply, payload) => {
+    reply.header("Cache-Control", "private, no-store");
+    reply.header("Pragma", "no-cache");
+    return payload;
+  });
 
   await app.register(helmet, {
     contentSecurityPolicy: {

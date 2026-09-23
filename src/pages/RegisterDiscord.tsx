@@ -56,7 +56,7 @@ export default function RegisterDiscord() {
     setMessage('')
     try {
       await completeRegistrationDiscord()
-      navigate('/verify-email', { state: { email, mode: 'sent' } })
+      navigate('/login', { replace: true, state: { email } })
     } catch (error) {
       setMessage(getApiErrorMessage(error))
       setIsCompleting(false)
@@ -65,7 +65,7 @@ export default function RegisterDiscord() {
 
   return (
     <AuthLayout
-      eyebrow="Etapa 2 de 3"
+      eyebrow="Etapa 3 de 3"
       title="Conecte seu Discord, se quiser."
       subtitle="Você pode vincular agora ou continuar sem Discord."
     >

@@ -126,7 +126,7 @@ export default function Register() {
         code,
         lastValues.password,
       )
-      continueRegistration(lastValues.email, outcome.discordRegistrationRequired)
+      navigate('/verify-email', { state: { email: lastValues.email, mode: 'sent', pendingRegistration: true, retryAfterSeconds: outcome.retryAfterSeconds } })
     } catch {
       setChallengeError(t.recaptchaChallenge.invalidCode)
     } finally {

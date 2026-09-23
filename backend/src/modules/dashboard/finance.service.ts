@@ -281,15 +281,6 @@ function buildPeriodResponse(period: ReturnType<typeof resolvePeriod>) {
   };
 }
 
-function dateRangeWhere(period: ReturnType<typeof resolvePeriod>, field: "approvedAt" | "createdAt" | "updatedAt") {
-  return {
-    [field]: {
-      gte: period.from,
-      lt: toExclusiveEnd(period.to)
-    }
-  };
-}
-
 /**
  * Classification CASE expression shared by every finance query.
  *
@@ -373,20 +364,37 @@ const dateColumnByField = {
   updatedAt: Prisma.raw(`p."updated_at"`)
 } as const;
 
-/**
- * Fetches every payment that counts as finance revenue for the given
- * status/date-field combination, using the exact same classification and
- * inclusion logic as getTimeseries(). This is the single query backing
- * getSummary, getSources, getRoyalCoinPackages and getTransactions so those
- * endpoints can never again diverge from timeseries.
- */
+function financePaymentScope(period: ReturnType<typeof resolvePeriod>, statuses: readonly string[], dateField: keyof typeof dateColumnByField) {
+  return Prisma.sql`FROM "payments" p
+    INNER JOIN "orders" o ON o."id" = p."order_id"
+    INNER JOIN "users" u ON u."id" = o."user_id"
+    WHERE p."status" IN (${Prisma.join([...statuses])}) AND p."currency" = ${FINANCE_CURRENCY}
+      AND ${dateColumnByField[dateField]} >= ${period.from}
+      AND ${dateColumnByField[dateField]} < ${toExclusiveEnd(period.to)}
+      AND ${financeClassificationInclusionSql()}`;
+}
+
+async function aggregateFinancePayments(period: ReturnType<typeof resolvePeriod>, statuses: readonly string[], dateField: keyof typeof dateColumnByField) {
+  const rows = await prisma.$queryRaw<Array<{ source: FinanceRevenueSource; revenue: bigint; transactions: bigint }>>(Prisma.sql`
+    SELECT ${financeClassificationCase()} AS source, SUM(p."amount_cents") AS revenue, COUNT(*) AS transactions
+    ${financePaymentScope(period, statuses, dateField)} GROUP BY 1`);
+  const sourceTotals = toSourceTotals();
+  let totalRevenue = 0;
+  let transactions = 0;
+  for (const row of rows) {
+    sourceTotals[row.source] = { revenue: Number(row.revenue), transactions: Number(row.transactions) };
+    totalRevenue += Number(row.revenue);
+    transactions += Number(row.transactions);
+  }
+  return { sourceTotals, totalRevenue, transactions };
+}
+
 async function fetchFinancePayments(
   period: ReturnType<typeof resolvePeriod>,
   statuses: readonly string[],
-  dateField: "approvedAt" | "createdAt" | "updatedAt"
+  dateField: "approvedAt" | "createdAt" | "updatedAt",
+  page: number, pageSize: number
 ): Promise<FinancePaymentRow[]> {
-  const dateColumn = dateColumnByField[dateField];
-
   return prisma.$queryRaw<FinancePaymentRow[]>(Prisma.sql`
     SELECT
       p."id" AS payment_id,
@@ -410,15 +418,9 @@ async function fetchFinancePayments(
       u."name" AS user_name,
       u."email" AS user_email,
       ${financeClassificationCase()} AS source
-    FROM "payments" p
-    INNER JOIN "orders" o ON o."id" = p."order_id"
-    INNER JOIN "users" u ON u."id" = o."user_id"
-    WHERE p."status" IN (${Prisma.join([...statuses])})
-      AND p."currency" = ${FINANCE_CURRENCY}
-      AND ${dateColumn} >= ${period.from}
-      AND ${dateColumn} < ${toExclusiveEnd(period.to)}
-      AND ${financeClassificationInclusionSql()}
-    ORDER BY p."created_at" DESC
+    ${financePaymentScope(period, statuses, dateField)}
+    ORDER BY p."created_at" DESC, p."id" DESC
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
   `);
 }
 
@@ -474,21 +476,6 @@ function serializeSourceTotals(sourceTotals: ReturnType<typeof toSourceTotals>, 
       sharePercentage: calculateSharePercentage(sourceTotals.ROYAL_COIN.revenue, totalRevenue)
     }
   };
-}
-
-function summarizeFinanceRows(rows: FinancePaymentRow[]) {
-  const sourceTotals = toSourceTotals();
-  let totalRevenue = 0;
-  let transactions = 0;
-
-  for (const row of rows) {
-    sourceTotals[row.source].revenue += row.amount_cents;
-    sourceTotals[row.source].transactions += 1;
-    totalRevenue += row.amount_cents;
-    transactions += 1;
-  }
-
-  return { totalRevenue, transactions, sourceTotals };
 }
 
 function normalizeStatus(status: string): FinanceStatusFilter {
@@ -603,7 +590,7 @@ export function parseFinanceQuery(query: unknown): FinanceQueryInput {
     month: getQueryNumber(query, "month"),
     year: getQueryNumber(query, "year"),
     groupBy: groupBy as FinanceGroupBy | undefined,
-    page: parsePositiveInt(getQueryString(query, "page"), 1, 1, 10_000),
+    page: parsePositiveInt(getQueryString(query, "page"), 1, 1, 1000),
     pageSize: parsePositiveInt(getQueryString(query, "pageSize"), 50, 10, 100),
     status: status as FinanceStatusFilter | undefined
   };
@@ -612,17 +599,13 @@ export function parseFinanceQuery(query: unknown): FinanceQueryInput {
 export class FinanceService {
   async getSummary(input: FinanceQueryInput = {}) {
     const period = resolvePeriod(input);
-    const [approvedRows, pendingRows, refundedRows, chargebackRows] =
+    const [approved, pending, refunded, chargeback] =
       await Promise.all([
-        fetchFinancePayments(period, approvedPaymentStatuses, "approvedAt"),
-        fetchFinancePayments(period, pendingPaymentStatuses, "createdAt"),
-        fetchFinancePayments(period, refundedPaymentStatuses, "updatedAt"),
-        fetchFinancePayments(period, chargebackPaymentStatuses, "updatedAt")
+        aggregateFinancePayments(period, approvedPaymentStatuses, "approvedAt"),
+        aggregateFinancePayments(period, pendingPaymentStatuses, "createdAt"),
+        aggregateFinancePayments(period, refundedPaymentStatuses, "updatedAt"),
+        aggregateFinancePayments(period, chargebackPaymentStatuses, "updatedAt")
       ]);
-    const approved = summarizeFinanceRows(approvedRows);
-    const pending = summarizeFinanceRows(pendingRows);
-    const refunded = summarizeFinanceRows(refundedRows);
-    const chargeback = summarizeFinanceRows(chargebackRows);
 
     return {
       period: buildPeriodResponse(period),
@@ -660,8 +643,7 @@ export class FinanceService {
 
   async getSources(input: FinanceQueryInput = {}) {
     const period = resolvePeriod(input);
-    const approvedRows = await fetchFinancePayments(period, approvedPaymentStatuses, "approvedAt");
-    const approved = summarizeFinanceRows(approvedRows);
+    const approved = await aggregateFinancePayments(period, approvedPaymentStatuses, "approvedAt");
 
     return {
       period: buildPeriodResponse(period),
@@ -679,37 +661,24 @@ export class FinanceService {
       : status === "PENDING"
         ? "createdAt"
         : "updatedAt";
-    const rows = await fetchFinancePayments(period, statuses, dateField);
-    const royalCoinRows = rows.filter((row) => row.source === "ROYAL_COIN");
-    const packageMap = new Map<
-      string,
-      {
-        productCode: string;
-        productName: string;
-        unitAmount: number;
-        royalCoinAmount: number;
-        sales: number;
-        revenue: number;
-      }
-    >();
-
-    for (const row of royalCoinRows) {
-      const current = packageMap.get(row.package_code) ?? {
-        productCode: row.package_code,
-        productName: row.package_name,
-        unitAmount: row.amount_cents,
-        royalCoinAmount: row.reward_amount,
-        sales: 0,
-        revenue: 0
-      };
-
-      current.sales += 1;
-      current.revenue += row.amount_cents;
-      packageMap.set(row.package_code, current);
-    }
-
-    const totalRoyalCoinRevenue = royalCoinRows.reduce((sum, row) => sum + row.amount_cents, 0);
-    const totalRoyalCoinSales = royalCoinRows.length;
+    const packages = await prisma.$queryRaw<Array<{
+      productCode: string; productName: string; unitAmount: number; royalCoinAmount: number; sales: bigint; revenue: bigint;
+    }>>(Prisma.sql`
+      WITH matched AS (
+        SELECT o."package_id", o."package_name", o."reward_amount", p."amount_cents", p."created_at", p."id"
+        ${financePaymentScope(period, statuses, dateField)} AND ${financeClassificationCase()} = 'ROYAL_COIN'
+      ), totals AS (
+        SELECT package_id, COUNT(*) AS sales, SUM(amount_cents) AS revenue FROM matched GROUP BY package_id
+      ), latest AS (
+        SELECT DISTINCT ON (package_id) * FROM matched ORDER BY package_id, created_at DESC, id DESC
+      )
+      SELECT t.package_id AS "productCode", l.package_name AS "productName", l.amount_cents AS "unitAmount",
+        l.reward_amount AS "royalCoinAmount", t.sales, t.revenue
+      FROM totals t JOIN latest l USING (package_id) ORDER BY t.revenue DESC, t.package_id LIMIT 1001`);
+    if (packages.length > 1000) throw new AppError(400, "BAD_REQUEST", "Reduza o periodo para consultar ate 1000 produtos.");
+    const items = packages.map(row => ({ ...row, sales: Number(row.sales), revenue: Number(row.revenue) }));
+    const totalRoyalCoinRevenue = items.reduce((sum, row) => sum + row.revenue, 0);
+    const totalRoyalCoinSales = items.reduce((sum, row) => sum + row.sales, 0);
     const totalSummary = await this.getSummary(input);
 
     return {
@@ -717,7 +686,7 @@ export class FinanceService {
       currency: FINANCE_CURRENCY,
       totalRoyalCoinRevenue,
       totalRoyalCoinSales,
-      items: [...packageMap.values()]
+      items: items
         .sort((a, b) => b.revenue - a.revenue || a.productCode.localeCompare(b.productCode))
         .map((item) => ({
           ...item,
@@ -737,11 +706,13 @@ export class FinanceService {
       : status === "PENDING"
         ? "createdAt"
         : "updatedAt";
-    const page = input.page ?? 1;
-    const pageSize = input.pageSize ?? 50;
-    const rows = await fetchFinancePayments(period, statuses, dateField);
-    const total = rows.length;
-    const pageRows = rows.slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize);
+    const page = Math.min(1000, Math.max(1, Math.trunc(input.page ?? 1)));
+    const pageSize = Math.min(100, Math.max(1, Math.trunc(input.pageSize ?? 50)));
+    const [pageRows, totals] = await Promise.all([
+      fetchFinancePayments(period, statuses, dateField, page, pageSize),
+      aggregateFinancePayments(period, statuses, dateField)
+    ]);
+    const total = totals.transactions;
 
     return {
       period: buildPeriodResponse(period),
@@ -822,11 +793,6 @@ export class FinanceService {
 
   async getIntegrity(input: FinanceQueryInput = {}) {
     const period = resolvePeriod(input);
-    const approvedWhere = {
-      status: "approved",
-      currency: FINANCE_CURRENCY,
-      ...dateRangeWhere(period, "approvedAt")
-    } satisfies Prisma.PaymentWhereInput;
     const [
       approvedPayments,
       missingProductCode,
@@ -834,22 +800,11 @@ export class FinanceService {
       rewardScaleFinancialRecords,
       duplicateExternalPayments
     ] = await Promise.all([
-      prisma.payment.findMany({
-        where: approvedWhere,
-        select: {
-          provider: true,
-          providerPaymentId: true,
-          order: {
-            select: {
-              packageCode: true,
-              packageName: true,
-              rewardType: true,
-              rewardAmount: true,
-              metadata: true
-            }
-          }
-        }
-      }),
+      prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+        SELECT COUNT(*) AS count FROM "payments" p JOIN "orders" o ON o."id" = p."order_id"
+        WHERE p."status" IN (${Prisma.join([...approvedPaymentStatuses])}) AND p."currency" = ${FINANCE_CURRENCY}
+          AND p."approved_at" >= ${period.from} AND p."approved_at" < ${toExclusiveEnd(period.to)}
+          AND (${financeClassificationInclusionSql()}) IS NOT TRUE`),
       prisma.order.count({
         where: {
           createdAt: { gte: period.from, lt: toExclusiveEnd(period.to) },
@@ -885,9 +840,7 @@ export class FinanceService {
         ) duplicates
       `)
     ]);
-    const unclassifiedApprovedPayments = approvedPayments.filter(
-      (payment) => !normalizeFinanceRevenueSource(payment.order)
-    ).length;
+    const unclassifiedApprovedPayments = Number(approvedPayments[0]?.count ?? 0);
     const issues = {
       unclassifiedApprovedPayments,
       rewardScaleFinancialRecords,

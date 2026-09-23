@@ -28,28 +28,17 @@ type ConsumeRateLimitInput = {
 // Antes de escalar horizontalmente, migrar estes buckets para Redis/Postgres.
 const buckets = new Map<string, RateLimitBucket>();
 const MAX_BUCKETS = 10_000;
-const BUCKET_TTL_MS = 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
 let lastCleanupAt = 0;
 
 function cleanupBuckets(now: number) {
-  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS && buckets.size <= MAX_BUCKETS) return;
+  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS && buckets.size < MAX_BUCKETS) return;
   lastCleanupAt = now;
 
   for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now || bucket.lastSeenAt + BUCKET_TTL_MS <= now) buckets.delete(key);
+    if (bucket.resetAt <= now) buckets.delete(key);
   }
-  if (buckets.size < MAX_BUCKETS) return;
 
-  // Sob pressao, descartamos primeiro os buckets que expiram mais cedo — nunca
-  // por ordem de insercao. A ordem de insercao permitia que um flood de chaves
-  // novas (login:email:<aleatorio>, register:ip:<aleatorio>) expulsasse
-  // justamente o bucket ja bloqueado de um alvo real, zerando o contador dele.
-  const byResetAt = [...buckets.entries()].sort((a, b) => a[1].resetAt - b[1].resetAt);
-  for (const [key] of byResetAt) {
-    if (buckets.size < MAX_BUCKETS) break;
-    buckets.delete(key);
-  }
 }
 
 function parseWindowToMs(window: string) {
@@ -85,6 +74,8 @@ export function consumeRateLimit(input: ConsumeRateLimitInput) {
   const currentBucket = buckets.get(input.key);
 
   if (!currentBucket || currentBucket.resetAt <= now) {
+    // Never evict an active restriction: refuse new identities at capacity.
+    if (!currentBucket && buckets.size >= MAX_BUCKETS) return false;
     buckets.set(input.key, {
       count: 1,
       resetAt: now + windowMs,

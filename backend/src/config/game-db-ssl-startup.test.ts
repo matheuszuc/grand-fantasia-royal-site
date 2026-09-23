@@ -21,7 +21,7 @@ function startup(overrides: Record<string, string | undefined> = {}, listen = fa
       DISCORD_CLIENT_ID: "test-client", DISCORD_CLIENT_SECRET: "test-secret",
       DISCORD_REDIRECT_URI: "https://gfroyal.com/api/integrations/discord/callback",
       EMAIL_PROVIDER: "resend", RESEND_API_KEY: "test-only",
-      RECAPTCHA_ENABLED: "true", RECAPTCHA_SECRET_KEY: "test-only",
+      RECAPTCHA_ENABLED: "true", RECAPTCHA_V2_SECRET_KEY: "test-only",
       ADMIN_RESET_CONFIRMATION_CODE: "test-reset-code-123456789!",
       ADMIN_HIGH_VALUE_CONFIRMATION_CODE: "test-high-value-code-123456789!",
       DISCORD_CONTENT_WEBHOOK_SECRET: "test-discord-secret-123456789",

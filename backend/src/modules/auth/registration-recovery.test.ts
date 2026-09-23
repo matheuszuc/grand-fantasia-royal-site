@@ -68,7 +68,7 @@ test("same pending e-mail, login and password resumes verification without creat
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => pendingUser);
   t.mock.method(passwordService, "verifyPassword", async () => true);
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
-  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer" }));
+  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer", createdAt: new Date() }));
   stubDelegate(t, prisma.emailVerificationToken, "findFirst", async () => ({ id: "valid-token" }));
   const resend = t.mock.method(authService, "requestEmailVerificationForUser", async () => ({ sent: false, retryAfterSeconds: 42 }));
   const create = t.mock.method(passwordSynchronizationService, "createSynchronizedAccount", async () => pendingUser);
@@ -84,13 +84,13 @@ test("pending account without a usable token gets a fresh verification attempt",
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => pendingUser);
   t.mock.method(passwordService, "verifyPassword", async () => true);
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
-  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer" }));
+  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer", createdAt: new Date() }));
   const findToken = stubDelegate(t, prisma.emailVerificationToken, "findFirst", async () => null);
   const resend = t.mock.method(authService, "requestEmailVerificationForUser", async () => ({ sent: true, retryAfterSeconds: 60 }));
 
   const result = await authService.register(input, {});
   assert.deepEqual(result, { pendingVerification: true, code: "PENDING_WITHOUT_VALID_TOKEN", retryAfterSeconds: 60 });
-  assert.equal(resend.mock.calls[0]!.arguments[2]!.enforceCooldown, false);
+  assert.equal(resend.mock.callCount(), 1, "resuming registration must use the same quota-protected sender");
   const tokenWhere = findToken.mock.calls[0]!.arguments[0]!.where;
   assert.equal(tokenWhere.usedAt, null);
   assert.deepEqual(tokenWhere.codeAttemptCount, { lt: 5 });
@@ -120,7 +120,7 @@ test("pending account with a different password gets the same generic pending re
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => pendingUser);
   t.mock.method(passwordService, "verifyPassword", async () => false);
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
-  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer" }));
+  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: pendingUser.id, gameLogin: "newplayer", createdAt: new Date() }));
 
   const result = await authService.register(input, {});
   assert.deepEqual(result, {
@@ -142,7 +142,7 @@ test("a game login reserved by another pending registration uses GAME_LOGIN_PEND
   mockRegistrationBase(t);
   t.mock.method(usersRepository, "findByNormalizedEmail", async () => null);
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
-  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: "other", gameLogin: "newplayer" }));
+  stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => ({ userId: "other", gameLogin: "newplayer", createdAt: new Date() }));
   await assert.rejects(() => authService.register(input, {}), (error: unknown) => error instanceof AppError && error.code === "GAME_LOGIN_PENDING");
 });
 
@@ -159,10 +159,12 @@ test("Prisma P2002 is converted to a coherent conflict instead of 500", async (t
   await assert.rejects(() => authService.register(input, {}), (error: unknown) => error instanceof AppError && error.code === "CONFLICT");
 });
 
-test("failed e-mail delivery invalidates the created token so cooldown cannot trap the user", async (t) => {
+test("failed e-mail delivery invalidates the code while retaining the quota record", async (t) => {
+  stubDelegate(t, prisma.emailVerificationToken, "findMany", async () => []);
   const update = stubDelegate(t, prisma.emailVerificationToken, "updateMany", async () => ({ count: 1 }));
   stubDelegate(t, prisma.emailVerificationToken, "create", async () => ({ id: "failed-token" }));
-  stubDelegate(t, prisma, "$transaction", async (operations: Promise<unknown>[]) => Promise.all(operations));
+  stubDelegate(t, prisma, "$executeRaw", async () => 0);
+  stubDelegate(t, prisma, "$transaction", async (callback: (tx: unknown) => unknown) => callback(prisma));
   t.mock.method(emailService, "sendVerificationEmail", async () => { throw new Error("provider unavailable"); });
 
   await assert.rejects(
