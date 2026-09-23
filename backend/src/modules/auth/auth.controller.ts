@@ -10,6 +10,7 @@ import { env } from "../../config/env.js";
 import { createRegistrationDiscordGrant } from "../integrations/registration-discord-grant.js";
 import { authService, isChallengeResult } from "./auth.service.js";
 import { AppError } from "../../utils/safe-error.js";
+import { runWithUniformTiming } from "../../utils/uniform-timing.js";
 import { recaptchaFallbackSchema } from "./auth.schemas.js";
 
 function getRequestInfo(request: FastifyRequest) {
@@ -33,15 +34,34 @@ function sendRegistrationPending(reply: FastifyReply) {
     retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS });
 }
 
+function uniformTimingOptions(request: FastifyRequest, flow: string) {
+  return {
+    targetMs: env.AUTH_UNIFORM_RESPONSE_MS,
+    jitterMs: env.AUTH_UNIFORM_RESPONSE_JITTER_MS,
+    onLateFailure: (error: unknown) => {
+      const code = error instanceof AppError ? error.code : "INTERNAL_ERROR";
+      request.log.warn({ code, flow }, "Auth flow failed after uniform response deadline");
+    }
+  };
+}
+
+const registrationGenericErrorCodes = ["CONFLICT", "GAME_LOGIN_LINKED", "GAME_LOGIN_PENDING",
+  "EMAIL_DELIVERY_FAILED_AFTER_CREATE"];
+
 export async function registerController(request: FastifyRequest, reply: FastifyReply) {
-  try {
-    const result = await authService.register(request.body, getRequestInfo(request));
-    if (isChallengeResult(result)) return reply.status(200).send(result);
-  } catch (error) {
-    if (!(error instanceof AppError) || !["CONFLICT", "GAME_LOGIN_LINKED", "GAME_LOGIN_PENDING",
-      "EMAIL_DELIVERY_FAILED_AFTER_CREATE"].includes(error.code)) throw error;
+  const outcome = await runWithUniformTiming(
+    () => authService.register(request.body, getRequestInfo(request)),
+    uniformTimingOptions(request, "register")
+  );
+
+  if (outcome.status === "done" && isChallengeResult(outcome.value)) {
+    return reply.status(200).send(outcome.value);
   }
-  // Same status, body and cookies for existing, new and unavailable registrations.
+  if (outcome.status === "error" && !(outcome.error instanceof AppError
+    && registrationGenericErrorCodes.includes(outcome.error.code))) {
+    throw outcome.error;
+  }
+  // Same status, body, cookies and timing for existing, new and unavailable registrations.
   return sendRegistrationPending(reply);
 }
 
@@ -108,9 +128,13 @@ export async function resendVerificationController(
   request: FastifyRequest,
   reply: FastifyReply
 ) {
-  const result = await authService.resendVerification(request.body, getRequestInfo(request));
+  const outcome = await runWithUniformTiming(
+    () => authService.resendVerification(request.body, getRequestInfo(request)),
+    uniformTimingOptions(request, "resend_verification")
+  );
 
-  reply.send(result);
+  if (outcome.status === "error") throw outcome.error;
+  reply.send(outcome.status === "done" ? outcome.value : authService.resendVerificationGenericResponse());
 }
 
 export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
@@ -126,9 +150,13 @@ export async function verifyEmailCodeController(request: FastifyRequest, reply: 
 }
 
 export async function forgotPasswordController(request: FastifyRequest, reply: FastifyReply) {
-  const result = await authService.forgotPassword(request.body, getRequestInfo(request));
+  const outcome = await runWithUniformTiming(
+    () => authService.forgotPassword(request.body, getRequestInfo(request)),
+    uniformTimingOptions(request, "forgot_password")
+  );
 
-  reply.send(result);
+  if (outcome.status === "error") throw outcome.error;
+  reply.send(outcome.status === "done" ? outcome.value : authService.forgotPasswordGenericResponse());
 }
 
 export async function resetPasswordController(request: FastifyRequest, reply: FastifyReply) {

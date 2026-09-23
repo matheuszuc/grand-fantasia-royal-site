@@ -95,6 +95,18 @@ export async function getRegistrationDiscordConnectController(
   reply: FastifyReply
 ) {
   const grant = getRegistrationGrant(request);
+  const user = await prisma.user.findUnique({
+    where: { id: grant.userId },
+    select: { discordUserId: true }
+  });
+
+  // A autorizacao de cadastro serve para UM vinculo. Depois dele, uma copia do
+  // cookie nao pode iniciar novo fluxo OAuth para a conta.
+  if (!user || user.discordUserId) {
+    reply.clearCookie(registrationDiscordGrantCookieName, getClearRegistrationDiscordGrantCookieOptions());
+    throw new AppError(401, "REGISTRATION_DISCORD_EXPIRED", "Etapa de cadastro expirada.");
+  }
+
   const { state, cookieValue } = createOauthState(
     grant.userId,
     discordIntegrationService.getStateSecret(),

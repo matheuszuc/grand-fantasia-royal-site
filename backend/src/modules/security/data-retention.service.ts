@@ -84,8 +84,10 @@ export async function runDataRetention(now = new Date()) {
   ]);
 
   const expiredRegistrationReservations = await cleanupExpiredRegistrationReservations(now);
+  const rateLimitCounters = await prisma.rateLimitCounter.deleteMany({ where: { resetAt: { lte: now } } });
   return {
     expiredRegistrationReservations,
+    rateLimitCounters: rateLimitCounters.count,
     sessions: sessions.count,
     emailTokens: emailTokens.count,
     passwordTokens: passwordTokens.count,

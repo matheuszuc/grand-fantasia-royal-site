@@ -62,6 +62,10 @@ const envSchema = z.object({
   EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
   EMAIL_VERIFICATION_MAX_PER_HOUR: z.coerce.number().int().positive().default(5),
   EMAIL_REQUIRE_VERIFIED: booleanStringSchema.default(true),
+  // Tempo fixo (+ jitter) das respostas de cadastro, esqueci a senha e reenvio de
+  // verificacao. Esconde a diferenca de custo entre e-mail existente e inexistente.
+  AUTH_UNIFORM_RESPONSE_MS: z.coerce.number().int().min(0).max(10000).default(1500),
+  AUTH_UNIFORM_RESPONSE_JITTER_MS: z.coerce.number().int().min(0).max(2000).default(250),
   PASSWORD_RESET_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_GLOBAL_WINDOW: z.string().min(1).default("1 minute"),
@@ -95,6 +99,9 @@ const envSchema = z.object({
   RECAPTCHA_FALLBACK_MAX_PER_HOUR: z.coerce.number().int().positive().default(3),
   RECAPTCHA_FALLBACK_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   SINGLE_ACTIVE_SESSION: booleanStringSchema.default(false),
+  // Segundo fator para contas ADMIN: apos a senha correta, o login exige o codigo de 6
+  // digitos enviado ao e-mail da conta (mesmo fluxo de desafio do frontend).
+  ADMIN_LOGIN_EMAIL_CODE_REQUIRED: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
   GF_DB_HOST: z.string().optional(),
   GF_DB_PORT: z.coerce.number().int().positive().default(5432),
   GF_DB_USER: z.string().optional(),

@@ -19,7 +19,7 @@ type RequestInfo = {
 // The register payload carries an Argon2id verifier, never a plaintext password.
 // Registration is finalized only after the client submits the password again.
 export type RecaptchaFallbackPayload =
-  | { purpose: "login"; userId: string; rememberMe?: boolean }
+  | { purpose: "login"; userId: string; rememberMe?: boolean; credentialFingerprint?: string }
   | {
       purpose: "register";
       gameLogin: string;
@@ -140,7 +140,7 @@ export class RecaptchaFallbackService {
     await prisma.recaptchaFallbackChallenge.create({
       data: {
         challengeTokenHash: tokenService.hashToken(challengeToken),
-        codeHash: tokenService.hashToken(code),
+        codeHash: tokenService.hashShortCode(code),
         purpose: input.payload.purpose,
         email,
         // Cifrado em repouso com o mesmo envelope AES-256-GCM de
@@ -211,7 +211,7 @@ export class RecaptchaFallbackService {
       throw invalidChallengeError;
     }
 
-    const codeMatches = safeHashEquals(challenge.codeHash, tokenService.hashToken(code));
+    const codeMatches = safeHashEquals(challenge.codeHash, tokenService.hashShortCode(code));
 
     if (!codeMatches) {
       // Incremento e decisao de exaustao acontecem no mesmo UPDATE. Duas requisicoes

@@ -4,8 +4,14 @@ import { AppError } from "../../utils/safe-error.js";
 
 const GRANT_TTL_MS = 30 * 60 * 1000;
 
+// Chave derivada: o segredo do cliente Discord nao assina diretamente dados do site,
+// mantendo separacao de dominio entre OAuth e esta autorizacao de cadastro.
+function grantKey(secret: string) {
+  return createHmac("sha256", secret).update("registration-discord-grant:key:v1").digest();
+}
+
 function sign(payload: string, secret: string) {
-  return createHmac("sha256", secret).update(`registration-discord:${payload}`).digest("base64url");
+  return createHmac("sha256", grantKey(secret)).update(`registration-discord:${payload}`).digest("base64url");
 }
 
 function safeEqual(left: string, right: string) {

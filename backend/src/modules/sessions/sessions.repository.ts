@@ -18,6 +18,16 @@ type CreateSessionInput = {
 };
 
 export class SessionsRepository {
+  // Existe login bem-sucedido deste usuario a partir do mesmo IP (hash) desde `since`?
+  // Inclui sessoes revogadas/expiradas: o que importa e o historico de acesso legitimo.
+  async hasSessionFromIpHash(userId: string, ipHash: string, since: Date) {
+    const session = await prisma.session.findFirst({
+      where: { userId, ipHash, createdAt: { gt: since } },
+      select: { id: true }
+    });
+    return Boolean(session);
+  }
+
   // Uma sessao so e valida se satisfizer AS DUAS janelas: a absoluta (expiresAt,
   // 7 dias / 12h) e a de inatividade (lastSeenAt dentro de
   // SESSION_IDLE_TIMEOUT_HOURS). Antes so a absoluta era checada, entao um cookie
