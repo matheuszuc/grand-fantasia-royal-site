@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import test, { after, beforeEach } from "node:test";
+
+import { Prisma } from "@prisma/client";
 
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
@@ -33,6 +36,44 @@ after(() => {
 
 type Row = Record<string, any>;
 
+// Simula os locks do Postgres (SELECT ... FOR UPDATE e pg_advisory_xact_lock): cada
+// chave e um mutex liberado no fim da "transacao" (AsyncLocalStorage identifica a
+// transacao corrente, ja que o fake passa o proprio prisma como tx).
+function createLockManager() {
+  const tails = new Map<string, Promise<void>>();
+  const storage = new AsyncLocalStorage<{ releases: Array<() => void>; held: Set<string> }>();
+  return {
+    async runTransaction<T>(fn: () => Promise<T>) {
+      const context = { releases: [] as Array<() => void>, held: new Set<string>() };
+      try {
+        return await storage.run(context, fn);
+      } finally {
+        for (const release of context.releases.reverse()) release();
+      }
+    },
+    async lock(key: string) {
+      const context = storage.getStore();
+      if (!context || context.held.has(key)) return;
+      const previous = tails.get(key) ?? Promise.resolve();
+      let release!: () => void;
+      const current = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      tails.set(key, previous.then(() => current));
+      await previous;
+      context.held.add(key);
+      context.releases.push(release);
+    }
+  };
+}
+
+function matchesStatus(value: string, filter: any) {
+  if (filter === undefined) return true;
+  if (typeof filter === "string") return value === filter;
+  if (filter && Array.isArray(filter.in)) return filter.in.includes(value);
+  return true;
+}
+
 function buildFakeDb() {
   const orders: Row[] = [];
   const payments: Row[] = [];
@@ -59,10 +100,12 @@ function buildFakeDb() {
 
   const restores: Array<() => void> = [];
 
+  const locks = createLockManager();
+
   restores.push(
     stubMethod(prisma, "$transaction" as any, (async (arg: any) => {
       if (typeof arg === "function") {
-        return arg(prisma);
+        return locks.runTransaction(() => arg(prisma));
       }
       return Promise.all(arg);
     }) as any)
@@ -95,7 +138,13 @@ function buildFakeDb() {
   );
 
   restores.push(
-    stubMethod(prisma, "$queryRaw" as any, (async () => []) as any)
+    stubMethod(prisma, "$queryRaw" as any, (async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = Array.isArray(strings) ? strings.join("?") : String(strings);
+      if (sql.includes("FOR UPDATE") || sql.includes("pg_advisory_xact_lock")) {
+        await locks.lock(`${sql}:${values.join(":")}`);
+      }
+      return [];
+    }) as any)
   );
 
   restores.push(
@@ -144,6 +193,12 @@ function buildFakeDb() {
 
   restores.push(
     stubMethod(prisma.idempotencyKey, "create", (async (args: any) => {
+      if (idempotencyKeys.some((entry) => entry.scope === args.data.scope && entry.key === args.data.key)) {
+        throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: "test"
+        });
+      }
       const row = { id: randomUUID(), ...args.data };
       idempotencyKeys.push(row);
       return row;
@@ -232,6 +287,10 @@ function buildFakeDb() {
         currency: args.data.currency,
         providerPaymentId: null,
         providerTxid: null,
+        pixCopyPaste: null,
+        qrCodeData: null,
+        expiresAt: null,
+        failureReason: null,
         createdAt: new Date()
       };
       payments.push(row);
@@ -286,11 +345,113 @@ function buildFakeDb() {
     }) as any)
   );
 
+  function paymentOf(order: Row) {
+    return payments.find((p) => p.id === order.paymentId) ?? null;
+  }
+
+  function matchesOrder(row: Row, where: any) {
+    if (where.userId && row.userId !== where.userId) return false;
+    if (where.rewardType && row.rewardType !== where.rewardType) return false;
+    if (!matchesStatus(row.status, where.status)) return false;
+    if (where.metadata?.path?.[0] === "battlePassSeasonId" && row.metadata?.battlePassSeasonId !== where.metadata.equals) {
+      return false;
+    }
+    if (where.createdAt?.gte && row.createdAt < where.createdAt.gte) return false;
+    if (where.createdAt?.lte && row.createdAt > where.createdAt.lte) return false;
+    const paymentFilter = where.payment?.is;
+    if (paymentFilter) {
+      const payment = paymentOf(row);
+      if (!payment) return false;
+      if (paymentFilter.provider && payment.provider !== paymentFilter.provider) return false;
+      if (!matchesStatus(payment.status, paymentFilter.status)) return false;
+      if (paymentFilter.OR && !payment.providerPaymentId && !payment.providerTxid) return false;
+    }
+    return true;
+  }
+
+  restores.push(
+    stubMethod(prisma.order, "findMany", (async (args: any) => {
+      const rows = orders
+        .filter((row) => matchesOrder(row, args.where ?? {}))
+        .sort((a, b) => {
+          const direction = args.orderBy?.createdAt === "asc" ? 1 : -1;
+          return (a.createdAt.getTime() - b.createdAt.getTime()) * direction;
+        })
+        .slice(0, args.take ?? undefined);
+      return rows.map((row) => ({ ...row, payment: paymentOf(row) }));
+    }) as any)
+  );
+
+  restores.push(
+    stubMethod(prisma.order, "updateMany", (async (args: any) => {
+      let count = 0;
+      for (const row of orders) {
+        if (row.id !== args.where.id || !matchesStatus(row.status, args.where.status)) continue;
+        Object.assign(row, args.data);
+        count += 1;
+      }
+      return { count };
+    }) as any)
+  );
+
+  restores.push(
+    stubMethod(prisma.payment, "updateMany", (async (args: any) => {
+      let count = 0;
+      for (const row of payments) {
+        if (row.id !== args.where.id || !matchesStatus(row.status, args.where.status)) continue;
+        Object.assign(row, args.data);
+        count += 1;
+      }
+      return { count };
+    }) as any)
+  );
+
+  restores.push(
+    stubMethod(prisma.idempotencyKey, "findMany", (async (args: any) => {
+      return idempotencyKeys.filter(
+        (row) => row.scope === args.where.scope && (!args.where.key?.in || args.where.key.in.includes(row.key))
+      );
+    }) as any)
+  );
+
+  restores.push(
+    stubMethod(prisma.idempotencyKey, "upsert", (async (args: any) => {
+      const { scope, key } = args.where.scope_key;
+      const existing = idempotencyKeys.find((row) => row.scope === scope && row.key === key);
+      if (existing) {
+        Object.assign(existing, args.update);
+        return existing;
+      }
+      const row = { id: randomUUID(), ...args.create };
+      idempotencyKeys.push(row);
+      return row;
+    }) as any)
+  );
+
+  restores.push(
+    stubMethod(prisma.idempotencyKey, "updateMany", (async (args: any) => {
+      let count = 0;
+      for (const row of idempotencyKeys) {
+        if (row.scope !== args.where.scope || row.key !== args.where.key) continue;
+        if (args.where.requestHash && row.requestHash !== args.where.requestHash) continue;
+        if (args.where.OR) {
+          const now = args.where.OR[1]?.lockedUntil?.lte;
+          const free = row.lockedUntil === null || row.lockedUntil === undefined || (now && row.lockedUntil <= now);
+          if (!free) continue;
+        }
+        Object.assign(row, args.data);
+        count += 1;
+      }
+      return { count };
+    }) as any)
+  );
+
   return {
     orders,
     payments,
     entitlements,
     auditLogs,
+    idempotencyKeys,
     setUserRow: (row: Row | null) => {
       userRow = row;
     },
@@ -693,4 +854,559 @@ test("claimReward nunca escreve no catalogo administrativo (upsert/create/update
     restoreProcessDelivery();
     db.restore();
   }
+});
+
+// ---------------------------------------------------------------------------
+// Recuperacao de cobrancas pendentes, prevencao de duplicidade e reconciliacao.
+// Nenhum teste chama a Woovi de verdade: createPixCharge/getPixCharge sao stubs.
+// ---------------------------------------------------------------------------
+
+type ChargeStatus = "pending" | "approved" | "expired" | "cancelled" | "unknown";
+
+function stubWoovi(options: {
+  getStatus?: (orderId: string) => ChargeStatus | Error;
+  getAmount?: (orderId: string) => number | null;
+} = {}) {
+  const createCalls: any[] = [];
+  const getCalls: string[] = [];
+  const restores = [
+    stubMethod(wooviPixService, "isEnabled", (() => true) as any),
+    stubMethod(wooviPixService, "createPixCharge", (async (input: any) => {
+      createCalls.push(input);
+      return {
+        provider: "woovi",
+        providerPaymentId: input.orderId,
+        providerTransactionId: `txn-${input.orderId}`,
+        txid: `txn-${input.orderId}`,
+        locationId: null,
+        status: "pending",
+        statusDetail: "ACTIVE",
+        amountCents: input.amountCents,
+        currency: input.currency,
+        externalReference: input.orderId,
+        pixCopiaECola: `copia-cola-${input.orderId}`,
+        qrCodeImage: `qr-${input.orderId}`,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
+      };
+    }) as any),
+    stubMethod(wooviPixService, "getPixCharge", (async (input: any) => {
+      const orderId = input.providerPaymentId as string;
+      getCalls.push(orderId);
+      const status = options.getStatus?.(orderId) ?? "pending";
+      if (status instanceof Error) throw status;
+      return {
+        provider: "woovi",
+        providerPaymentId: orderId,
+        providerTransactionId: `txn-${orderId}`,
+        txid: `txn-${orderId}`,
+        locationId: null,
+        status,
+        statusDetail: status.toUpperCase(),
+        amountCents: options.getAmount ? options.getAmount(orderId) : 5000,
+        currency: "BRL",
+        externalReference: orderId,
+        pixCopiaECola: `copia-cola-${orderId}`,
+        qrCodeImage: `qr-${orderId}`,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        metadata: {}
+      };
+    }) as any)
+  ];
+  return {
+    createCalls,
+    getCalls,
+    restore: () => {
+      for (const restore of restores) restore();
+    }
+  };
+}
+
+async function createOrder() {
+  const result = await battlePassService.createPremiumOrder({
+    userId: USER_ID,
+    idempotencyKey: `test-premium:${randomUUID()}`,
+    requestInfo: baseRequestInfo()
+  });
+  return result as { statusCode: number; body: any };
+}
+
+async function expectAppError(promise: Promise<unknown>, code: string) {
+  await assert.rejects(promise, (error: any) => {
+    assert.equal(error.code, code);
+    return true;
+  });
+}
+
+async function loadReconciliation() {
+  const { battlePassPremiumReconciliationService } = await import("./battle-pass-premium-reconciliation.service.js");
+  return battlePassPremiumReconciliationService;
+}
+
+test("preco do Premium e 5000 centavos no backend e e o valor enviado a Woovi", async () => {
+  const { BATTLE_PASS_PREMIUM_PRICE_CENTS } = await import("./battle-pass.logic.js");
+  assert.equal(BATTLE_PASS_PREMIUM_PRICE_CENTS, 5000);
+
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  try {
+    const result = await createOrder();
+    assert.equal(woovi.createCalls.length, 1);
+    assert.equal(woovi.createCalls[0].amountCents, 5000);
+    assert.equal(woovi.createCalls[0].currency, "BRL");
+    assert.equal(db.orders[0]!.amountCents, 5000);
+    assert.equal(db.payments[0]!.amountCents, 5000);
+    assert.equal(result.body.order.amountCents, 5000);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("corpo da compra Premium nao aceita preco vindo do frontend", async () => {
+  const { battlePassEmptyBodySchema } = await import("./battle-pass.schemas.js");
+  assert.throws(() => battlePassEmptyBodySchema.parse({ amountCents: 1 }));
+  assert.throws(() => battlePassEmptyBodySchema.parse({ seasonId: SEASON_ID }));
+  assert.deepEqual(battlePassEmptyBodySchema.parse({}), {});
+});
+
+test("Pix pendente e reaproveitado: nova tentativa (outra Idempotency-Key) nao cria outra cobranca", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi({ getStatus: () => "pending" });
+  try {
+    const first = await createOrder();
+    // Fechar e reabrir o modal gera outro clique com outra Idempotency-Key.
+    const second = await createOrder();
+    const third = await createOrder();
+
+    assert.equal(db.orders.length, 1);
+    assert.equal(woovi.createCalls.length, 1, "somente uma cobranca criada na Woovi");
+    assert.equal(second.statusCode, 200);
+    assert.equal(second.body.order.id, first.body.order.id);
+    assert.equal(third.body.order.id, first.body.order.id);
+    assert.equal(second.body.pix.pixCopiaECola, first.body.pix.pixCopiaECola);
+    assert.ok(woovi.getCalls.length >= 2, "estado real conferido na Woovi antes de reaproveitar");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("recuperacao apos fechar o navegador devolve o Pix pendente somente da propria conta", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi({ getStatus: () => "pending" });
+  try {
+    const created = await createOrder();
+
+    const recovered = await battlePassService.getPendingPremiumOrder(USER_ID);
+    assert.equal(recovered.state, "pending");
+    assert.equal(recovered.order?.order.id, created.body.order.id);
+    assert.equal(recovered.order?.order.amountCents, 5000);
+    assert.equal(recovered.order?.pix.pixCopiaECola, created.body.pix.pixCopiaECola);
+    assert.equal(recovered.order?.pix.qrCodeImage, created.body.pix.qrCodeImage);
+    assert.ok(recovered.order?.pix.expiresAt);
+    assert.equal(woovi.createCalls.length, 1, "recuperacao nunca cria cobranca");
+
+    const otherUser = await battlePassService.getPendingPremiumOrder("10000000-0000-0000-0000-000000000099");
+    assert.equal(otherUser.state, "none");
+    assert.equal(otherUser.order, null);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("sem compra pendente a recuperacao informa 'none' e a compra segue normalmente", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  try {
+    const recovered = await battlePassService.getPendingPremiumOrder(USER_ID);
+    assert.equal(recovered.state, "none");
+    await createOrder();
+    assert.equal(db.orders.length, 1);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("duas requisicoes simultaneas nao criam dois pedidos nem cobrancas distintas", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi({ getStatus: () => "pending" });
+  try {
+    const results = await Promise.all([createOrder(), createOrder(), createOrder()]);
+
+    assert.equal(db.orders.length, 1, "um unico pedido Premium");
+    assert.equal(db.payments.length, 1);
+    const orderIds = new Set(results.map((result) => result.body.order.id));
+    assert.equal(orderIds.size, 1);
+    // Mesmo que a criacao seja tentada de novo, o correlationID (ID do pedido) e o
+    // mesmo: a Woovi mantem uma unica cobranca.
+    assert.ok(woovi.createCalls.every((call) => call.orderId === db.orders[0]!.id));
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("cobranca realmente expirada na Woovi e substituida com seguranca", async () => {
+  const db = buildFakeDb();
+  let firstOrderId = "";
+  const woovi = stubWoovi({ getStatus: (orderId) => (orderId === firstOrderId ? "expired" : "pending") });
+  try {
+    const first = await createOrder();
+    firstOrderId = first.body.order.id;
+
+    const second = await createOrder();
+    assert.notEqual(second.body.order.id, firstOrderId);
+    assert.equal(db.orders.length, 2);
+    assert.equal(db.orders.find((order) => order.id === firstOrderId)!.status, "expired");
+    assert.equal(db.payments.find((payment) => payment.orderId === firstOrderId)!.status, "expired");
+    assert.ok(db.auditLogs.some((log) => log.eventType === "BATTLE_PASS_PREMIUM_CHARGE_CLOSED_BY_PROVIDER"));
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("prazo local vencido nao basta: cobranca ainda ativa na Woovi e reaproveitada", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi({ getStatus: () => "pending" });
+  try {
+    const first = await createOrder();
+    db.orders[0]!.expiresAt = new Date("2020-01-01T00:00:00.000Z");
+
+    const second = await createOrder();
+    assert.equal(second.body.order.id, first.body.order.id);
+    assert.equal(db.orders.length, 1);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("falha ou status desconhecido na Woovi nao gera nova cobranca automaticamente", async () => {
+  for (const failure of [new Error("timeout"), "unknown" as const]) {
+    const db = buildFakeDb();
+    let failing = false;
+    const woovi = stubWoovi({ getStatus: () => (failing ? failure : "pending") });
+    try {
+      await createOrder();
+      failing = true;
+
+      await expectAppError(createOrder(), "BATTLE_PASS_PREMIUM_PAYMENT_CHECK_UNAVAILABLE");
+      assert.equal(db.orders.length, 1);
+      assert.equal(woovi.createCalls.length, 1);
+      assert.equal(db.orders[0]!.status, "pending_payment", "falha de consulta nao fecha a cobranca");
+
+      const recovered = await battlePassService.getPendingPremiumOrder(USER_ID);
+      assert.equal(recovered.state, "unavailable");
+    } finally {
+      woovi.restore();
+      db.restore();
+    }
+  }
+});
+
+test("pagamento retido (approved_held) bloqueia nova cobranca", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  try {
+    await createOrder();
+    db.orders[0]!.status = "approved_held";
+    db.payments[0]!.status = "approved_held";
+
+    await expectAppError(createOrder(), "BATTLE_PASS_PREMIUM_PAYMENT_HELD");
+    assert.equal(db.orders.length, 1);
+    assert.equal(db.entitlements.length, 0, "retencao nunca concede Premium");
+    const recovered = await battlePassService.getPendingPremiumOrder(USER_ID);
+    assert.equal(recovered.state, "held");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("pagamento ja concluido na Woovi e aprovado pelo servico central em vez de gerar novo Pix", async () => {
+  const db = buildFakeDb();
+  let paid = false;
+  const woovi = stubWoovi({ getStatus: () => (paid ? "approved" : "pending") });
+  try {
+    await createOrder();
+    paid = true;
+
+    await expectAppError(createOrder(), "BATTLE_PASS_PREMIUM_ALREADY_ACTIVE");
+    assert.equal(db.orders.length, 1);
+    assert.equal(db.orders[0]!.status, "paid");
+    assert.equal(db.entitlements.length, 1);
+    assert.equal(db.entitlements[0]!.status, "ACTIVE");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("pagamento confirmado de conta suspensa fica retido na reconciliacao, sem Premium", async () => {
+  const db = buildFakeDb();
+  let paid = false;
+  const woovi = stubWoovi({ getStatus: () => (paid ? "approved" : "pending") });
+  try {
+    await createOrder();
+    paid = true;
+    db.orders[0]!.createdAt = new Date(Date.now() - 10 * 60 * 1000);
+    db.setUserRow({
+      id: USER_ID,
+      email: "user@example.com",
+      name: "Usuario Teste",
+      status: "suspended",
+      discordUserId: "discord-123",
+      emailVerifiedAt: new Date("2026-01-01T00:00:00.000Z")
+    });
+
+    const summary = await (await loadReconciliation()).runOnce();
+
+    assert.equal(summary.held, 1);
+    assert.equal(db.orders[0]!.status, "approved_held");
+    assert.equal(db.entitlements.length, 0);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("pagamento de outra temporada libera somente aquela temporada", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  const OTHER_SEASON = "20000000-0000-0000-0000-000000000077";
+  try {
+    await createOrder();
+    db.orders[0]!.metadata = { ...db.orders[0]!.metadata, battlePassSeasonId: OTHER_SEASON };
+
+    const { ordersService } = await import("../orders/orders.service.js");
+    await ordersService.approvePaymentFromVerifiedWebhook({
+      paymentId: db.payments[0]!.id,
+      providerPaymentId: db.orders[0]!.id,
+      providerEventId: "event-other-season",
+      rawProviderStatus: "COMPLETED"
+    });
+
+    assert.equal(db.entitlements.length, 1);
+    assert.equal(db.entitlements[0]!.seasonId, OTHER_SEASON);
+    assert.ok(!db.entitlements.some((row) => row.seasonId === SEASON_ID), "temporada atual continua sem Premium");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("segunda cobranca paga e marcada como duplicidade financeira sem conceder Premium de novo", async () => {
+  const db = buildFakeDb();
+  let firstOrderId = "";
+  const woovi = stubWoovi({ getStatus: (orderId) => (orderId === firstOrderId ? "expired" : "pending") });
+  try {
+    // Cenario forcado: existiram duas cobrancas (ex.: dados anteriores a esta
+    // protecao) e ambas foram pagas.
+    const first = await createOrder();
+    firstOrderId = first.body.order.id;
+    await createOrder();
+    const firstPayment = db.payments.find((payment) => payment.orderId === firstOrderId)!;
+    const secondPayment = db.payments.find((payment) => payment.orderId !== firstOrderId)!;
+
+    const { ordersService } = await import("../orders/orders.service.js");
+    await ordersService.approvePaymentFromVerifiedWebhook({
+      paymentId: secondPayment.id,
+      providerPaymentId: secondPayment.orderId,
+      providerEventId: "event-second",
+      rawProviderStatus: "COMPLETED"
+    });
+    const duplicate = await ordersService.approvePaymentFromVerifiedWebhook({
+      paymentId: firstPayment.id,
+      providerPaymentId: firstOrderId,
+      providerEventId: "event-first-late",
+      rawProviderStatus: "COMPLETED"
+    });
+
+    assert.equal((duplicate as any).duplicatePremiumPayment, true);
+    assert.equal(db.entitlements.length, 1);
+    assert.equal(db.entitlements[0]!.orderId, secondPayment.orderId, "entitlement nao e reatribuido");
+    assert.equal(firstPayment.status, "approved", "registro financeiro preservado");
+    assert.equal(firstPayment.failureReason, "duplicate_battle_pass_premium_payment");
+    const firstOrder = db.orders.find((order) => order.id === firstOrderId)!;
+    assert.equal(firstOrder.metadata.duplicatePremiumPayment, true);
+    assert.equal(firstOrder.metadata.duplicateOfOrderId, secondPayment.orderId);
+    const audit = db.auditLogs.find((log) => log.eventType === "BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT");
+    assert.ok(audit);
+    assert.equal(audit.metadata.duplicateOrderId, firstOrderId);
+    assert.equal(audit.metadata.activeOrderId, secondPayment.orderId);
+    assert.equal(audit.metadata.amountCents, 5000);
+    assert.equal(audit.metadata.seasonId, SEASON_ID);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("reconciliacao libera o Premium quando o webhook nao chegou", async () => {
+  const db = buildFakeDb();
+  let paid = false;
+  const woovi = stubWoovi({ getStatus: () => (paid ? "approved" : "pending") });
+  try {
+    await createOrder();
+    db.orders[0]!.createdAt = new Date(Date.now() - 10 * 60 * 1000);
+    paid = true;
+
+    const reconciliation = await loadReconciliation();
+    const summary = await reconciliation.runOnce();
+
+    assert.equal(summary.checked, 1);
+    assert.equal(summary.approved, 1);
+    assert.equal(db.orders[0]!.status, "paid");
+    assert.equal(db.entitlements.length, 1);
+    assert.equal(db.entitlements[0]!.orderId, db.orders[0]!.id);
+
+    // Pedido resolvido nao e processado de novo.
+    const again = await reconciliation.runOnce();
+    assert.equal(again.checked, 0);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("webhook e reconciliacao simultaneos aprovam uma unica vez", async () => {
+  const db = buildFakeDb();
+  let paid = false;
+  const woovi = stubWoovi({ getStatus: () => (paid ? "approved" : "pending") });
+  try {
+    await createOrder();
+    db.orders[0]!.createdAt = new Date(Date.now() - 10 * 60 * 1000);
+    paid = true;
+
+    const { ordersService } = await import("../orders/orders.service.js");
+    const reconciliation = await loadReconciliation();
+    await Promise.all([
+      ordersService.approvePaymentFromVerifiedWebhook({
+        paymentId: db.payments[0]!.id,
+        providerPaymentId: db.orders[0]!.id,
+        providerEventId: "event-webhook",
+        rawProviderStatus: "COMPLETED"
+      }),
+      reconciliation.runOnce()
+    ]);
+
+    assert.equal(db.entitlements.length, 1);
+    const approvals = db.auditLogs.filter((log) => log.eventType === "BATTLE_PASS_PREMIUM_ENTITLEMENT_ACTIVATED");
+    assert.equal(approvals.length, 1, "Premium ativado uma unica vez");
+    assert.ok(!db.auditLogs.some((log) => log.eventType === "BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT"));
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("falha da Woovi na reconciliacao nao libera Premium, nao fecha a cobranca e aplica backoff", async () => {
+  const db = buildFakeDb();
+  let failing = false;
+  const woovi = stubWoovi({ getStatus: () => (failing ? new Error("503") : "pending") });
+  try {
+    await createOrder();
+    db.orders[0]!.createdAt = new Date(Date.now() - 10 * 60 * 1000);
+    failing = true;
+
+    const reconciliation = await loadReconciliation();
+    const summary = await reconciliation.runOnce();
+
+    assert.equal(summary.providerFailures, 1);
+    assert.equal(db.entitlements.length, 0);
+    assert.equal(db.orders[0]!.status, "pending_payment");
+    assert.equal(db.payments[0]!.status, "pending");
+    const state = db.idempotencyKeys.find((row) => row.scope === "battle_pass_premium_reconcile");
+    assert.ok(state);
+    assert.equal(state.responseBody.failures, 1);
+    assert.ok(new Date(state.responseBody.nextAttemptAt).getTime() > Date.now());
+
+    // Dentro do backoff o pedido nao e consultado de novo.
+    const callsBefore = woovi.getCalls.length;
+    const again = await reconciliation.runOnce();
+    assert.equal(again.checked, 0);
+    assert.equal(woovi.getCalls.length, callsBefore);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("valor divergente na Woovi nao libera Premium", async () => {
+  const db = buildFakeDb();
+  let paid = false;
+  const woovi = stubWoovi({
+    getStatus: () => (paid ? "approved" : "pending"),
+    getAmount: () => (paid ? 100 : 5000)
+  });
+  try {
+    await createOrder();
+    db.orders[0]!.createdAt = new Date(Date.now() - 10 * 60 * 1000);
+    paid = true;
+
+    const summary = await (await loadReconciliation()).runOnce();
+
+    assert.equal(summary.unresolved, 1);
+    assert.equal(db.entitlements.length, 0);
+    assert.equal(db.orders[0]!.status, "pending_payment");
+    assert.ok(db.auditLogs.some((log) => log.eventType === "BATTLE_PASS_PREMIUM_CHARGE_MISMATCH"));
+    await expectAppError(createOrder(), "BATTLE_PASS_PREMIUM_PAYMENT_CHECK_UNAVAILABLE");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("cobranca vinculada a outra conta nao libera Premium (identidade conferida)", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi({ getStatus: () => "approved" });
+  try {
+    await createOrder();
+    db.payments[0]!.userId = "10000000-0000-0000-0000-000000000099";
+    const { verifyPremiumChargeWithProvider } = await import("./battle-pass-premium-payment.service.js");
+    const order = { ...db.orders[0]!, payment: db.payments[0]! };
+    const result = await verifyPremiumChargeWithProvider(order as any, "test");
+
+    assert.equal(result.kind, "unresolved");
+    assert.equal(db.entitlements.length, 0);
+    assert.equal(db.orders[0]!.status, "pending_payment");
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("lease da reconciliacao impede execucoes concorrentes e e retomado apos vencer", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  try {
+    db.idempotencyKeys.push({
+      id: randomUUID(),
+      scope: "job_lease",
+      key: "battle_pass_premium_reconciliation",
+      requestHash: "other-instance",
+      status: "processing",
+      lockedUntil: new Date(Date.now() + 60_000)
+    });
+    const reconciliation = await loadReconciliation();
+    const summary = await reconciliation.runOnce();
+    assert.equal(summary.skipped, "locked");
+
+    db.idempotencyKeys[0]!.lockedUntil = new Date(Date.now() - 1000);
+    const resumed = await reconciliation.runOnce();
+    assert.equal(resumed.skipped, undefined);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("backoff da reconciliacao cresce e tem teto", async () => {
+  const { premiumReconcileBackoffMs } = await import("./battle-pass-premium-reconciliation.service.js");
+  assert.equal(premiumReconcileBackoffMs(1), 5 * 60 * 1000);
+  assert.equal(premiumReconcileBackoffMs(2), 10 * 60 * 1000);
+  assert.equal(premiumReconcileBackoffMs(50), 6 * 60 * 60 * 1000);
 });

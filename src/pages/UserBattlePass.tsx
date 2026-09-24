@@ -5,6 +5,7 @@ import BattlePassRewardCard from '../features/battle-pass/components/BattlePassR
 import {
   claimBattlePassReward,
   createBattlePassPremiumOrder,
+  getBattlePassPendingPremiumOrder,
   getBattlePassStatus,
   startBattlePass,
 } from '../features/battle-pass/battlePassApi'
@@ -38,6 +39,8 @@ const PAYMENT_PROVIDER_ERROR_CODES = new Set([
   'SERVICE_UNAVAILABLE',
 ])
 
+type PremiumPurchaseState = 'none' | 'pending' | 'held' | 'unavailable'
+
 function getSeasonName(status: BattlePassStatus | null) {
   const date = status?.season.startsAt ? new Date(status.season.startsAt) : new Date()
   return new Intl.DateTimeFormat('pt-BR', {
@@ -57,6 +60,10 @@ export default function UserBattlePass() {
   const [isStarting, setIsStarting] = useState(false)
   const [isBuyingPremium, setIsBuyingPremium] = useState(false)
   const [premiumOrder, setPremiumOrder] = useState<CreateOrderResponse | null>(null)
+  // Pix Premium ainda pagavel, recuperado do backend: reabre o mesmo QR Code em vez
+  // de gerar outra cobranca.
+  const [pendingPremiumOrder, setPendingPremiumOrder] = useState<CreateOrderResponse | null>(null)
+  const [premiumPurchaseState, setPremiumPurchaseState] = useState<PremiumPurchaseState>('none')
   const [claimingKey, setClaimingKey] = useState('')
   const [message, setMessage] = useState('')
   const [loadError, setLoadError] = useState(false)
@@ -67,6 +74,9 @@ export default function UserBattlePass() {
   const currentRewards = activeTrack === 'free' ? displayRewardsFree : displayRewardsPremium
   const progress = status?.progress
   const isCatalogIncomplete = status ? !status.catalog.complete : false
+  const premiumPriceLabel = status?.premiumPrice
+    ? formatCurrencyFromCents(status.premiumPrice.amountCents, status.premiumPrice.currency)
+    : null
   const levelProgress = Math.round(((progress?.currentLevelXp ?? 0) / (progress?.xpPerLevel ?? 100)) * 100)
 
   const loadBattlePass = useCallback(async () => {
@@ -91,6 +101,29 @@ export default function UserBattlePass() {
   useEffect(() => {
     void loadBattlePass()
   }, [loadBattlePass])
+
+  const shouldCheckPendingPremium = Boolean(
+    status?.premiumPurchaseEnabled && status.started && !status.premiumActive,
+  )
+
+  const loadPendingPremiumOrder = useCallback(async () => {
+    try {
+      const pending = await getBattlePassPendingPremiumOrder()
+      setPendingPremiumOrder(pending.state === 'pending' ? pending.order : null)
+      setPremiumPurchaseState(
+        pending.state === 'pending' || pending.state === 'held' || pending.state === 'unavailable'
+          ? pending.state
+          : 'none',
+      )
+      if (pending.state === 'active') void loadBattlePass()
+    } catch {
+      setPremiumPurchaseState('unavailable')
+    }
+  }, [loadBattlePass])
+
+  useEffect(() => {
+    if (shouldCheckPendingPremium) void loadPendingPremiumOrder()
+  }, [shouldCheckPendingPremium, loadPendingPremiumOrder])
 
   useEffect(() => {
     const result = searchParams.get('discord')
@@ -133,16 +166,34 @@ export default function UserBattlePass() {
   }
 
   async function handleActivatePremium() {
-    setIsBuyingPremium(true)
     setMessage('')
 
+    // Pix pendente recuperado: reabre a mesma cobranca, sem nova requisicao.
+    if (pendingPremiumOrder) {
+      setPremiumOrder(pendingPremiumOrder)
+      return
+    }
+
+    setIsBuyingPremium(true)
+
     try {
+      // O backend decide se reaproveita uma cobranca pendente ou cria uma nova.
       const order = await createBattlePassPremiumOrder()
       setPremiumOrder(order)
+      setPendingPremiumOrder(order)
+      setPremiumPurchaseState('pending')
     } catch (error) {
       if (error instanceof ApiError && error.code === 'BATTLE_PASS_PREMIUM_ALREADY_ACTIVE') {
         setMessage(t.battlePass.premiumActive)
         void loadBattlePass()
+      } else if (error instanceof ApiError && error.code === 'BATTLE_PASS_PREMIUM_PAYMENT_HELD') {
+        setPremiumPurchaseState('held')
+        setMessage(t.battlePass.premiumPaymentHeld)
+      } else if (error instanceof ApiError && error.code === 'BATTLE_PASS_PREMIUM_PAYMENT_CHECK_UNAVAILABLE') {
+        setPremiumPurchaseState('unavailable')
+        setMessage(t.battlePass.premiumPaymentCheckUnavailable)
+      } else if (error instanceof ApiError && error.code === 'CONFLICT') {
+        setMessage(t.battlePass.premiumProcessing)
       } else if (error instanceof ApiError && error.code === 'GAME_ACCOUNT_NOT_LINKED') {
         setMessage(t.battlePass.gameAccountRequired)
       } else if (error instanceof ApiError && error.code && PAYMENT_PROVIDER_ERROR_CODES.has(error.code)) {
@@ -278,11 +329,27 @@ export default function UserBattlePass() {
               <p className="battle-pass-kicker">Premium</p>
               <h2 id="premium-banner-title">{t.battlePass.premiumTitle}</h2>
               <p>{t.battlePass.premiumText}</p>
-              <strong>{t.battlePass.premiumPending}</strong>
+              {premiumPriceLabel ? (
+                <p className="battle-pass-premium-price">
+                  <span>{t.battlePass.premiumPriceLabel}</span>
+                  <strong>{premiumPriceLabel}</strong>
+                </p>
+              ) : null}
+              <strong>
+                {premiumPurchaseState === 'pending'
+                  ? t.battlePass.premiumPendingPayment
+                  : premiumPurchaseState === 'held'
+                    ? t.battlePass.premiumPaymentHeld
+                    : premiumPurchaseState === 'unavailable'
+                      ? t.battlePass.premiumPaymentCheckUnavailable
+                      : t.battlePass.premiumPending}
+              </strong>
             </div>
             <button
               type="button"
-              disabled={Boolean(status && (!status.started || isBuyingPremium))}
+              disabled={Boolean(
+                status && (!status.started || isBuyingPremium || premiumPurchaseState === 'held'),
+              )}
               onClick={() => {
                 if (!status?.requirements.discordLinked) {
                   connectDiscord('battle-pass')
@@ -291,7 +358,11 @@ export default function UserBattlePass() {
                 void handleActivatePremium()
               }}
             >
-              {isBuyingPremium ? t.battlePass.loading : t.battlePass.activatePremium}
+              {isBuyingPremium
+                ? t.battlePass.loading
+                : pendingPremiumOrder
+                  ? t.battlePass.premiumResumePayment
+                  : t.battlePass.buyPremium}
             </button>
           </section>
         ) : status?.premiumActive ? (
@@ -348,8 +419,14 @@ export default function UserBattlePass() {
         {premiumOrder && (
           <PixPaymentModal
             kicker="Premium"
-            onClose={() => setPremiumOrder(null)}
+            onClose={() => {
+              setPremiumOrder(null)
+              // A cobranca continua valida: o jogador pode retomar pelo banner.
+              if (shouldCheckPendingPremium) void loadPendingPremiumOrder()
+            }}
             onPaid={() => {
+              setPendingPremiumOrder(null)
+              setPremiumPurchaseState('none')
               setMessage(t.battlePass.premiumActive)
               void loadBattlePass()
             }}

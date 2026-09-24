@@ -22,7 +22,10 @@ import type {
   UpdateBattlePassRewardBody,
   UpsertBattlePassRewardSlotBody
 } from "./battle-pass.schemas.js";
+import { lockBattlePassPremiumPurchaseTx } from "./battle-pass-premium-lock.js";
+import { verifyPremiumChargeWithProvider } from "./battle-pass-premium-payment.service.js";
 import {
+  BATTLE_PASS_PREMIUM_OPEN_ORDER_STATUSES,
   BATTLE_PASS_PREMIUM_PRICE_CENTS,
   BATTLE_PASS_PREMIUM_REWARD_AMOUNT,
   BATTLE_PASS_PREMIUM_REWARD_TYPE,
@@ -45,6 +48,46 @@ import {
 } from "./battle-pass.logic.js";
 
 const battlePassPremiumOrderCreateScope = "battle_pass_premium_order_create";
+
+function hasProviderCharge(payment: { providerPaymentId: string | null; providerTxid: string | null } | null) {
+  return Boolean(payment && (payment.providerPaymentId || payment.providerTxid));
+}
+
+function premiumPaymentHeldError() {
+  return new AppError(
+    409,
+    "BATTLE_PASS_PREMIUM_PAYMENT_HELD",
+    "Seu pagamento do Passe Premium esta em analise. Aguarde a liberacao antes de comprar novamente."
+  );
+}
+
+function premiumPaymentCheckUnavailableError() {
+  return new AppError(
+    503,
+    "BATTLE_PASS_PREMIUM_PAYMENT_CHECK_UNAVAILABLE",
+    "Nao foi possivel confirmar o status do seu Pix pendente. Tente novamente em instantes."
+  );
+}
+
+// Resposta de compra montada a partir da cobranca ja gravada (sem nova chamada de
+// criacao na Woovi). Mesmo formato de POST /battle-pass/premium/order.
+function buildStoredPremiumChargeResponse(
+  order: Parameters<typeof buildCreateOrderResponse>[0],
+  payment: Parameters<typeof buildCreateOrderResponse>[1] & {
+    pixCopyPaste: string | null;
+    qrCodeData: string | null;
+    expiresAt: Date | null;
+  },
+  charge?: PixCharge
+) {
+  return buildCreateOrderResponse(order, payment, {
+    status: "pending",
+    pixCopiaECola: payment.pixCopyPaste ?? charge?.pixCopiaECola ?? null,
+    qrCodeImage: payment.qrCodeData ?? charge?.qrCodeImage ?? null,
+    expiresAt: charge?.expiresAt ?? payment.expiresAt ?? order.expiresAt,
+    unavailableReason: null
+  });
+}
 
 function isCreateOrderResponseShape(value: unknown): value is ReturnType<typeof buildCreateOrderResponse> {
   return Boolean(value && typeof value === "object" && "order" in value && "payment" in value);
@@ -724,6 +767,7 @@ export class BattlePassService {
           },
           premiumActive: false,
           premiumPurchaseEnabled: false,
+          premiumPrice: { amountCents: BATTLE_PASS_PREMIUM_PRICE_CENTS, currency: "BRL" },
           catalog: {
             complete: false,
             expectedFree: BATTLE_PASS_TOTAL_LEVELS,
@@ -1228,6 +1272,32 @@ export class BattlePassService {
       throw new AppError(409, "CONFLICT", "Pedido ainda esta em processamento.");
     }
 
+    // A decisao de reaproveitar ou criar e do backend, nao da Idempotency-Key do
+    // navegador (que muda a cada clique). Uma compra anterior nao resolvida e
+    // verificada na Woovi antes de qualquer nova cobranca.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const resolution = await this.resolveOpenPremiumOrder(userId, season.id, requestInfo.requestId);
+      if (resolution.kind === "pending") {
+        return { statusCode: 200, body: resolution.body };
+      }
+      if (resolution.kind === "active") {
+        throw new AppError(
+          409,
+          "BATTLE_PASS_PREMIUM_ALREADY_ACTIVE",
+          "Voce ja possui o Passe Premium desta temporada."
+        );
+      }
+      if (resolution.kind === "held") {
+        throw premiumPaymentHeldError();
+      }
+      if (resolution.kind === "unresolved") {
+        throw premiumPaymentCheckUnavailableError();
+      }
+      if (resolution.kind === "none") break;
+      // "closed": a Woovi confirmou que a cobranca anterior expirou/foi cancelada;
+      // reavalia uma vez e, sem pendencias, cria uma nova.
+    }
+
     // Phase A: short DB-only transaction creating (or reusing) the pending
     // Order + Payment + idempotency record. Mirrors OrdersService.createOrder's
     // two-phase pattern so the Pix provider call never runs inside a DB transaction.
@@ -1239,6 +1309,12 @@ export class BattlePassService {
       requestInfo
     });
 
+    // Uma requisicao concorrente criou a cobranca entre a verificacao e o lock:
+    // devolve a mesma cobranca em vez de gerar outra.
+    if (context.kind === "existing") {
+      return { statusCode: 200, body: context.body };
+    }
+
     // Phase B: call the provider OUTSIDE the transaction, then finalize.
     return this.attachPixChargeToPremiumOrder({
       context,
@@ -1246,6 +1322,108 @@ export class BattlePassService {
       idempotencyKey,
       requestInfo
     });
+  }
+
+  private findOpenPremiumOrders(
+    client: Prisma.TransactionClient,
+    userId: string,
+    seasonId: string
+  ) {
+    return client.order.findMany({
+      where: {
+        userId,
+        rewardType: BATTLE_PASS_PREMIUM_REWARD_TYPE,
+        status: { in: [...BATTLE_PASS_PREMIUM_OPEN_ORDER_STATUSES] },
+        metadata: {
+          path: ["battlePassSeasonId"],
+          equals: seasonId
+        }
+      },
+      orderBy: { createdAt: "desc" },
+      include: { payment: true }
+    });
+  }
+
+  /**
+   * Estado da compra Premium ainda nao resolvida da conta na temporada. Cobrancas
+   * ja criadas sao conferidas na Woovi: o prazo local de 30 min nunca basta para
+   * considera-las expiradas.
+   */
+  private async resolveOpenPremiumOrder(
+    userId: string,
+    seasonId: string,
+    requestId?: string
+  ): Promise<
+    | { kind: "none" }
+    | { kind: "pending"; body: ReturnType<typeof buildStoredPremiumChargeResponse> }
+    | { kind: "active" }
+    | { kind: "held" }
+    | { kind: "closed" }
+    | { kind: "unresolved" }
+  > {
+    const openOrders = await this.findOpenPremiumOrders(prisma, userId, seasonId);
+
+    if (openOrders.some((order) => order.status === "approved_held")) {
+      return { kind: "held" };
+    }
+
+    const chargedOrders = openOrders.filter((order) => hasProviderCharge(order.payment));
+    if (chargedOrders.length === 0) {
+      return { kind: "none" };
+    }
+
+    let closedAny = false;
+    for (const order of chargedOrders) {
+      const verification = await verifyPremiumChargeWithProvider(
+        order,
+        "battle_pass_premium_open_order_check",
+        requestId
+      );
+
+      if (verification.kind === "pending") {
+        return {
+          kind: "pending",
+          body: buildStoredPremiumChargeResponse(order, order.payment!, verification.charge)
+        };
+      }
+      if (verification.kind === "approved") {
+        return verification.held ? { kind: "held" } : { kind: "active" };
+      }
+      if (verification.kind === "unresolved") {
+        return { kind: "unresolved" };
+      }
+      closedAny = true;
+    }
+
+    return closedAny ? { kind: "closed" } : { kind: "none" };
+  }
+
+  /**
+   * Recupera a compra Premium pendente da conta autenticada na temporada atual
+   * (ex.: depois de fechar o modal ou o navegador). Nunca cria cobranca.
+   */
+  async getPendingPremiumOrder(userId: string, requestInfo: AuditRequestInfo = {}) {
+    const season = await ensureCurrentBattlePassSeasonTx(prisma);
+    const entitlement = await prisma.battlePassEntitlement.findUnique({
+      where: { userId_seasonId: { userId, seasonId: season.id } }
+    });
+    if (entitlement?.status === "ACTIVE") {
+      return { state: "active" as const, order: null };
+    }
+
+    const resolution = await this.resolveOpenPremiumOrder(userId, season.id, requestInfo.requestId);
+    switch (resolution.kind) {
+      case "pending":
+        return { state: "pending" as const, order: resolution.body };
+      case "active":
+        return { state: "active" as const, order: null };
+      case "held":
+        return { state: "held" as const, order: null };
+      case "unresolved":
+        return { state: "unavailable" as const, order: null };
+      default:
+        return { state: "none" as const, order: null };
+    }
   }
 
   private async createPendingPremiumOrderContext(params: {
@@ -1259,31 +1437,32 @@ export class BattlePassService {
     const now = new Date();
     const selectedProvider = getPaymentProvider();
 
-    // Option B (same as royal coin orders): reuse an earlier pending order for this
-    // season that never got a Pix charge, instead of creating a duplicate.
-    const reusableOrder = await prisma.order.findFirst({
-      where: {
-        userId,
-        rewardType: BATTLE_PASS_PREMIUM_REWARD_TYPE,
-        status: "pending_payment",
-        expiresAt: { gt: now },
-        payment: {
-          is: {
-            provider: selectedProvider.provider,
-            providerPaymentId: null,
-            providerTxid: null
-          }
-        },
-        metadata: {
-          path: ["battlePassSeasonId"],
-          equals: seasonId
-        }
-      },
-      orderBy: { createdAt: "desc" },
-      include: { payment: true }
-    });
-
     return prisma.$transaction(async (tx) => {
+      // Serializa com outras requisicoes da mesma conta+temporada (qualquer
+      // instancia) e rele o estado ja sob o lock.
+      await lockBattlePassPremiumPurchaseTx(tx, userId, seasonId);
+      const openOrders = await this.findOpenPremiumOrders(tx, userId, seasonId);
+
+      if (openOrders.some((order) => order.status === "approved_held")) {
+        throw premiumPaymentHeldError();
+      }
+      const orderWithCharge = openOrders.find((order) => hasProviderCharge(order.payment));
+      if (orderWithCharge?.payment) {
+        return {
+          kind: "existing" as const,
+          body: buildStoredPremiumChargeResponse(orderWithCharge, orderWithCharge.payment)
+        };
+      }
+      // Pedido pendente que nunca recebeu cobranca: reaproveitado. Como o
+      // correlationID da Woovi e o ID do pedido, uma nova tentativa de criacao
+      // devolve a mesma cobranca em vez de gerar outra.
+      const reusableOrder = openOrders.find(
+        (order) =>
+          order.status === "pending_payment" &&
+          order.payment?.provider === selectedProvider.provider &&
+          !hasProviderCharge(order.payment)
+      );
+
       const idempotency = await tx.idempotencyKey.create({
         data: {
           scope: battlePassPremiumOrderCreateScope,
@@ -1300,6 +1479,7 @@ export class BattlePassService {
 
       if (reusableOrder?.payment) {
         return {
+          kind: "created" as const,
           idempotencyId: idempotency.id,
           order: reusableOrder,
           payment: reusableOrder.payment
@@ -1360,6 +1540,7 @@ export class BattlePassService {
       });
 
       return {
+        kind: "created" as const,
         idempotencyId: idempotency.id,
         order: orderWithPayment,
         payment
@@ -1745,6 +1926,7 @@ export class BattlePassService {
       },
       premiumActive,
       premiumPurchaseEnabled: env.BATTLE_PASS_PREMIUM_ENABLED,
+      premiumPrice: { amountCents: BATTLE_PASS_PREMIUM_PRICE_CENTS, currency: "BRL" },
       catalog,
       rewardsFree: this.serializeRewards(rewards, "FREE", itemsById, claimMap, {
         discordLinked,

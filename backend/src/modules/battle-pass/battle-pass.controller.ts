@@ -403,6 +403,18 @@ export async function postBattlePassPremiumOrderController(
   reply.status(result.statusCode).send(result.body);
 }
 
+// Recupera a compra Premium pendente da conta autenticada (ex.: depois de fechar o
+// modal ou o navegador). Nunca cria cobranca; a resposta so contem dados da propria
+// conta e o necessario para reexibir o Pix.
+export async function postBattlePassPremiumPendingOrderController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  battlePassEmptyBodySchema.parse(request.body ?? {});
+  const user = await getVerifiedUser(request);
+  reply.send(await battlePassService.getPendingPremiumOrder(user.id, getRequestInfo(request)));
+}
+
 export async function postBattlePassSiteVisitController(
   request: FastifyRequest,
   reply: FastifyReply

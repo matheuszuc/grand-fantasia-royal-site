@@ -1728,6 +1728,18 @@
   font-size: 1.15rem;
 }
 
+.battle-pass-premium-banner .battle-pass-premium-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.battle-pass-premium-banner .battle-pass-premium-price strong {
+  margin-top: 0;
+  font-size: 1.6rem;
+}
+
 .battle-pass-premium-active {
   border-color: rgba(111, 216, 154, 0.38);
   color: #6fd89a;

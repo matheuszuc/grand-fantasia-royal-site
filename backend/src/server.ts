@@ -4,6 +4,7 @@ import { env, serverHost } from "./config/env.js";
 import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 import { registerMissionStateCron } from "./modules/battle-pass/mission-state-cron.service.js";
+import { registerBattlePassPremiumReconciliationCron } from "./modules/battle-pass/battle-pass-premium-reconciliation-cron.service.js";
 import { registerInvitationActivityCron } from "./modules/invitations/invitation-activity-cron.service.js";
 import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.service.js";
 import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
@@ -34,11 +35,14 @@ async function start() {
   const invitationTask = registerInvitationActivityCron();
   const gameDeliveryTask = registerGameDeliveryCron();
   const dataRetentionTask = registerDataRetentionCron();
+  // Reconciliacao Pix do Passe Premium com a Woovi (pagamentos sem webhook).
+  const premiumReconciliationTask = registerBattlePassPremiumReconciliationCron();
   if (arenaTask) scheduledTasks.push(arenaTask);
   if (missionStateTask) scheduledTasks.push(missionStateTask);
   if (invitationTask) scheduledTasks.push(invitationTask);
   if (gameDeliveryTask) scheduledTasks.push(gameDeliveryTask);
   if (dataRetentionTask) scheduledTasks.push(dataRetentionTask);
+  if (premiumReconciliationTask) scheduledTasks.push(premiumReconciliationTask);
   scheduledTasks.push(...registerRankingSeasonCron());
 
   let shuttingDown = false;
