@@ -166,6 +166,8 @@ export type Translations = {
     currentLevel: string; levelXp: string; levelLabel: string
     premiumTitle: string; premiumText: string; activatePremium: string
     premiumDemoMessage: string; premiumActive: string; premiumPending: string
+    premiumPriceLabel: string; buyPremium: string; premiumResumePayment: string; premiumPendingPayment: string
+    premiumPaymentHeld: string; premiumPaymentCheckUnavailable: string; premiumProcessing: string
     premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; maintenance: string; tabsLabel: string
     freeTab: string; premiumTab: string; claim: string; claimSuccess: string
     claimError: string; loading: string; retry: string
@@ -688,6 +690,13 @@ const ptBR: Translations = {
     premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
     premiumActive: 'Passe Premium ativo nesta temporada',
     premiumPending: 'Ative para desbloquear as recompensas Premium desta temporada.',
+    premiumPriceLabel: 'Valor do Passe Premium',
+    buyPremium: 'Comprar Premium',
+    premiumResumePayment: 'Continuar pagamento Pix',
+    premiumPendingPayment: 'Voce tem um Pix pendente para o Passe Premium. Continue o pagamento com o mesmo QR Code.',
+    premiumPaymentHeld: 'Seu pagamento do Passe Premium esta em analise. Aguarde a liberacao antes de comprar novamente.',
+    premiumPaymentCheckUnavailable: 'Nao foi possivel confirmar o status do seu Pix pendente. Tente novamente em instantes.',
+    premiumProcessing: 'Sua compra do Passe Premium ainda esta em processamento. Aguarde alguns instantes.',
     premiumUnavailable: 'Compra Premium ainda nao esta configurada.',
     premiumProviderUnavailable: 'Nao foi possivel processar o pagamento no momento. Tente novamente mais tarde.',
     catalogIncomplete: 'Catalogo do Passe de Batalha incompleto.',

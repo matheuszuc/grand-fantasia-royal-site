@@ -149,3 +149,24 @@ test("bloqueio de claim separa Discord, start, Premium, nivel e conta do jogo", 
     premiumActive: false
   }), "NONE");
 });
+
+test("compra do Premium nao altera o estado das recompensas gratuitas", () => {
+  for (const level of [1, 5, 6, 30]) {
+    for (const claimed of [false, true]) {
+      const base = { claimed, level, track: "FREE" as const, currentLevel: 5 };
+      assert.equal(
+        getBattlePassRewardState({ ...base, premiumActive: false }),
+        getBattlePassRewardState({ ...base, premiumActive: true })
+      );
+    }
+  }
+  // Premium ativo nao pula a progressao: nivel nao alcancado continua bloqueado.
+  assert.equal(
+    getBattlePassRewardState({ claimed: false, level: 6, track: "PREMIUM", currentLevel: 5, premiumActive: true }),
+    "LOCKED"
+  );
+  assert.equal(
+    getBattlePassRewardState({ claimed: false, level: 5, track: "PREMIUM", currentLevel: 5, premiumActive: true }),
+    "AVAILABLE"
+  );
+});

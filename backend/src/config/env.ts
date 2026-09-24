@@ -140,6 +140,11 @@ const envSchema = z.object({
   // bem mais rapido que o de Arena, porque o jogador espera ver o XP da missao
   // logo depois de entrega-la. Se vazio, o cron nao e registrado.
   BATTLE_PASS_MISSION_CRON_EXPRESSION: z.string().default("*/2 * * * *"),
+  // Reconciliacao de cobrancas Pix do Passe Premium com a Woovi (recupera pagamentos
+  // cujo webhook nao chegou). Padrao a cada 5 minutos. Se vazio, o cron nao e registrado.
+  BATTLE_PASS_PREMIUM_RECONCILE_CRON_EXPRESSION: z.string().default("*/5 * * * *"),
+  // Maximo de consultas a Woovi por execucao da reconciliacao.
+  BATTLE_PASS_PREMIUM_RECONCILE_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
   INVITATION_ACTIVITY_CRON_EXPRESSION: z.string().default("5 0 * * *"),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: z.string().min(43).optional(),

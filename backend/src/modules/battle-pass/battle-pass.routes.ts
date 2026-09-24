@@ -9,6 +9,7 @@ import {
   getBattlePassStatusController,
   postBattlePassClaimController,
   postBattlePassPremiumOrderController,
+  postBattlePassPremiumPendingOrderController,
   postBattlePassSiteVisitController,
   postBattlePassStartController
 } from "./battle-pass.controller.js";
@@ -47,6 +48,13 @@ export async function battlePassRoutes(app: FastifyInstance) {
       ]
     },
     postBattlePassPremiumOrderController
+  );
+  app.post(
+    "/premium/order/pending",
+    {
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf]
+    },
+    postBattlePassPremiumPendingOrderController
   );
   app.post(
     "/site-visit",

@@ -129,3 +129,17 @@ export function createBattlePassPremiumOrder() {
     timeoutMs: CREATE_PREMIUM_ORDER_TIMEOUT_MS,
   })
 }
+
+export type BattlePassPendingPremiumOrder =
+  | { state: 'pending'; order: CreateOrderResponse }
+  | { state: 'none' | 'active' | 'held' | 'unavailable'; order: null }
+
+// Recupera o Pix Premium pendente da conta (apos fechar o modal ou o navegador).
+// Nunca cria cobranca.
+export function getBattlePassPendingPremiumOrder() {
+  return apiRequest<BattlePassPendingPremiumOrder>('/api/battle-pass/premium/order/pending', {
+    body: {},
+    csrf: true,
+    method: 'POST',
+  })
+}

@@ -33,6 +33,10 @@ export const BATTLE_PASS_PREMIUM_PRICE_CENTS = 5000;
 // sentinela positivo (1), pois nao representa quantidade de moeda.
 export const BATTLE_PASS_PREMIUM_REWARD_TYPE = "BATTLE_PASS_PREMIUM";
 export const BATTLE_PASS_PREMIUM_REWARD_AMOUNT = 1;
+// Payment.failureReason de um segundo pagamento confirmado para um Premium ja ativo.
+export const BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT_REASON = "duplicate_battle_pass_premium_payment";
+// Pedidos Premium ainda nao resolvidos: bloqueiam a criacao de uma nova cobranca.
+export const BATTLE_PASS_PREMIUM_OPEN_ORDER_STATUSES = ["pending_payment", "approved_held"] as const;
 export const BATTLE_PASS_TIME_ZONE = "America/Sao_Paulo";
 export type BattlePassTrack = (typeof BATTLE_PASS_TRACKS)[number];
 export type BattlePassRewardState =

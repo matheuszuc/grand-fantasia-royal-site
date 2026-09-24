@@ -15,7 +15,11 @@ import {
   hashRequest,
   idempotencyKeySchema
 } from "../idempotency/idempotency.utils.js";
-import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import {
+  BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT_REASON,
+  BATTLE_PASS_PREMIUM_REWARD_TYPE
+} from "../battle-pass/battle-pass.logic.js";
+import { lockBattlePassPremiumPurchaseTx } from "../battle-pass/battle-pass-premium-lock.js";
 import { normalizeFinanceRevenueSource } from "../dashboard/finance.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
@@ -1106,6 +1110,92 @@ export class OrdersService {
             "CONFLICT",
             "Pedido do Passe Premium sem temporada associada."
           );
+        }
+
+        // Serializa com a criacao de cobrancas e com a aprovacao de outro pedido da
+        // mesma conta+temporada (webhook e reconciliacao podem chegar juntos).
+        await lockBattlePassPremiumPurchaseTx(tx, payment.userId, seasonId);
+        const existingEntitlement = await tx.battlePassEntitlement.findUnique({
+          where: { userId_seasonId: { userId: payment.userId, seasonId } }
+        });
+
+        // Segundo pedido pago para um Premium ja ativo: o dinheiro foi recebido e o
+        // registro financeiro e preservado, mas NAO e uma segunda aquisicao. Nao
+        // reativa/reatribui o entitlement, nao concede compensacao e nao estorna
+        // automaticamente — fica sinalizado para reconciliacao administrativa.
+        if (
+          existingEntitlement?.status === "ACTIVE" &&
+          existingEntitlement.orderId !== payment.orderId
+        ) {
+          const duplicatePayment = await tx.payment.update({
+            where: { id: payment.id },
+            data: { failureReason: BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT_REASON }
+          });
+          const baseMetadata = metadata && typeof metadata === "object" && !Array.isArray(metadata)
+            ? (metadata as Prisma.JsonObject)
+            : {};
+          const duplicateOrder = await tx.order.update({
+            where: { id: payment.orderId },
+            data: {
+              metadata: {
+                ...baseMetadata,
+                duplicatePremiumPayment: true,
+                duplicateOfOrderId: existingEntitlement.orderId,
+                duplicateDetectedAt: now.toISOString()
+              }
+            }
+          });
+          await tx.paymentAuditLog.create({
+            data: {
+              actorType: "webhook",
+              eventType: "PAYMENT_APPROVED",
+              entityType: "payment",
+              entityId: payment.id,
+              userId: payment.userId,
+              orderId: payment.orderId,
+              paymentId: payment.id,
+              requestId: input.requestId ?? null,
+              success: true,
+              metadata: input.metadata
+            }
+          });
+          await tx.paymentAuditLog.create({
+            data: {
+              actorType: "system",
+              eventType: "BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT",
+              entityType: "payment",
+              entityId: payment.id,
+              userId: payment.userId,
+              orderId: payment.orderId,
+              paymentId: payment.id,
+              requestId: input.requestId ?? null,
+              success: false,
+              reason: "manual_reconciliation_required",
+              metadata: {
+                seasonId,
+                activeEntitlementId: existingEntitlement.id,
+                activeOrderId: existingEntitlement.orderId,
+                duplicateOrderId: payment.orderId,
+                duplicatePaymentId: payment.id,
+                providerPaymentId: duplicatePayment.providerPaymentId,
+                providerTxid: duplicatePayment.providerTxid,
+                amountCents: payment.amountCents,
+                currency: payment.currency
+              }
+            }
+          });
+
+          return {
+            alreadyApproved: false,
+            order: duplicateOrder,
+            payment: duplicatePayment,
+            walletTransaction: null,
+            rewardDelivery: null,
+            gameDelivery: null,
+            progressAdded: false,
+            battlePassEntitlement: existingEntitlement,
+            duplicatePremiumPayment: true
+          };
         }
 
         // Idempotent by design: a duplicate webhook delivery or a status-poll race

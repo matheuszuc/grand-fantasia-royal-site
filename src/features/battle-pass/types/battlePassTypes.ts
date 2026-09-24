@@ -70,6 +70,8 @@ export type BattlePassStatus = {
   progress: BattlePassProgress
   premiumActive: boolean
   premiumPurchaseEnabled: boolean
+  // Preco definido pelo backend (fonte unica); a cobranca sempre usa o valor do servidor.
+  premiumPrice?: { amountCents: number; currency: string }
   catalog: {
     complete: boolean
     expectedFree: number
