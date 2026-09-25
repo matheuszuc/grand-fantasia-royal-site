@@ -75,6 +75,11 @@ export const emailOnlySchema = z.object({
 export const SUPPORTED_LANGUAGES = ["pt-BR", "en-US", "es", "fr"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
+export const resendVerificationSchema = z.object({
+  email: emailSchema,
+  lang: z.enum(SUPPORTED_LANGUAGES).optional()
+});
+
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
   lang: z.enum(SUPPORTED_LANGUAGES).optional(),
@@ -131,6 +136,7 @@ export const authenticatedUserSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type EmailOnlyInput = z.infer<typeof emailOnlySchema>;
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type VerifyEmailQuery = z.infer<typeof verifyEmailQuerySchema>;
 export type VerifyEmailCodeInput = z.infer<typeof verifyEmailCodeSchema>;

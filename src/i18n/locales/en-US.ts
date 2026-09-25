@@ -170,6 +170,8 @@ const enUS: Translations = {
     noEmail: 'Please provide your email to resend verification.',
     noEmailCode: 'Please provide your email to confirm the code.',
     codeInvalid: 'Please enter the confirmation code received by email.',
+    resumeHint: "Couldn't finish verification? If your registration was started a while ago, the account reservation may have expired. Go back to registration and enter the same e-mail, login and password again to resume.",
+    resumeRegistration: "Resume registration",
   },
 
   forgotPassword: {

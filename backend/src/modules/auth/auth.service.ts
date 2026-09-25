@@ -27,7 +27,7 @@ import { AppError, RecaptchaError } from "../../utils/safe-error.js";
 import {
   authCookieSchema,
   changePasswordSchema,
-  emailOnlySchema,
+  resendVerificationSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -36,7 +36,8 @@ import {
   verifyEmailQuerySchema,
   type AuthenticatedUser,
   type ChangePasswordInput,
-  type EmailOnlyInput,
+  type ResendVerificationInput,
+  type SupportedLanguage,
   type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
@@ -461,22 +462,33 @@ export class AuthService {
   }
 
   async resendVerification(input: unknown, requestInfo: RequestInfo): Promise<SuccessResponse> {
-    const parsedInput = emailOnlySchema.parse(input) satisfies EmailOnlyInput;
+    const parsedInput = resendVerificationSchema.parse(input) satisfies ResendVerificationInput;
     const emailNormalized = normalizeEmail(parsedInput.email);
     logResendEvent("verification email resend requested", emailNormalized);
     const user = await usersService.findByEmail(emailNormalized);
 
     if (user && !user.emailVerifiedAt && !isBlockedUserStatus(user.status)) {
-      const delivery = await this.requestEmailVerificationForUser(user, requestInfo);
+      const reservation = user.status === "pending_verification"
+        ? await passwordSynchronizationService.getPendingRegistrationState(user.id)
+        : "linked";
 
-      logResendEvent(
-        delivery.sent
-          ? "verification email resend sent"
-          : "verification email resend blocked by cooldown",
-        emailNormalized
-      );
-      // Cooldown ativo nao altera a resposta: um codigo/mensagem proprio revelaria
-      // que o e-mail pertence a uma conta pendente.
+      if (reservation === "missing" || reservation === "expired") {
+        // A new code could never activate the account: the temporary game hash
+        // is gone. Tell the real owner (by e-mail) to resume the registration.
+        await this.requestRegistrationResume(user, reservation, parsedInput.lang ?? "pt-BR", requestInfo);
+        logResendEvent("verification email resend requires registration resume", emailNormalized);
+      } else {
+        const delivery = await this.requestEmailVerificationForUser(user, requestInfo);
+
+        logResendEvent(
+          delivery.sent
+            ? "verification email resend sent"
+            : "verification email resend blocked by cooldown",
+          emailNormalized
+        );
+      }
+      // Cooldown ativo ou cadastro a retomar nao alteram a resposta: um
+      // codigo/mensagem proprio revelaria que o e-mail pertence a uma conta pendente.
     } else {
       // No pending user (not found, already verified, or blocked). Response stays
       // generic so the caller cannot tell whether the e-mail exists.
@@ -484,6 +496,54 @@ export class AuthService {
     }
 
     return this.resendVerificationGenericResponse();
+  }
+
+  // Pending registration without a usable reservation: invalidate codes that can
+  // no longer complete and e-mail resume instructions (throttled like resends).
+  // Never throws on delivery failure, so the public response stays generic.
+  private async requestRegistrationResume(
+    user: User,
+    reservation: "missing" | "expired",
+    lang: SupportedLanguage,
+    requestInfo: RequestInfo
+  ) {
+    const now = new Date();
+    const invalidated = await prisma.emailVerificationToken.updateMany({
+      where: { userId: user.id, usedAt: null },
+      data: { usedAt: now }
+    });
+    const recentlySent = await prisma.securityEvent.findFirst({
+      where: {
+        userId: user.id,
+        eventType: "EMAIL_VERIFICATION_RESEND_REQUIRES_REGISTRATION_RESUME",
+        createdAt: { gt: new Date(now.getTime() - env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000) },
+        metadata: { path: ["resumeEmailSent"], equals: true }
+      },
+      select: { id: true }
+    });
+
+    let resumeEmailSent = false;
+    if (!recentlySent) {
+      try {
+        await emailService.sendRegistrationResumeEmail(user.email, new URL("/register", env.APP_PUBLIC_URL).toString(), lang);
+        resumeEmailSent = true;
+      } catch {
+        logResendEvent("registration resume email delivery failed");
+      }
+    }
+
+    await securityEventsService.record({
+      userId: user.id,
+      eventType: "EMAIL_VERIFICATION_RESEND_REQUIRES_REGISTRATION_RESUME",
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      metadata: {
+        reason: reservation === "missing" ? "REGISTRATION_RESERVATION_MISSING" : "REGISTRATION_RESERVATION_EXPIRED",
+        invalidatedTokens: invalidated.count,
+        resumeEmailSent,
+        throttled: Boolean(recentlySent)
+      }
+    });
   }
 
   resendVerificationGenericResponse(): SuccessResponse {

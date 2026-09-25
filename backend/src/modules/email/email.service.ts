@@ -61,6 +61,103 @@ function buildPasswordResetEmail(resetLink: string, lang: SupportedLanguage) {
   };
 }
 
+type RegistrationResumeTexts = {
+  subject: string;
+  heading: string;
+  intro: string;
+  instructions: string;
+  fields: [string, string, string];
+  outcome: string;
+  cta: string;
+  forgot: string;
+  ignore: string;
+};
+
+const REGISTRATION_RESUME_TEXTS: Record<SupportedLanguage, RegistrationResumeTexts> = {
+  "pt-BR": {
+    subject: "Retome seu cadastro no Grand Fantasia Royal",
+    heading: "Seu cadastro precisa ser retomado",
+    intro: "A reserva da sua conta de jogo expirou antes da confirmação do e-mail.",
+    instructions: "Volte à página de cadastro e informe novamente:",
+    fields: ["o mesmo e-mail;", "o mesmo login;", "sua senha."],
+    outcome: "Se os dados forem válidos, sua reserva será recriada e você poderá concluir a verificação normalmente.",
+    cta: "Retomar cadastro",
+    forgot: "Não lembra a senha? Use \"Esqueci minha senha\" no login para definir uma nova e depois retome o cadastro com ela.",
+    ignore: "Se você não criou uma conta no Grand Fantasia Royal, ignore este e-mail."
+  },
+  "en-US": {
+    subject: "Resume your Grand Fantasia Royal registration",
+    heading: "Your registration needs to be resumed",
+    intro: "Your game account reservation expired before your e-mail was confirmed.",
+    instructions: "Go back to the registration page and enter again:",
+    fields: ["the same e-mail;", "the same login;", "your password."],
+    outcome: "If the details are valid, your reservation will be recreated and you can finish verification normally.",
+    cta: "Resume registration",
+    forgot: "Forgot your password? Use \"Forgot password\" on the login page to set a new one, then resume registration with it.",
+    ignore: "If you did not create a Grand Fantasia Royal account, ignore this e-mail."
+  },
+  es: {
+    subject: "Retoma tu registro en Grand Fantasia Royal",
+    heading: "Tu registro debe ser retomado",
+    intro: "La reserva de tu cuenta de juego expiró antes de confirmar el correo.",
+    instructions: "Vuelve a la página de registro e ingresa nuevamente:",
+    fields: ["el mismo correo;", "el mismo login;", "tu contraseña."],
+    outcome: "Si los datos son válidos, tu reserva se creará de nuevo y podrás completar la verificación normalmente.",
+    cta: "Retomar registro",
+    forgot: "¿No recuerdas la contraseña? Usa \"Olvidé mi contraseña\" en el inicio de sesión para definir una nueva y luego retoma el registro con ella.",
+    ignore: "Si no creaste una cuenta en Grand Fantasia Royal, ignora este correo."
+  },
+  fr: {
+    subject: "Reprenez votre inscription sur Grand Fantasia Royal",
+    heading: "Votre inscription doit être reprise",
+    intro: "La réservation de votre compte de jeu a expiré avant la confirmation de l'e-mail.",
+    instructions: "Revenez à la page d'inscription et saisissez à nouveau :",
+    fields: ["le même e-mail ;", "le même identifiant ;", "votre mot de passe."],
+    outcome: "Si les informations sont valides, votre réservation sera recréée et vous pourrez terminer la vérification normalement.",
+    cta: "Reprendre l'inscription",
+    forgot: "Mot de passe oublié ? Utilisez « Mot de passe oublié » sur la page de connexion pour en définir un nouveau, puis reprenez l'inscription avec celui-ci.",
+    ignore: "Si vous n'avez pas créé de compte Grand Fantasia Royal, ignorez cet e-mail."
+  }
+};
+
+// Sent instead of a verification code when the pending game reservation is
+// gone. The link carries no token or password: it only opens /register.
+export function buildRegistrationResumeEmail(resumeLink: string, lang: SupportedLanguage) {
+  const texts = REGISTRATION_RESUME_TEXTS[lang];
+
+  return {
+    subject: texts.subject,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+        <h1 style="margin: 0 0 16px;">${texts.heading}</h1>
+        <p>${texts.intro}</p>
+        <p>${texts.instructions}</p>
+        <ul>${texts.fields.map((field) => `<li>${field}</li>`).join("")}</ul>
+        <p>${texts.outcome}</p>
+        <p><a href="${resumeLink}">${texts.cta}</a></p>
+        <p>${texts.forgot}</p>
+        <p>${texts.ignore}</p>
+      </div>
+    `,
+    text: [
+      texts.heading,
+      "",
+      texts.intro,
+      "",
+      texts.instructions,
+      ...texts.fields.map((field) => `- ${field}`),
+      "",
+      texts.outcome,
+      "",
+      `${texts.cta}: ${resumeLink}`,
+      "",
+      texts.forgot,
+      "",
+      texts.ignore
+    ].join("\n")
+  };
+}
+
 export class TimeoutResend extends Resend {
   constructor(key: string, private readonly timeoutMs: number) {
     super(key);
@@ -260,6 +357,36 @@ export class EmailService {
       const result = await this.getResendClient().emails.send({
         from: env.EMAIL_FROM,
         to: input.email,
+        subject: message.subject,
+        html: message.html,
+        text: message.text
+      });
+
+      if (result.error) {
+        handleResendError(result.error);
+      }
+    } catch (error) {
+      handleResendError(error);
+    }
+  }
+
+  async sendRegistrationResumeEmail(email: string, resumeLink: string, lang: SupportedLanguage = "pt-BR") {
+    assertEmailProviderAllowed();
+
+    if (env.EMAIL_PROVIDER === "console") {
+      console.info("[dev-email] Registration resume email", {
+        to: email,
+        resumeLink,
+        lang
+      });
+      return;
+    }
+
+    try {
+      const message = buildRegistrationResumeEmail(resumeLink, lang);
+      const result = await this.getResendClient().emails.send({
+        from: env.EMAIL_FROM,
+        to: email,
         subject: message.subject,
         html: message.html,
         text: message.text

@@ -24,7 +24,7 @@ type VerificationStatus = 'idle' | 'loading' | 'success' | 'error'
 const verificationRequestsByToken = new Map<string, Promise<AuthApiResult>>()
 
 export default function VerifyEmail() {
-  const { t } = useTranslation()
+  const { t, lang } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -37,6 +37,7 @@ export default function VerifyEmail() {
   const [cooldown, setCooldown] = useState(retryAfterSeconds ?? 0)
   const [isConfirmingCode, setIsConfirmingCode] = useState(false)
   const [isSending, setIsSending] = useState(false)
+  const [hasResent, setHasResent] = useState(false)
   const [message, setMessage] = useState<string>()
   const [errorMessage, setErrorMessage] = useState<string>()
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>(
@@ -117,7 +118,8 @@ export default function VerifyEmail() {
     setErrorMessage(undefined)
 
     try {
-      const result = await authApi.resendVerification(email)
+      const result = await authApi.resendVerification(email, lang)
+      setHasResent(true)
       setMessage(result.code === 'RATE_LIMITED'
         ? t.register.errors.rateLimit
         : t.verifyEmail.codeSent)
@@ -173,6 +175,16 @@ export default function VerifyEmail() {
 
             {message && <Alert tone="success">{message}</Alert>}
             {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
+
+            {/* Generic on purpose: it never confirms that the e-mail exists. */}
+            {verificationStatus !== 'success' && (verificationStatus === 'error' || hasResent) && (
+              <div className="space-y-3">
+                <Alert>{t.verifyEmail.resumeHint}</Alert>
+                <Link className={`${styles.verifyButton} ${styles.loginButton}`} to="/register">
+                  {t.verifyEmail.resumeRegistration}
+                </Link>
+              </div>
+            )}
 
             {verificationStatus !== 'success' && (
               <form className="space-y-3" onSubmit={handleConfirmCode}>

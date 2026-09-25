@@ -44,3 +44,14 @@ test('pending registration response navigates to verification with resend cooldo
   assert.match(register, /pendingRegistration: true/)
   assert.match(register, /retryAfterSeconds: outcome\.retryAfterSeconds/)
 })
+
+test('verification page offers a generic resume-registration path', async () => {
+  const verify = await read('src/pages/VerifyEmail.tsx')
+  assert.match(verify, /to="\/register"/)
+  assert.match(verify, /t\.verifyEmail\.resumeHint/)
+  for (const locale of ['pt-BR.ts', 'en-US.ts', 'fr.ts', 'es.ts']) {
+    const source = await read(`src/i18n/locales/${locale}`)
+    for (const key of ['resumeHint', 'resumeRegistration']) assert.match(source, new RegExp(`${key}:`), `${locale} is missing ${key}`)
+    assert.doesNotMatch(source.match(/resumeHint:.*$/m)?.[0] ?? '', /encontramos|we found|encontramos tu|nous avons trouvé/i)
+  }
+})

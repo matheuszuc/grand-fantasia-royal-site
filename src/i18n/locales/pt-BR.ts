@@ -62,6 +62,7 @@ export type Translations = {
     resendIn: string; backToLogin: string; loading: string; codeSent: string
     emailSuccess: string; tokenInvalid: string; noEmail: string
     noEmailCode: string; codeInvalid: string
+    resumeHint: string; resumeRegistration: string
   }
   forgotPassword: {
     title: string; subtitle: string; submit: string; submitting: string
@@ -421,6 +422,8 @@ const ptBR: Translations = {
     noEmail: 'Informe o e-mail para reenviar a verificação.',
     noEmailCode: 'Informe o e-mail para confirmar o código.',
     codeInvalid: 'Informe o código de confirmação recebido por e-mail.',
+    resumeHint: "Não foi possível concluir a verificação? Se seu cadastro foi iniciado há algum tempo, a reserva da conta pode ter expirado. Volte ao cadastro e informe novamente o mesmo e-mail, login e senha para retomar o processo.",
+    resumeRegistration: "Retomar cadastro",
   },
 
   forgotPassword: {
