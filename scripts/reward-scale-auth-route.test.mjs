@@ -9,7 +9,7 @@ const rewardScaleRoute = await readFile(new URL('../src/routes/RewardScaleRoute.
 
 test('rota publica da Escala informa que a funcionalidade esta em beta', () => {
   assert.match(appRoutes, /const UnderConstruction = lazy\(\(\) => import\('\.\.\/pages\/UnderConstruction'\)\)/)
-  assert.match(appRoutes, /path="\/escala" element={<UnderConstruction \/>}/)
+  assert.match(appRoutes, /path="\/escala" element={<RewardScaleEntryRoute><UnderConstruction \/><\/RewardScaleEntryRoute>}/)
   assert.match(underConstruction, /TODO: substituir pela implementacao real/)
   assert.match(underConstruction, /t\.underConstruction/)
 })

@@ -7,6 +7,7 @@ import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
 import WikiPublicRoute from './WikiPublicRoute'
 import RewardScaleRoute from './RewardScaleRoute'
+import RewardScaleEntryRoute from './RewardScaleEntryRoute'
 
 const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs'))
 const AdminDashboard = lazy(() => import('../pages/AdminDashboard'))
@@ -52,7 +53,7 @@ export default function AppRoutes() {
         <Route path="/wiki/:id" element={<WikiPublicRoute><WikiRoyalItem /></WikiPublicRoute>} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
-        <Route path="/escala" element={<UnderConstruction />} />
+        <Route path="/escala" element={<RewardScaleEntryRoute><UnderConstruction /></RewardScaleEntryRoute>} />
         <Route path="/loja" element={<UserStore />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
