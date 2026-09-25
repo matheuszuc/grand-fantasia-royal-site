@@ -451,6 +451,7 @@ const es: Translations = {
     levelXp: 'Proximo nivel',
     levelLabel: 'Nivel',
     premiumTitle: 'Desbloquea la Ruta Premium',
+    premiumProductTitle: 'Pase de Batalla Premium',
     premiumText: 'Activa Premium para liberar retroactivamente recompensas de niveles ya alcanzados.',
     activatePremium: 'Activar Pase Premium',
     premiumDemoMessage: 'Pase Premium activado solo en esta demostracion visual.',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { royalAssets } from '../assets/royalAssets'
 import BattlePassRewardCard from '../features/battle-pass/components/BattlePassRewardCard'
@@ -41,15 +41,6 @@ const PAYMENT_PROVIDER_ERROR_CODES = new Set([
 
 type PremiumPurchaseState = 'none' | 'pending' | 'held' | 'unavailable'
 
-function getSeasonName(status: BattlePassStatus | null) {
-  const date = status?.season.startsAt ? new Date(status.season.startsAt) : new Date()
-  return new Intl.DateTimeFormat('pt-BR', {
-    month: 'long',
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-  }).format(date)
-}
-
 export default function UserBattlePass() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -67,7 +58,6 @@ export default function UserBattlePass() {
   const [claimingKey, setClaimingKey] = useState('')
   const [message, setMessage] = useState('')
   const [loadError, setLoadError] = useState(false)
-  const seasonName = useMemo(() => getSeasonName(status), [status])
   const displayRewardsFree = status?.rewardsFree ?? []
   const displayRewardsPremium = status?.rewardsPremium ?? []
   const premiumVisible = Boolean(status?.premiumActive || status?.premiumPurchaseEnabled)
@@ -260,10 +250,8 @@ export default function UserBattlePass() {
       <main className="battle-pass-page">
         <section className="battle-pass-hero">
           <div className="battle-pass-hero-copy">
-            <p className="battle-pass-kicker">{t.battlePass.kicker}</p>
             <h1>{t.battlePass.title}</h1>
             <p>{t.battlePass.subtitle}</p>
-            <strong>{seasonName}</strong>
           </div>
           <img className="battle-pass-hero-art" src={royalAssets.crystals.gold} alt="" />
           <div className="battle-pass-progress-panel">
@@ -432,7 +420,7 @@ export default function UserBattlePass() {
             }}
             order={premiumOrder}
             summaryRows={[
-              { label: t.battlePass.premiumTitle, value: seasonName },
+              { label: t.battlePass.title, value: t.battlePass.premiumProductTitle },
               {
                 label: t.store.valueLabel,
                 value: formatCurrencyFromCents(premiumOrder.order.amountCents, premiumOrder.order.currency),

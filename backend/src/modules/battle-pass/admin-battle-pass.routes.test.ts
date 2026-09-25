@@ -31,6 +31,46 @@ const battlePassApiKey = {
 };
 const confirmationCode = env.ADMIN_RESET_CONFIRMATION_CODE ?? "confirm";
 
+test("listagem de jogadores exige autenticacao e scope battle_pass", async () => {
+  const app = await buildApp();
+  try {
+    const anonymous = await app.inject({ method: "GET", url: "/api/admin/battle-pass/current/players" });
+    assert.equal(anonymous.statusCode, 401);
+
+    const findKey = mock.method(adminApiKeyService, "findActiveBySecret", async () => wrongScopeApiKey);
+    const denied = await app.inject({ method: "GET", url: "/api/admin/battle-pass/current/players", headers: { "x-admin-api-key": "suk_test" } });
+    assert.equal(denied.statusCode, 403);
+    assert.equal(findKey.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
+test("listagem administrativa repassa busca, filtro e paginação validados", async () => {
+  const findKey = mock.method(adminApiKeyService, "findActiveBySecret", async () => battlePassApiKey);
+  mock.method(adminApiKeyService, "touchLastUsed", async () => battlePassApiKey);
+  const list = mock.method(battlePassService, "getCurrentSeasonPlayers", async () => ({
+    season: { id: "season", status: "ACTIVE" },
+    summary: { participants: 2, basic: 1, premium: 1, highestLevel: 7 },
+    players: [], pagination: { page: 2, pageSize: 1, total: 1, totalPages: 1 }
+  }));
+  const app = await buildApp();
+  try {
+    const response = await app.inject({
+      method: "GET", url: "/api/admin/battle-pass/current/players?page=2&pageSize=1&search=Ana&passType=PREMIUM",
+      headers: { "x-admin-api-key": "suk_test" }
+    });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(list.mock.calls[0]?.arguments[0], { page: 2, pageSize: 1, search: "Ana", passType: "PREMIUM" });
+    assert.equal(response.json().summary.premium, 1);
+    assert.equal(findKey.mock.callCount(), 1);
+  } finally {
+    await app.close();
+    mock.restoreAll();
+  }
+});
+
 test("rota da Life Admin Tool Node/Electron esta registrada e exige API key", async () => {
   const app = await buildApp();
 

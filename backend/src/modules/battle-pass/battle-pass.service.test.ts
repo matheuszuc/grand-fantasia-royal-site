@@ -216,7 +216,7 @@ test("resetCurrentSeasonProgress apaga somente o progresso da temporada ativa e 
     { id: "reward-current", seasonId: activeSeasonId }
   ];
   const claims = [{ id: "claim-old", seasonId: previousSeasonId }, { id: "claim-current", seasonId: activeSeasonId }];
-  const entitlements = [{ id: "ent-old", seasonId: previousSeasonId }, { id: "ent-current", seasonId: activeSeasonId }];
+  const entitlements = [{ id: "ent-old", seasonId: previousSeasonId, status: "ACTIVE" }, { id: "ent-current", seasonId: activeSeasonId, status: "ACTIVE" }];
   const progress = [{ id: "progress-old", seasonId: previousSeasonId }, { id: "progress-current", seasonId: activeSeasonId }];
   const xpEvents = [{ id: "xp-old", seasonId: previousSeasonId }, { id: "xp-current", seasonId: activeSeasonId }];
   const originalSeasons = structuredClone(seasons);
@@ -287,7 +287,7 @@ test("resetCurrentSeasonProgress apaga somente o progresso da temporada ativa e 
       affected: { claims: 1, entitlements: 1, progress: 1, xpEvents: 1 }
     });
     assert.deepEqual(claims, [{ id: "claim-old", seasonId: previousSeasonId }]);
-    assert.deepEqual(entitlements, [{ id: "ent-old", seasonId: previousSeasonId }]);
+    assert.deepEqual(entitlements, [{ id: "ent-old", seasonId: previousSeasonId, status: "ACTIVE" }]);
     assert.deepEqual(progress, [{ id: "progress-old", seasonId: previousSeasonId }]);
     assert.deepEqual(xpEvents, [{ id: "xp-old", seasonId: previousSeasonId }]);
     assert.deepEqual(seasons, originalSeasons);
@@ -310,5 +310,45 @@ test("resetCurrentSeasonProgress apaga somente o progresso da temporada ativa e 
     restoreClaimsDelete();
     restoreSeasonFindMany();
     restoreTransaction();
+  }
+});
+
+test("getCurrentSeasonPlayers agrega participantes sem duplicar, inclui Premium sem progresso e filtra a temporada ativa", async () => {
+  const now = new Date();
+  const query = { page: 2, pageSize: 1, search: "ana", passType: "PREMIUM" as const };
+  const calls: Array<{ method: string; args: any }> = [];
+  const restoreTransaction = stubPrismaMethod(prisma, "$transaction", (async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as unknown as typeof prisma.$transaction);
+  const restoreSeason = stubPrismaMethod(prisma.battlePassSeason, "findMany", (async () => [{ id: SEASON_ID, status: "ACTIVE", startsAt: now, endsAt: now }]) as unknown as typeof prisma.battlePassSeason.findMany);
+  const restoreCount = stubPrismaMethod(prisma.user, "count", (async (args: any) => {
+    calls.push({ method: "count", args });
+    return calls.filter((call) => call.method === "count").length === 1 ? 3 : 1;
+  }) as unknown as typeof prisma.user.count);
+  const restoreAggregate = stubPrismaMethod(prisma.battlePassProgress, "aggregate", (async (args: any) => {
+    calls.push({ method: "aggregate", args });
+    return { _max: { currentLevel: 12 } };
+  }) as unknown as typeof prisma.battlePassProgress.aggregate);
+  const restoreFindUsers = stubPrismaMethod(prisma.user, "findMany", (async (args: any) => {
+    calls.push({ method: "findMany", args });
+    return [{ id: USER_ID, name: "Ana", email: "ana@example.com", battlePassProgress: [], battlePassEntitlements: [{ updatedAt: now }] }];
+  }) as unknown as typeof prisma.user.findMany);
+  try {
+    const response = await battlePassService.getCurrentSeasonPlayers(query);
+    assert.equal(response.season.id, SEASON_ID);
+    assert.deepEqual(response.summary, { participants: 3, basic: 2, premium: 1, highestLevel: 12 });
+    assert.deepEqual(response.players[0], {
+      userId: USER_ID, name: "Ana", email: "ana@example.com", passType: "PREMIUM",
+      premiumActive: true, currentLevel: 1, currentXp: 0, updatedAt: now
+    });
+    const find = calls.find((call) => call.method === "findMany")!.args;
+    assert.equal(find.skip, 1);
+    assert.equal(find.take, 1);
+    assert.equal(find.where.AND[0].OR.length, 4);
+    assert.deepEqual(find.where.AND[0].OR.map((entry: any) => (Object.values(entry)[0] as any).some.seasonId), [SEASON_ID, SEASON_ID, SEASON_ID, SEASON_ID]);
+    assert.equal(find.where.AND[1].battlePassEntitlements.some.status, "ACTIVE");
+    assert.equal(find.where.AND[2].OR[0].name.contains, "ana");
+    assert.equal(find.select.battlePassProgress.where.seasonId, SEASON_ID);
+    assert.equal(find.select.battlePassEntitlements.where.seasonId, SEASON_ID);
+  } finally {
+    restoreFindUsers(); restoreAggregate(); restoreCount(); restoreSeason(); restoreTransaction();
   }
 });

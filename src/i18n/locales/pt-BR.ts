@@ -164,7 +164,7 @@ export type Translations = {
   battlePass: {
     kicker: string; title: string; layoutSubtitle: string; subtitle: string
     currentLevel: string; levelXp: string; levelLabel: string
-    premiumTitle: string; premiumText: string; activatePremium: string
+    premiumTitle: string; premiumProductTitle: string; premiumText: string; activatePremium: string
     premiumDemoMessage: string; premiumActive: string; premiumPending: string
     premiumPriceLabel: string; buyPremium: string; premiumResumePayment: string; premiumPendingPayment: string
     premiumPaymentHeld: string; premiumPaymentCheckUnavailable: string; premiumProcessing: string
@@ -685,6 +685,7 @@ const ptBR: Translations = {
     levelXp: 'Proximo nivel',
     levelLabel: 'Nivel',
     premiumTitle: 'Desbloqueie a Trilha Premium',
+    premiumProductTitle: 'Passe de Batalha Premium',
     premiumText: 'Ative o Premium para liberar recompensas dos niveis ja alcancados de forma retroativa.',
     activatePremium: 'Ativar Passe Premium',
     premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
