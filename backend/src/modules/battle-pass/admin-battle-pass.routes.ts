@@ -7,6 +7,7 @@ import {
   deleteCurrentBattlePassRewardSlotController,
   getBattlePassCatalogController,
   getCurrentBattlePassController,
+  getCurrentBattlePassPlayersController,
   postCurrentBattlePassProgressResetController,
   postCurrentBattlePassVisibilityController,
   putCurrentBattlePassRewardSlotController,
@@ -24,6 +25,10 @@ export async function adminBattlePassRoutes(app: FastifyInstance) {
   app.get("/current", {
     preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]
   }, getCurrentBattlePassController);
+
+  app.get("/current/players", {
+    preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]
+  }, getCurrentBattlePassPlayersController);
 
   app.get("/catalog", {
     preHandler: [requireAdminToolAuth("battle_pass"), adminReadRateLimit]

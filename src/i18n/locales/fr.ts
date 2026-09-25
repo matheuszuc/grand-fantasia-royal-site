@@ -451,6 +451,7 @@ const fr: Translations = {
     levelXp: 'Niveau suivant',
     levelLabel: 'Niveau',
     premiumTitle: 'Debloquez la Piste Premium',
+    premiumProductTitle: 'Passe de combat Premium',
     premiumText: 'Activez Premium pour liberer retroactivement les recompenses des niveaux deja atteints.',
     activatePremium: 'Activer le Passe Premium',
     premiumDemoMessage: 'Passe Premium active seulement dans cette demonstration visuelle.',

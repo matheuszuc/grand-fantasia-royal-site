@@ -18,6 +18,7 @@ import { getPaymentProvider } from "../payments/payment-provider.factory.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
 import { buildCreateOrderResponse } from "../orders/orders.service.js";
 import type {
+  BattlePassPlayersQuery,
   ReplaceBattlePassRewardsBody,
   UpdateBattlePassRewardBody,
   UpsertBattlePassRewardSlotBody
@@ -283,6 +284,67 @@ export class BattlePassQuestProvider {
 }
 
 export class BattlePassService {
+  async getCurrentSeasonPlayers(query: BattlePassPlayersQuery) {
+    return prisma.$transaction(async (tx) => {
+      const season = await this.resolveCurrentActiveSeasonTx(tx);
+      const seasonId = season.id;
+      const participation: Prisma.UserWhereInput = {
+        OR: [
+          { battlePassProgress: { some: { seasonId } } },
+          { battlePassEntitlements: { some: { seasonId } } },
+          { battlePassXpEvents: { some: { seasonId } } },
+          { battlePassClaims: { some: { seasonId } } }
+        ]
+      };
+      const premium: Prisma.UserWhereInput = {
+        battlePassEntitlements: { some: { seasonId, status: "ACTIVE" } }
+      };
+      const conditions: Prisma.UserWhereInput[] = [participation];
+      if (query.passType === "PREMIUM") conditions.push(premium);
+      if (query.passType === "BASIC") conditions.push({ NOT: premium });
+      if (query.search) conditions.push({ OR: [
+        { name: { contains: query.search, mode: "insensitive" } },
+        { email: { contains: query.search, mode: "insensitive" } }
+      ] });
+      const where: Prisma.UserWhereInput = { AND: conditions };
+      const [participants, premiumCount, level, total, users] = await Promise.all([
+        tx.user.count({ where: participation }),
+        tx.user.count({ where: { AND: [participation, premium] } }),
+        tx.battlePassProgress.aggregate({ where: { seasonId }, _max: { currentLevel: true } }),
+        tx.user.count({ where }),
+        tx.user.findMany({
+          where,
+          orderBy: [{ name: "asc" }, { id: "asc" }],
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+          select: {
+            id: true, name: true, email: true,
+            battlePassProgress: { where: { seasonId }, select: { currentLevel: true, currentXp: true, updatedAt: true } },
+            battlePassEntitlements: { where: { seasonId, status: "ACTIVE" }, select: { updatedAt: true } }
+          }
+        })
+      ]);
+
+      return {
+        season: { id: season.id, status: season.status, startsAt: season.startsAt, endsAt: season.endsAt },
+        summary: { participants, basic: participants - premiumCount, premium: premiumCount, highestLevel: level._max.currentLevel ?? 0 },
+        players: users.map((user) => {
+          const progress = user.battlePassProgress[0];
+          const entitlement = user.battlePassEntitlements[0];
+          return {
+            userId: user.id, name: user.name, email: user.email,
+            passType: entitlement ? "PREMIUM" : "BASIC",
+            premiumActive: Boolean(entitlement),
+            currentLevel: progress?.currentLevel ?? 1,
+            currentXp: progress?.currentXp ?? 0,
+            updatedAt: progress?.updatedAt ?? entitlement?.updatedAt ?? null
+          };
+        }),
+        pagination: { page: query.page, pageSize: query.pageSize, total, totalPages: Math.ceil(total / query.pageSize) }
+      };
+    });
+  }
+
   async getCurrentSeasonWithRewards() {
     return prisma.$transaction(async (tx) => {
       const season = await this.resolveCurrentActiveSeasonTx(tx);

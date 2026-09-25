@@ -94,6 +94,15 @@ export const resetBattlePassProgressBodySchema = z
   })
   .strict();
 
+export const battlePassPlayersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  search: z.string().trim().max(100).default(""),
+  passType: z.enum(["ALL", "BASIC", "PREMIUM"]).default("ALL")
+}).strict();
+
+export type BattlePassPlayersQuery = z.infer<typeof battlePassPlayersQuerySchema>;
+
 export const battlePassClaimBodySchema = z
   .object({
     level: z.number().int().min(1).max(BATTLE_PASS_TOTAL_LEVELS),

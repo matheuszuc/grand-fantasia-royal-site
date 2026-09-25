@@ -7,6 +7,7 @@ import { getHeaderValue, idempotencyKeySchema } from "../idempotency/idempotency
 import {
   battlePassClaimBodySchema,
   battlePassEmptyBodySchema,
+  battlePassPlayersQuerySchema,
   battlePassRewardParamsSchema,
   battlePassRewardSlotParamsSchema,
   deleteBattlePassRewardSlotBodySchema,
@@ -120,6 +121,14 @@ export async function getCurrentBattlePassController(
   reply: FastifyReply
 ) {
   reply.send(serializeSeason(await battlePassService.getCurrentSeasonWithRewards()));
+}
+
+export async function getCurrentBattlePassPlayersController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const query = battlePassPlayersQuerySchema.parse(request.query ?? {});
+  reply.send(await battlePassService.getCurrentSeasonPlayers(query));
 }
 
 export async function getBattlePassCatalogController(

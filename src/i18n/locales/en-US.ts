@@ -451,6 +451,7 @@ const enUS: Translations = {
     levelXp: 'Next level',
     levelLabel: 'Level',
     premiumTitle: 'Unlock the Premium Track',
+    premiumProductTitle: 'Premium Battle Pass',
     premiumText: 'Activate Premium to retroactively unlock rewards from levels already reached.',
     activatePremium: 'Activate Premium Pass',
     premiumDemoMessage: 'Premium Pass activated only in this visual demo.',
