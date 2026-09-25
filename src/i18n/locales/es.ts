@@ -170,6 +170,8 @@ const es: Translations = {
     noEmail: 'Ingresa tu correo para reenviar la verificación.',
     noEmailCode: 'Ingresa tu correo para confirmar el código.',
     codeInvalid: 'Ingresa el código de confirmación recibido por correo.',
+    resumeHint: "¿No se pudo completar la verificación? Si tu registro se inició hace un tiempo, la reserva de la cuenta puede haber expirado. Vuelve al registro e ingresa nuevamente el mismo correo, login y contraseña para retomar el proceso.",
+    resumeRegistration: "Retomar registro",
   },
 
   forgotPassword: {

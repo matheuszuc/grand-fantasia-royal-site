@@ -145,10 +145,10 @@ export const authApi = {
     })
   },
 
-  async resendVerification(email: string) {
+  async resendVerification(email: string, lang?: Language) {
     const response = await apiRequest<SuccessResponse>('/auth/resend-verification-email', {
       method: 'POST',
-      body: { email },
+      body: { email, lang },
     })
 
     return toResult(response, formMessages.resendVerification)

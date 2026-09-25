@@ -170,6 +170,8 @@ const fr: Translations = {
     noEmail: "Veuillez fournir votre e-mail pour renvoyer la vérification.",
     noEmailCode: "Veuillez fournir votre e-mail pour confirmer le code.",
     codeInvalid: "Veuillez saisir le code de confirmation reçu par e-mail.",
+    resumeHint: "Impossible de terminer la vérification ? Si votre inscription a commencé il y a un moment, la réservation du compte a peut-être expiré. Revenez à l'inscription et saisissez à nouveau le même e-mail, identifiant et mot de passe pour reprendre.",
+    resumeRegistration: "Reprendre l'inscription",
   },
 
   forgotPassword: {

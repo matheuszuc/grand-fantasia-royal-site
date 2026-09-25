@@ -21,6 +21,20 @@ export function pendingRegistrationExpired(pending: { createdAt: Date }, now = D
   return pending.createdAt.getTime() + PENDING_REGISTRATION_TTL_MS <= now;
 }
 
+// Internal reason for a verification that failed only because the game-account
+// reservation (and its temporary game hash) is gone. Publicly it stays
+// INVALID_OR_EXPIRED_TOKEN; telemetry must not blame the token/code.
+export const REGISTRATION_RESERVATION_EXPIRED = "REGISTRATION_RESERVATION_EXPIRED";
+
+export class RegistrationReservationExpiredError extends AppError {
+  readonly reason = REGISTRATION_RESERVATION_EXPIRED;
+  constructor(message: string) {
+    super(400, "INVALID_OR_EXPIRED_TOKEN", message);
+  }
+}
+
+export type PendingRegistrationState = "linked" | "usable" | "missing" | "expired";
+
 async function releaseExpiredReservation(tx: Prisma.TransactionClient, gameLogin: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"registration:" + gameLogin}))`;
   await tx.pendingGameAccount.deleteMany({ where: { gameLogin,
@@ -148,6 +162,20 @@ export class PasswordSynchronizationService {
     });
   }
 
+  // Whether an unverified user's registration can still be activated by an
+  // e-mail code. "missing"/"expired" means the temporary game hash is gone and
+  // only a new registration submit (same e-mail, login and password) can
+  // recreate it through renewPendingRegistration.
+  async getPendingRegistrationState(userId: string, now = Date.now()): Promise<PendingRegistrationState> {
+    const [link, pending] = await Promise.all([
+      prisma.gameAccount.findFirst({ where: { userId, status: "linked" }, select: { id: true } }),
+      prisma.pendingGameAccount.findUnique({ where: { userId }, select: { createdAt: true } })
+    ]);
+    if (link) return "linked";
+    if (!pending) return "missing";
+    return pendingRegistrationExpired(pending, now) ? "expired" : "usable";
+  }
+
   async activatePendingGameAccount(input: {
     userId: string;
     verificationTokenId: string;
@@ -184,16 +212,16 @@ export class PasswordSynchronizationService {
 
         if (!existingLink) {
           if (!pending) {
-            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Reserva expirada. Cadastre-se novamente para reservar um login.");
+            throw new RegistrationReservationExpiredError("Reserva expirada. Cadastre-se novamente para reservar um login.");
           }
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"registration:" + pending.gameLogin}))`;
           if (pendingRegistrationExpired(pending)) {
-            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Cadastro expirado. Cadastre-se novamente para reservar um login.");
+            throw new RegistrationReservationExpiredError("Cadastro expirado. Cadastre-se novamente para reservar um login.");
           }
           // Re-read after the name lock: another registration may have reclaimed it.
           const reservation = await tx.pendingGameAccount.findUnique({ where: { userId: input.userId } });
           if (!reservation || reservation.gameLogin !== pending.gameLogin) {
-            throw new AppError(400, "INVALID_OR_EXPIRED_TOKEN", "Cadastro expirado. Cadastre-se novamente.");
+            throw new RegistrationReservationExpiredError("Cadastro expirado. Cadastre-se novamente.");
           }
           gameLogin = pending.gameLogin;
           createdGameAccount = await gameAccountService.createAccount({
@@ -244,13 +272,23 @@ export class PasswordSynchronizationService {
           throw new AppError(503, "PASSWORD_SYNC_FAILED", "Falha critica ao ativar a conta do jogo.");
         }
       }
+      if (error instanceof RegistrationReservationExpiredError) {
+        // The token was valid but can never complete: burn every outstanding
+        // code/link so the user is not led to retry it. History is kept.
+        await prisma.emailVerificationToken.updateMany({
+          where: { userId: input.userId, usedAt: null },
+          data: { usedAt: new Date() }
+        });
+      }
       await this.audit(
         input.userId,
         gameLogin,
         "REGISTER",
         false,
         input.requestInfo,
-        error instanceof AppError ? error.code : "activation_failed"
+        error instanceof RegistrationReservationExpiredError
+          ? error.reason
+          : error instanceof AppError ? error.code : "activation_failed"
       );
       throw error;
     }
