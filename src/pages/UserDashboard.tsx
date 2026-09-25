@@ -12,7 +12,7 @@ import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, getApiErrorMessage } from '../services/api'
 import styles from './UserDashboard.module.css'
 
-const SCALE_CAP = 30000
+const SCALE_CAP = 40000
 
 type DashboardCopy = Translations['panel']['dashboard']
 
