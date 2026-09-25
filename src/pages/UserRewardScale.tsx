@@ -365,6 +365,7 @@ export default function UserRewardScale() {
                     )}
 
                     <div className={styles.rewardViewerBody}>
+                      <p className={styles.rewardViewerBoxName}>{currentOption.boxName}</p>
                       {hasMultipleOptions && (
                         <p className={styles.rewardViewerOptionLabel}>{getOptionLabel(currentOption, t.rewards)}</p>
                       )}

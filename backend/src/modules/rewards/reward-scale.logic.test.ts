@@ -100,6 +100,19 @@ test("schema admin exige confirmationCode e aceita config simples por rankKey", 
   assert.equal(parsed.tiers[1]?.mode, "CHOICE");
 });
 
+test("schema admin aceita configurar sete ranks incluindo rank_7", () => {
+  const parsed = replaceRewardScaleConfigBodySchema.parse({
+    confirmationCode: "CONFIRMAR",
+    tiers: Array.from({ length: 7 }, (_, index) => ({
+      rankKey: `rank_${index + 1}`,
+      mode: "SINGLE",
+      options: [{ optionKey: "A", label: "Opcao A", boxItemId: index === 6 ? 62572 : 60117 + index, active: true }]
+    }))
+  });
+  assert.equal(parsed.tiers.length, 7);
+  assert.equal(parsed.tiers[6]?.rankKey, "rank_7");
+});
+
 test("schema active-users aceita pageSize minimo 1 e filtros da Tool", () => {
   const parsed = activeRewardUsersQuerySchema.parse({
     page: "1",

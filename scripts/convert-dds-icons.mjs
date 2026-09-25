@@ -4,7 +4,7 @@
 //   node scripts/convert-dds-icons.mjs [--in <dir>] [--out <dir>]
 //                                      [--limit <n>] [--force] [--concurrency <n>]
 //
-//   --in           source dir of .dds files   (default: game-data/icons)
+//   --in           source dir of .dds files   (default: backend/game-data/icons)
 //   --out          output dir for .png files  (default: public/icons)
 //   --limit N      only process the first N files (for a sample run)
 //   --force        re-convert even if the .png already exists
@@ -26,7 +26,7 @@ const DDPF_RGB = 0x40
 const DDPF_LUMINANCE = 0x20000
 
 function parseArgs(argv) {
-  const args = { in: 'game-data/icons', out: 'public/icons', concurrency: 12, force: false, limit: 0 }
+  const args = { in: 'backend/game-data/icons', out: 'public/icons', concurrency: 12, force: false, limit: 0 }
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]

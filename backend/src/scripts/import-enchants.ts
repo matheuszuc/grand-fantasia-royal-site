@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 import { prisma } from "../database/prisma.js";
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
-const DEFAULT_CENCHANT = resolve(REPO_ROOT, "game-data/ini/C_Enchant.ini");
-const DEFAULT_TENCHANT = resolve(REPO_ROOT, "game-data/ini/T_Enchant.ini");
+const DEFAULT_CENCHANT = resolve(REPO_ROOT, "backend/game-data/ini/C_Enchant.ini");
+const DEFAULT_TENCHANT = resolve(REPO_ROOT, "backend/game-data/ini/T_Enchant.ini");
 const CHUNK_SIZE = 500;
 
 const C_NAME_INDEX = 5;

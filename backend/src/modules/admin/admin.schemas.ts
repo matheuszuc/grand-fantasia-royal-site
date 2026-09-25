@@ -218,7 +218,8 @@ const rewardRankKeySchema = z.enum([
   "rank_3",
   "rank_4",
   "rank_5",
-  "rank_6"
+  "rank_6",
+  "rank_7"
 ]);
 const rewardTierModeSchema = z.enum(["SINGLE", "CHOICE"]);
 const rewardOptionKeySchema = z.preprocess(
@@ -307,7 +308,7 @@ const rewardTierOptionsConfigInputSchema = z
 export const replaceRewardScaleConfigBodySchema = z
   .object({
     confirmationCode: z.string().min(1),
-    tiers: z.array(rewardTierOptionsConfigInputSchema).min(1).max(6)
+    tiers: z.array(rewardTierOptionsConfigInputSchema).min(1).max(7)
   })
   .strict()
   .superRefine((body, ctx) => {

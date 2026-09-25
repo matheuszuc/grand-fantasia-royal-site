@@ -5,8 +5,8 @@
 // deles — cada etapa é apenas o `npm run <script>` correspondente executado
 // como subprocesso. Serve para o fluxo manual pós-atualização do cliente:
 //
-//   1. copiar os .ini novos para game-data/ini/        (manual)
-//   2. copiar os .dds novos para game-data/icons/       (manual)
+//   1. copiar os .ini novos para backend/game-data/ini/   (manual)
+//   2. copiar os .dds novos para backend/game-data/icons/ (manual)
 //   3. npm run update-game-data                         (este script)
 //
 // Comportamento: se uma etapa falhar, as demais continuam mesmo assim; o
