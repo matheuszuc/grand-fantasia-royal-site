@@ -7,7 +7,6 @@ import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
 import WikiPublicRoute from './WikiPublicRoute'
 import RewardScaleRoute from './RewardScaleRoute'
-import RewardScaleEntryRoute from './RewardScaleEntryRoute'
 
 const AdminAuditLogs = lazy(() => import('../pages/AdminAuditLogs'))
 const AdminDashboard = lazy(() => import('../pages/AdminDashboard'))
@@ -26,7 +25,6 @@ const Register = lazy(() => import('../pages/Register'))
 const RegisterDiscord = lazy(() => import('../pages/RegisterDiscord'))
 const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
-const UnderConstruction = lazy(() => import('../pages/UnderConstruction'))
 const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
 const UserDailyLogin = lazy(() => import('../pages/UserDailyLogin'))
 const UserIntegrations = lazy(() => import('../pages/UserIntegrations'))
@@ -53,7 +51,7 @@ export default function AppRoutes() {
         <Route path="/wiki/:id" element={<WikiPublicRoute><WikiRoyalItem /></WikiPublicRoute>} />
         <Route path="/download" element={<Download />} />
         <Route path="/hall-da-fama" element={<HallDaFama />} />
-        <Route path="/escala" element={<RewardScaleEntryRoute><UnderConstruction /></RewardScaleEntryRoute>} />
+        <Route path="/escala" element={<Navigate replace to="/painel/escala" />} />
         <Route path="/loja" element={<UserStore />} />
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
