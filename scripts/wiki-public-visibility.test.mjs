@@ -46,9 +46,6 @@ test('shared Header renders no Wiki link when disabled and restores it when enab
     const dependencies = {
       '../../contexts/WikiPublicContext': { useWikiPublic: () => ({ isEnabled: enabled }) },
       '../../utils/navItems': { withOptionalItem },
-      '../../contexts/AuthContext': { useAuth: () => ({ isAuthenticated: false, isLoading: false }) },
-      '../../contexts/RewardScaleContext': { useRewardScale: () => ({ isEnabled: true, isLoading: false }) },
-      '../../utils/rewardScaleNav': { rewardScaleHref: () => '/escala' },
       'react-router-dom': { NavLink: ({ to, children }) => React.createElement('a', { href: to }, children) },
       '../../i18n': { useTranslation: () => ({ t: { nav: { hallOfFame: 'Hall', download: 'Download' }, home: { newsTitle: 'News', videosTitle: 'Videos' } } }) },
       '../LanguageSwitcher': { __esModule: true, default: () => null },
