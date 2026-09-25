@@ -388,8 +388,8 @@ App ID e chave pública existem somente no backend. O sistema aceita **somente P
 
 1. No DNS da Cloudflare, crie os registros A/AAAA do domínio apontando para o IP da VPS e deixe-os **Proxied** (nuvem laranja). Restrinja o firewall da VPS para aceitar HTTP/HTTPS de entrada somente das [faixas oficiais da Cloudflare](https://www.cloudflare.com/ips/), além do acesso administrativo necessário.
 2. Em **SSL/TLS**, selecione **Full (strict)**. Esse modo cifra Cloudflare → VPS e valida o certificado de origem; use o certificado Let's Encrypt (ou outro certificado válido/Origin CA) já instalado na VPS. **Nunca use Flexible**: ele cifra apenas até a Cloudflare e deixa o trecho Cloudflare → VPS em HTTP, expondo cookies/sessões e permitindo ataques no caminho. `Full` sem strict cifra esse trecho, mas não valida o certificado de origem; use-o apenas como transição curta até corrigir o certificado.
-3. Mantenha `TRUSTED_PROXY_CIDRS` igual às faixas Cloudflare atuais. O backend confia em `X-Forwarded-For` somente quando o IP TCP conectado pertence a essa lista, portanto `request.ip` — e os rate limits de login, cadastro e criação de pagamento — recebe o IP real do visitante. Para a Cloudflare, `CF-Connecting-IP` também contém esse IP, mas o Fastify usa `X-Forwarded-For` quando `trustProxy` está configurado.
-4. Quando a Cloudflare publicar uma atualização em [cloudflare.com/ips](https://www.cloudflare.com/ips/), atualize `TRUSTED_PROXY_CIDRS` no ambiente e reinicie o backend. Não substitua a lista por `trustProxy: true` nem confie em cabeçalhos recebidos de conexões diretas.
+3. Nesta arquitetura, o Nginx valida o IP do cliente vindo da Cloudflare e sobrescreve `X-Forwarded-For` com um único endereço validado em **todas** as rotas encaminhadas ao backend. Consulte [o procedimento de IP real](docs/real-client-ip.md) antes de ativar o backend.
+4. Configure `TRUSTED_PROXY_CIDRS=127.0.0.1/32,::1/128` somente após preparar essa normalização no Nginx. O Fastify confia apenas no Nginx local; mantenha as faixas oficiais da Cloudflare atualizadas no Nginx. Nunca use `trustProxy: true`.
 
 ### Resend em desenvolvimento
 
