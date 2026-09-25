@@ -1,0 +1,2 @@
+# Game client INI files are upstream data; preserve their whitespace verbatim.
+backend/game-data/ini/*.ini whitespace=-trailing-space

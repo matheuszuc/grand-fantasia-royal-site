@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { prisma } from "../database/prisma.js";
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
-const INI_DIR = resolve(REPO_ROOT, "game-data/ini");
+const INI_DIR = resolve(REPO_ROOT, "backend/game-data/ini");
 const CHUNK_SIZE = 500;
 
 type SourceRow = {

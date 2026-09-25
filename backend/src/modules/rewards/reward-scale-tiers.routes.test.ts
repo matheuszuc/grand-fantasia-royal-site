@@ -4,11 +4,11 @@ import test from "node:test";
 import { buildApp } from "../../app.js";
 import { env } from "../../config/env.js";
 
-test("GET /api/rewards/tiers/public reflete os required_up_total atualizados dos ranks 1-6", async () => {
+test("GET /api/rewards/tiers/public expoe os sete ranks definitivos", async () => {
   const previousEnabled = env.REWARD_SCALE_ENABLED;
   env.REWARD_SCALE_ENABLED = true;
   const previousLimit = env.REWARD_SCALE_VISIBLE_TIERS_LIMIT;
-  env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = 6;
+  env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = 7;
   const app = await buildApp();
 
   try {
@@ -20,19 +20,23 @@ test("GET /api/rewards/tiers/public reflete os required_up_total atualizados dos
     assert.equal(response.statusCode, 200);
 
     const body = response.json();
-    const byCode = new Map(
-      (body.tiers as Array<{ code: string; requiredUpTotal: number }>).map((tier) => [
-        tier.code,
-        tier.requiredUpTotal
-      ])
-    );
-
-    assert.equal(byCode.get("rank_1"), 3000);
-    assert.equal(byCode.get("rank_2"), 7000);
-    assert.equal(byCode.get("rank_3"), 12000);
-    assert.equal(byCode.get("rank_4"), 18000);
-    assert.equal(byCode.get("rank_5"), 24000);
-    assert.equal(byCode.get("rank_6"), 30000);
+    const tiers = body.tiers as Array<{
+      code: string;
+      requiredUpTotal: number;
+      options: Array<{ boxItemId: number; contents: Array<{ itemId: number; quantity: number }> }>;
+    }>;
+    assert.equal(tiers.length, 7);
+    assert.deepEqual(tiers.map((tier) => tier.requiredUpTotal), [1000, 3000, 7000, 12000, 20000, 30000, 40000]);
+    assert.deepEqual(tiers.map((tier) => tier.options[0]?.boxItemId), [60117, 60118, 60119, 60120, 60121, 60122, 62572]);
+    assert.deepEqual(tiers.map((tier) => tier.options[0]?.contents.map(({ itemId, quantity }) => [itemId, quantity])), [
+      [[62559, 1], [40185, 5], [40371, 5], [40189, 5], [62560, 1], [40362, 30]],
+      [[1009, 2], [62561, 1], [62562, 3], [43968, 1], [41196, 75], [60125, 5]],
+      [[62563, 1], [62564, 5], [62565, 1], [41539, 10], [41540, 10], [40362, 35]],
+      [[62566, 6], [62567, 6], [62585, 1], [62580, 4], [1009, 2], [60125, 7]],
+      [[62568, 1], [60125, 8], [60124, 1], [62586, 4], [1009, 2], [40362, 40]],
+      [[62569, 1], [62183, 1], [1329, 1], [1330, 1], [60104, 1], [60125, 10], [40362, 45]],
+      [[62570, 1], [1005, 1], [40362, 50]]
+    ]);
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
     env.REWARD_SCALE_ENABLED = previousEnabled;

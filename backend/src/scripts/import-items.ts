@@ -146,10 +146,10 @@ const RAW_FIELDS_INDEX = INSERT_COLUMNS.length - 1;
 const CHUNK_SIZE = 500;
 
 const DEFAULT_PATHS = {
-  citem: resolve(REPO_ROOT, "game-data/ini/C_Item.ini"),
-  citemMall: resolve(REPO_ROOT, "game-data/ini/C_ItemMall.ini"),
-  titem: resolve(REPO_ROOT, "game-data/ini/T_Item.ini"),
-  titemMall: resolve(REPO_ROOT, "game-data/ini/T_ItemMall.ini")
+  citem: resolve(REPO_ROOT, "backend/game-data/ini/C_Item.ini"),
+  citemMall: resolve(REPO_ROOT, "backend/game-data/ini/C_ItemMall.ini"),
+  titem: resolve(REPO_ROOT, "backend/game-data/ini/T_Item.ini"),
+  titemMall: resolve(REPO_ROOT, "backend/game-data/ini/T_ItemMall.ini")
 };
 
 function parseArgs(argv: string[]) {

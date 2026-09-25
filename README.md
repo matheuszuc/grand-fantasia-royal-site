@@ -53,7 +53,7 @@ somente os endpoints, autenticacao, validacao e auditoria do lado servidor.
 - O resgate de caixa usa `POST /api/rewards/tiers/:tierCode/claim` com `Idempotency-Key` e cria `game_deliveries` do tipo `REWARD_BOX`.
 - Ranks liberados podem ser resgatados em qualquer ordem; cada rank depende apenas da propria meta de AP no ciclo.
 - O ciclo fecha somente quando todos os ranks ativos do ciclo forem resgatados.
-- Ao fechar o ciclo, o backend preserva excedente com `carryOverAp = Math.max(accumulated_up - 30000, 0)`.
+- Ao fechar o ciclo, o backend preserva excedente acima da meta do ultimo rank ativo (40.000 com os sete ranks ativos).
 - `box_game_item_id` em `reward_tiers` guarda o item_id da caixa unica entregue no item mall do jogo.
 - `game_item_id` em `reward_tier_items` continua interno para os itens visuais e nao aparece nas respostas publicas.
 - Com `GAME_DELIVERY_ENABLED=false`, o backend registra `game_deliveries`, mas nao escreve no banco GF.
@@ -109,8 +109,13 @@ Roda em uma unica `prisma.$transaction`:
    requests paralelas sao barrados por `user_reward_tier_claims` unico
    (`user_reward_cycle_id, reward_tier_id`) + `idempotency_keys`.
 
-`box_game_item_id` dos ranks (NAO alterar): rank_1=60045, rank_2=60046,
-rank_3=60047, rank_4=60048, rank_5=60049, rank_6=60050.
+Caixas definitivas por rank: rank_1=60117, rank_2=60118, rank_3=60119,
+rank_4=60120, rank_5=60121, rank_6=60122, rank_7=62572.
+Metas acumuladas no ciclo: 1.000, 3.000, 7.000, 12.000, 20.000, 30.000 e 40.000.
+O resgate entrega somente uma caixa; `reward_option_contents` fornece os itens visuais.
+Os nomes e icones da Escala sao lidos do catalogo `items`, importado dos INI em
+`backend/game-data/ini`. A conversao de DDS usa `backend/game-data/icons` e grava
+somente os PNG ausentes em `public/icons`.
 
 ### Como testar idempotencia/concorrencia (manual)
 
@@ -421,13 +426,13 @@ EMAIL_FROM="Site Universe <noreply@seudominio.com>"
 - AP vem do pedido aprovado no backend.
 - A conta GF vem de `game_accounts.game_login` vinculada ao usuario.
 - O item da caixa vem de `reward_tiers.box_game_item_id`.
-- Os IDs das caixas ja estao definidos pela migration `20260608000000_set_reward_tier_box_item_ids` (NAO alterar):
-  - `rank_1` / Escala Rank 1 = `60045`
-  - `rank_2` / Escala Rank 2 = `60046`
-  - `rank_3` / Escala Rank 3 = `60047`
-  - `rank_4` / Escala Rank 4 = `60048`
-  - `rank_5` / Escala Rank 5 = `60049`
-  - `rank_6` / Escala Rank 6 = `60050`
+- A migration `20260925000000_reward_scale_definitive_seven_ranks` atualiza os sete
+  ranks por `code`, preservando IDs internos e claims historicos. Ela sucede a migration
+  anterior que criou `rank_7` sem caixa. Antes do deploy, verificar o historico de
+  migrations do banco; se `rank_7` foi criado manualmente antes da migration anterior,
+  reconciliar esse historico antes de `prisma migrate deploy`.
+- Na VPS, configurar `REWARD_SCALE_VISIBLE_TIERS_LIMIT=7` quando a Escala for ativada.
+  Aplicar migrations e importar o catalogo atualizado em janela controlada antes da ativacao.
 - Enquanto `box_game_item_id` estiver vazio, o resgate retorna erro seguro: `Recompensa indisponivel no momento.`
 
 Para processar pendentes manualmente:

@@ -195,3 +195,48 @@ test("Escala resolve a opcao no catalogo do rank e entrega somente o boxItemId c
     restoreDelivery();
   }
 });
+
+for (const [code, boxItemId] of [["rank_6", 60122], ["rank_7", 62572]] as const) {
+  test(`${code} enfileira apenas a caixa ${boxItemId} x1`, async () => {
+    const stop = new Error("delivery captured");
+    let deliveryInput: Record<string, unknown> | undefined;
+    let rewardAmount: number | undefined;
+    const tx = {
+      userRewardTierClaim: {
+        create: async () => ({ id: `claim-${code}` }),
+        update: async () => ({ id: `claim-${code}` })
+      },
+      rewardDelivery: {
+        create: async ({ data }: { data: { rewardAmount: number } }) => {
+          rewardAmount = data.rewardAmount;
+          return { id: `delivery-${code}` };
+        }
+      }
+    };
+    const restoreDelivery = replaceMethod(
+      gameDeliveryService as unknown as Record<string, unknown>,
+      "createRewardBoxDeliveryTx",
+      async (_tx: unknown, input: Record<string, unknown>) => {
+        deliveryInput = input;
+        throw stop;
+      }
+    );
+    try {
+      const createClaim = (userRewardCycleService as unknown as {
+        createTierClaimWithDeliveryTx: (txValue: unknown, input: Record<string, unknown>) => Promise<unknown>;
+      }).createTierClaimWithDeliveryTx.bind(userRewardCycleService);
+      await assert.rejects(createClaim(tx, {
+        userId: "user-a",
+        cycle: { id: "cycle-scale", cycleNumber: 1, accumulatedUp: 40000, status: "active" },
+        tier: { id: `tier-${code}`, code },
+        option: { id: `option-${code}`, optionKey: "A", label: "Opcao A", boxItemId },
+        idempotencyKey: `claim-${code}`,
+        now: new Date()
+      }), stop);
+      assert.equal(deliveryInput?.itemId, boxItemId);
+      assert.equal(rewardAmount, 1);
+    } finally {
+      restoreDelivery();
+    }
+  });
+}

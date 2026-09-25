@@ -576,6 +576,12 @@
   width: 100%;
 }
 
+.rewardViewerBoxName {
+  margin: 0 0 10px;
+  color: var(--parchment);
+  font-weight: 700;
+}
+
 .rewardItem {
   min-width: 0;
   min-height: 42px;
