@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { apiRequest, getApiErrorMessage } from '../services/api'
 
@@ -26,7 +26,7 @@ type PurchaseResult = {
 const points = (value: number) => new Intl.NumberFormat('pt-BR').format(value)
 
 export default function AdminManualRewardPurchase() {
-  const { user, logout } = useAuth()
+  const { logout } = useAuth()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [found, setFound] = useState<FoundUser | null>(null)
@@ -79,36 +79,71 @@ export default function AdminManualRewardPurchase() {
     finally { inFlight.current = false; setBusy(false) }
   }
 
-  return <div className="min-h-screen bg-slate-950 px-4 py-8 text-white">
-    <main className="mx-auto max-w-2xl space-y-6">
-      <header className="flex items-center justify-between gap-3">
-        <div><p className="text-sm text-amber-300">Grand Fantasia Royal</p><h1 className="text-2xl font-semibold">Recarga manual</h1></div>
-        <nav className="flex gap-4 text-sm"><Link to="/admin/recarga-manual">Recarga manual</Link><button onClick={async () => { await logout(); navigate('/login', { replace: true }) }}>Sair</button></nav>
+  const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
+
+  return <div className="relative min-h-screen overflow-hidden bg-[#07111f] px-4 pb-16 text-slate-100 sm:px-6">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(35,58,88,0.38),transparent_55%)]" />
+    <div className="relative mx-auto max-w-4xl">
+      <header className="flex items-center justify-between border-b border-white/10 py-5 sm:py-6">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/10 font-serif text-xl font-bold text-amber-300">R</span>
+          <span className="text-sm font-semibold tracking-wide text-slate-200 sm:text-base">Grand Fantasia <span className="text-amber-300">Royal</span></span>
+        </div>
+        <button className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={async () => { await logout(); navigate('/login', { replace: true }) }} type="button">Sair</button>
       </header>
-      {user?.role === 'ADMIN' && <Link className="text-sm text-amber-300 underline" to="/admin">Voltar ao painel admin</Link>}
-      <form className="space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-5" onSubmit={findPlayer}>
-        <label className="block text-sm" htmlFor="player-search">E-mail ou login exato do jogo</label>
-        <div className="flex gap-2"><input id="player-search" className="min-w-0 flex-1 rounded bg-slate-800 p-3" minLength={3} onChange={e => setSearch(e.target.value)} required value={search} /><button className="rounded bg-amber-500 px-4 font-semibold text-slate-950 disabled:opacity-50" disabled={busy}>Buscar</button></div>
-      </form>
-      {found && <section className="space-y-4 rounded-xl border border-slate-700 bg-slate-900 p-5">
-        <div><h2 className="text-lg font-semibold">Jogador encontrado</h2><p>{found.name} · {found.email}</p><p>Login: <strong>{found.gameLogin ?? 'Sem conta vinculada'}</strong></p><p>Status: {found.status} · Escala atual: {points(found.accumulatedUp)} pontos</p></div>
-        {found.status === 'active' && found.emailVerified && found.gameLogin ? <form className="space-y-3" onSubmit={submit}>
-          <label className="block">Royal Coin<input className="mt-1 block w-full rounded bg-slate-800 p-3" max={1000000} min={1} onChange={e => setAmount(e.target.value)} required type="number" value={amount} /></label>
-          <label className="block">Referência externa da compra<input className="mt-1 block w-full rounded bg-slate-800 p-3" maxLength={100} minLength={3} onChange={e => setExternalReference(e.target.value)} required value={externalReference} /></label>
-          <label className="block">Confirme digitando o login<input className="mt-1 block w-full rounded bg-slate-800 p-3" onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
-          <label className="block">Código de confirmação<input autoComplete="off" className="mt-1 block w-full rounded bg-slate-800 p-3" maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
-          <button className="rounded bg-amber-500 px-5 py-3 font-bold text-slate-950 disabled:opacity-50" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
-        </form> : <p role="alert">Jogador indisponível para esta operação.</p>}
-      </section>}
-      {error && <p className="rounded border border-red-500 bg-red-950 p-4" role="alert">{error}</p>}
-      {result && <section className="space-y-2 rounded border border-emerald-500 bg-slate-900 p-5" role="status">
-        <h2 className="text-lg font-semibold">{result.replay ? 'Essa compra já havia sido registrada.' : 'Operação registrada'}</h2>
-        <p>Jogador: {result.gameLogin}</p><p>Royal Coin: +{points(result.amount)}</p>
-        {result.previousAccumulatedUp !== null && result.newAccumulatedUp !== null && <p>Escala: {points(result.previousAccumulatedUp)} → {points(result.newAccumulatedUp)}</p>}
-        <p>Referência: {result.externalReference}</p><p>Entrega: {result.deliveryStatus}</p>
-        {result.deliveryStatus === 'unknown_external_outcome' && <p className="rounded bg-red-900 p-3 font-bold">Resultado da entrega no jogo é incerto. NÃO repita esta compra. Faça a reconciliação da entrega.</p>}
-        {['pending', 'failed', 'processing'].includes(result.deliveryStatus) && <p>A compra foi registrada; a entrega ao jogo está pendente de processamento ou verificação.</p>}
-      </section>}
-    </main>
+
+      <main className="mx-auto max-w-2xl pt-12 sm:pt-16">
+        <div className="mb-8 text-center sm:mb-10">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/85">Operações</p>
+          <h1 className="font-serif text-4xl font-semibold tracking-tight text-white sm:text-5xl">Recarga manual</h1>
+          <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-slate-400 sm:text-base">Realize recargas externas de forma segura para jogadores autorizados.</p>
+        </div>
+
+        <div className="space-y-5">
+          <form className="rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8" onSubmit={findPlayer}>
+            <div className="mb-5 border-b border-white/10 pb-5">
+              <h2 className="text-lg font-semibold text-white">Localizar jogador</h2>
+              <p className="mt-1 text-sm text-slate-400">Busque a conta antes de registrar a recarga.</p>
+            </div>
+            <label className="block text-sm font-medium text-slate-200" htmlFor="player-search">E-mail ou login exato do jogo</label>
+            <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <input id="player-search" className={`${fieldClass} min-w-0 flex-1`} minLength={3} onChange={e => setSearch(e.target.value)} required value={search} />
+              <button className="min-h-13 rounded-xl bg-amber-400 px-7 py-3.5 font-semibold text-[#132036] shadow-[0_6px_24px_-10px_rgba(251,191,36,0.8)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101e30] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">Buscar</button>
+            </div>
+          </form>
+
+          {found && <section className="rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8">
+            <div className="mb-6 border-b border-white/10 pb-5">
+              <h2 className="text-lg font-semibold text-white">Jogador encontrado</h2>
+              <p className="mt-1 text-sm text-slate-400">Confira os dados antes de continuar.</p>
+            </div>
+            <div className="mb-7 grid gap-4 rounded-xl border border-white/10 bg-slate-950/40 p-4 text-sm sm:grid-cols-2 sm:p-5">
+              <div><p className="text-slate-400">Jogador</p><p className="mt-1 font-medium text-white">{found.name}</p><p className="break-all text-slate-300">{found.email}</p></div>
+              <div><p className="text-slate-400">Login do jogo</p><p className="mt-1 font-medium text-white">{found.gameLogin ?? 'Sem conta vinculada'}</p></div>
+              <div><p className="text-slate-400">Status</p><p className="mt-1 font-medium text-white">{found.status}</p></div>
+              <div><p className="text-slate-400">Escala atual</p><p className="mt-1 font-medium text-amber-300">{points(found.accumulatedUp)} pontos</p></div>
+            </div>
+            {found.status === 'active' && found.emailVerified && found.gameLogin ? <form className="space-y-5" onSubmit={submit}>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-slate-200">Royal Coin<input className={fieldClass} max={1000000} min={1} onChange={e => setAmount(e.target.value)} required type="number" value={amount} /></label>
+                <label className="block text-sm font-medium text-slate-200">Referência externa da compra<input className={fieldClass} maxLength={100} minLength={3} onChange={e => setExternalReference(e.target.value)} required value={externalReference} /></label>
+              </div>
+              <label className="block text-sm font-medium text-slate-200">Confirme digitando o login<input className={fieldClass} onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
+              <label className="block text-sm font-medium text-slate-200">Código de confirmação<input autoComplete="off" className={fieldClass} maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
+              <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#132036] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101e30] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
+            </form> : <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200" role="alert">Jogador indisponível para esta operação.</p>}
+          </section>}
+          {error && <p className="rounded-xl border border-red-400/30 bg-red-950/50 p-4 text-sm text-red-100" role="alert">{error}</p>}
+          {result && <section className="space-y-2 rounded-2xl border border-emerald-400/30 bg-[#101e30] p-5 text-sm shadow-lg sm:p-7" role="status">
+            <h2 className="mb-3 text-lg font-semibold text-emerald-300">{result.replay ? 'Essa compra já havia sido registrada.' : 'Operação registrada'}</h2>
+            <p>Jogador: {result.gameLogin}</p><p>Royal Coin: +{points(result.amount)}</p>
+            {result.previousAccumulatedUp !== null && result.newAccumulatedUp !== null && <p>Escala: {points(result.previousAccumulatedUp)} → {points(result.newAccumulatedUp)}</p>}
+            <p>Referência: {result.externalReference}</p><p>Entrega: {result.deliveryStatus}</p>
+            {result.deliveryStatus === 'unknown_external_outcome' && <p className="mt-4 rounded-xl bg-red-900/60 p-4 font-semibold text-red-100">Resultado da entrega no jogo é incerto. NÃO repita esta compra. Faça a reconciliação da entrega.</p>}
+            {['pending', 'failed', 'processing'].includes(result.deliveryStatus) && <p className="mt-4 rounded-xl bg-amber-400/10 p-4 text-amber-100">A compra foi registrada; a entrega ao jogo está pendente de processamento ou verificação.</p>}
+          </section>}
+        </div>
+      </main>
+    </div>
   </div>
 }
