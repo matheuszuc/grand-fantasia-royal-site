@@ -33,6 +33,7 @@ const UserInvitations = lazy(() => import('../pages/UserInvitations'))
 const UserDashboard = lazy(() => import('../pages/UserDashboard'))
 const UserRewardScale = lazy(() => import('../pages/UserRewardScale'))
 const UserStore = lazy(() => import('../pages/UserStore'))
+const UserCharges = lazy(() => import('../pages/UserCharges'))
 const VerifyEmail = lazy(() => import('../pages/VerifyEmail'))
 const WikiRoyal = lazy(() => import('../pages/WikiRoyal'))
 const WikiRoyalItem = lazy(() => import('../pages/WikiRoyalItem'))
@@ -82,6 +83,7 @@ export default function AppRoutes() {
         <Route path="/painel/convites" element={<ProtectedRoute><UserInvitations /></ProtectedRoute>} />
         <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
+        <Route path="/painel/cobrancas" element={<ProtectedRoute><UserCharges /></ProtectedRoute>} />
         <Route path="/painel/recompensas" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
         <Route path="/painel/escala" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />

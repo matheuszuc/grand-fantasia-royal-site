@@ -435,23 +435,29 @@ export class GameDeliveryService {
     let externalWriteConfirmed = false;
 
     try {
-      await this.processLockedDelivery(lockedDelivery, () => {
+      const balanceSnapshot = await this.processLockedDelivery(lockedDelivery, () => {
         externalWriteDispatched = true;
       });
       // A escrita no banco GF terminou com sucesso. A partir deste ponto qualquer
       // falha e apenas de bookkeeping no site; retentar a entrega duplicaria AP/item.
       externalWriteConfirmed = true;
-      const deliveredTransition = await prisma.gameDelivery.updateMany({
-        where: {
-          id: lockedDelivery.id,
-          status: "processing"
-        },
-        data: {
-          status: "delivered",
-          deliveredAt: new Date(),
-          lockedAt: null,
-          lastError: null
+      const deliveredTransition = balanceSnapshot ? await prisma.$transaction(async (tx) => {
+        const deliveredAt = new Date();
+        const transition = await tx.gameDelivery.updateMany({
+          where: { id: lockedDelivery.id, status: "processing" },
+          data: { status: "delivered", deliveredAt, lockedAt: null, lastError: null }
+        });
+        if (transition.count === 1) {
+          const receipt = await tx.manualRechargeAudit.updateMany({
+            where: { gameDeliveryId: lockedDelivery.id, status: { in: ["pending", "processing"] }, rcAdded: balanceSnapshot.rcAdded },
+            data: { status: "delivered", rcBefore: balanceSnapshot.rcBefore, rcAfter: balanceSnapshot.rcAfter, deliveredAt }
+          });
+          if (receipt.count !== 1) throw new AppError(409, "MANUAL_AUDIT_MISSING", "Comprovante da recarga ausente.");
         }
+        return transition;
+      }) : await prisma.gameDelivery.updateMany({
+        where: { id: lockedDelivery.id, status: "processing" },
+        data: { status: "delivered", deliveredAt: new Date(), lockedAt: null, lastError: null }
       });
 
       if (deliveredTransition.count !== 1) {
@@ -521,6 +527,12 @@ export class GameDeliveryService {
             lastError: `${outcomeDescription}: ${safeError}`
           }
         });
+        if (unknownTransition.count === 1 && lockedDelivery.idempotencyKey.startsWith("game-manual-purchase:")) {
+          await prisma.manualRechargeAudit.updateMany({
+            where: { gameDeliveryId: lockedDelivery.id, status: { not: "delivered" } },
+            data: { status: "unknown_external_outcome" }
+          });
+        }
 
         if (unknownTransition.count !== 1) {
           return prisma.gameDelivery.findUnique({ where: { id: lockedDelivery.id } });
@@ -551,6 +563,12 @@ export class GameDeliveryService {
           lastError: safeError
         }
       });
+      if (failedTransition.count === 1 && lockedDelivery.idempotencyKey.startsWith("game-manual-purchase:")) {
+        await prisma.manualRechargeAudit.updateMany({
+          where: { gameDeliveryId: lockedDelivery.id, status: { not: "delivered" } },
+          data: { status: "failed" }
+        });
+      }
 
       if (failedTransition.count !== 1) {
         return prisma.gameDelivery.findUnique({ where: { id: lockedDelivery.id } });
@@ -621,6 +639,10 @@ export class GameDeliveryService {
         lastError: "Lease expirou durante escrita no banco GF; reconciliacao manual obrigatoria."
       }
     });
+    await prisma.manualRechargeAudit.updateMany({
+      where: { status: { in: ["pending", "processing"] }, gameDelivery: { status: "unknown_external_outcome" } },
+      data: { status: "unknown_external_outcome" }
+    });
 
     const deliveries = await prisma.gameDelivery.findMany({
       where: {
@@ -684,6 +706,14 @@ export class GameDeliveryService {
         throw new AppError(409, "CONFLICT", "Quantidade de AP invalida.");
       }
 
+      if (delivery.idempotencyKey.startsWith("game-manual-purchase:")) {
+        const receipt = await prisma.manualRechargeAudit.findUnique({ where: { gameDeliveryId: delivery.id } });
+        if (!receipt || receipt.rcAdded !== delivery.apAmount || receipt.gameLogin !== gfAccountName) {
+          throw new AppError(409, "MANUAL_AUDIT_MISSING", "Comprovante da recarga ausente ou divergente.");
+        }
+        onExternalDispatch();
+        return gfDatabaseService.creditApWithBalanceSnapshot({ accountName: gfAccountName, apAmount: delivery.apAmount });
+      }
       onExternalDispatch();
       await gfDatabaseService.creditAp({
         accountName: gfAccountName,

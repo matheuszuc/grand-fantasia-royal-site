@@ -21,6 +21,7 @@ test("somente ADMIN entra nas rotas da recarga manual; USER recebe 403", async (
   try {
     const request = (url: string) => app.inject({ method: "GET", url, headers: { origin: "http://localhost:5173" } });
     assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 403);
+    assert.equal((await request("/admin/manual-reward-purchase/audit")).statusCode, 403);
     assert.equal((await app.inject({
       method: "POST", url: "/admin/manual-reward-purchase",
       headers: { origin: "http://localhost:5173", "content-type": "application/json" },

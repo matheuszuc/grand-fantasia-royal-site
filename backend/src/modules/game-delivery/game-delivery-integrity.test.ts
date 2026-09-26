@@ -242,6 +242,7 @@ test("selecao da fila exclui attempts esgotados antes de aplicar o limite", asyn
   const candidate = creditDelivery({ id: "10000000-0000-4000-8000-000000000003" });
   const restores = [
     replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
+    replaceMethod(prisma.manualRechargeAudit as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
     replaceMethod(prisma.gameDelivery as unknown as Record<string, unknown>, "findMany", async (args: any) => {
       findArgs = args;
       return [candidate];

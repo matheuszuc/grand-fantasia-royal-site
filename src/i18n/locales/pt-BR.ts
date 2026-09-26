@@ -78,7 +78,7 @@ export type Translations = {
     validating: string; playerArea: string; userPanel: string; logout: string
     loggingOut: string; menuLabel: string
     nav: {
-      panel: string; store: string; rewards: string; dailyLogin: string
+      panel: string; store: string; charges: string; rewards: string; dailyLogin: string
       battlePass: string; integrations: string; news: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
@@ -104,11 +104,18 @@ export type Translations = {
     unlockDailyLogin: string; connectedSuccess: string; disconnectedSuccess: string
     connectError: string; discordAlreadyLinked: string; disconnectConfirm: string; loading: string
   }
+  charges: {
+    title: string; subtitle: string; loading: string; loadError: string; empty: string; retry: string
+    order: string; package: string; royalCoin: string; amount: string; createdAt: string; expiresAt: string
+    status: string; action: string; previous: string; next: string; page: string; of: string
+    opening: string; openPix: string; pixCharge: string
+    statuses: Record<string, string>
+  }
   store: {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
     noPackages: string; retry: string; createError: string
     emailNotVerified: string; resendVerification: string
-    orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string
+    orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string; reusedExistingCharge: string
     packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string; bonusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
@@ -460,6 +467,7 @@ const ptBR: Translations = {
     nav: {
       panel: 'Visao geral',
       store: 'Loja de Royal Coin',
+      charges: 'Cobranças',
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
@@ -529,6 +537,14 @@ const ptBR: Translations = {
     disconnectConfirm: 'Deseja desconectar sua conta Discord?',
     loading: 'Carregando integracoes...',
   },
+  charges: {
+    title: 'Cobranças', subtitle: 'Acompanhe seus pedidos e reabra uma cobrança Pix ativa.',
+    loading: 'Carregando cobranças...', loadError: 'Não foi possível carregar as cobranças.', empty: 'Nenhuma cobrança encontrada.', retry: 'Tentar novamente',
+    order: 'Pedido', package: 'Pacote', royalCoin: 'Royal Coin', amount: 'Valor', createdAt: 'Data', expiresAt: 'Vencimento',
+    status: 'Status', action: 'Ação', previous: 'Anterior', next: 'Próxima', page: 'Página', of: 'de',
+    opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobrança Pix',
+    statuses: { pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
+  },
   store: {
     kicker: 'Loja de Royal Coin',
     title: 'Pacotes para evoluir',
@@ -541,6 +557,7 @@ const ptBR: Translations = {
     emailNotVerified: 'Verifique seu e-mail antes de comprar Royal Coin.',
     resendVerification: 'Reenviar verificacao',
     orderCreated: 'Pedido criado',
+    reusedExistingCharge: 'Você já possui uma cobrança Pix ativa para este pacote. Reabrimos a cobrança existente.',
     orderPaid: 'Pago',
     orderWaiting: 'Aguardando pagamento Pix',
     orderCreatedNote: 'criado com sucesso.',

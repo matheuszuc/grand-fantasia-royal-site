@@ -208,6 +208,7 @@ const fr: Translations = {
     nav: {
       panel: 'Vue generale',
       store: 'Boutique Royal Coin',
+      charges: 'Paiements',
       rewards: 'Echelle de recompenses',
       dailyLogin: 'Connexion Quotidienne',
       battlePass: 'Passe de Bataille',
@@ -277,6 +278,14 @@ const fr: Translations = {
     disconnectConfirm: 'Voulez-vous deconnecter votre compte Discord ?',
     loading: 'Chargement des integrations...',
   },
+  charges: {
+    title: 'Paiements', subtitle: 'Consultez vos commandes et rouvrez un paiement Pix actif.',
+    loading: 'Chargement des paiements...', loadError: 'Impossible de charger les paiements.', empty: 'Aucun paiement trouvé.', retry: 'Réessayer',
+    order: 'Commande', package: 'Offre', royalCoin: 'Royal Coin', amount: 'Montant', createdAt: 'Date', expiresAt: 'Expiration',
+    status: 'Statut', action: 'Action', previous: 'Précédent', next: 'Suivant', page: 'Page', of: 'sur',
+    opening: 'Vérification...', openPix: 'Ouvrir Pix', pixCharge: 'Paiement Pix',
+    statuses: { pending_payment: 'En attente', paid: 'Payé', fulfilled: 'Payé', expired: 'Expiré', cancelled: 'Annulé', refunded: 'Remboursé', chargeback: 'Rétrofacturation', failed: 'Échec' },
+  },
   store: {
     kicker: 'Boutique Royal Coin',
     title: 'Packs pour évoluer',
@@ -289,6 +298,7 @@ const fr: Translations = {
     emailNotVerified: "Vérifiez votre e-mail avant d'acheter des Royal Coin.",
     resendVerification: 'Renvoyer la vérification',
     orderCreated: 'Commande créée',
+    reusedExistingCharge: 'Vous avez déjà un paiement Pix actif pour cette offre. Nous avons rouvert le paiement existant.',
     orderPaid: 'Payé',
     orderWaiting: 'En attente du paiement Pix',
     orderCreatedNote: 'créée avec succès.',

@@ -32,6 +32,7 @@ async function createPlayer() {
 
 async function cleanup(userIds: string[]) {
   await prisma.paymentAuditLog.deleteMany({ where: { userId: { in: userIds } } });
+  await prisma.manualRechargeAudit.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.gameDelivery.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.userRewardCycleProgressEvent.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.rewardDelivery.deleteMany({ where: { userId: { in: userIds } } });
@@ -45,7 +46,7 @@ test("compra externa: 20 chamadas concorrentes geram um credito, um evento e uma
   const { user, gameLogin } = await createPlayer();
   const previousEnabled = env.GAME_DELIVERY_ENABLED;
   env.GAME_DELIVERY_ENABLED = true;
-  const credit = mock.method(gfDatabaseService, "creditAp", async () => undefined);
+  const credit = mock.method(gfDatabaseService, "creditApWithBalanceSnapshot", async ({ apAmount }: { apAmount: number }) => ({ rcBefore: 2500, rcAdded: apAmount, rcAfter: 2500 + apAmount }));
   const reference = `PAYPAL-${randomUUID()}`;
   try {
     const results = await Promise.all(Array.from({ length: 20 }, () => manualRewardPurchaseService.create({
@@ -59,6 +60,14 @@ test("compra externa: 20 chamadas concorrentes geram um credito, um evento e uma
     assert.equal(await prisma.rewardDelivery.count({ where: { userId: user.id } }), 1);
     assert.equal(await prisma.gameDelivery.count({ where: { userId: user.id, type: "CREDIT_AP", apAmount: 40_000 } }), 1);
     assert.equal(await prisma.userRewardCycleProgressEvent.count({ where: { userId: user.id, sourceType: "manual_external_purchase" } }), 1);
+    const receipt = await prisma.manualRechargeAudit.findFirstOrThrow({ where: { userId: user.id } });
+    assert.equal(receipt.status, "delivered");
+    assert.equal(receipt.rcBefore, 2500);
+    assert.equal(receipt.rcAdded, 40_000);
+    assert.equal(receipt.rcAfter, 42_500);
+    assert.equal(receipt.rcAfter, receipt.rcBefore! + receipt.rcAdded);
+    assert.equal(receipt.performedBy, "Royal Team");
+    assert.equal(await prisma.manualRechargeAudit.count({ where: { userId: user.id } }), 1);
     assert.equal((await prisma.userRewardCycle.findFirstOrThrow({ where: { userId: user.id, status: "active" } })).accumulatedUp, 40_000);
     assert.equal(await prisma.userRewardTierClaim.count({ where: { userId: user.id } }), 0);
     const audit = await prisma.paymentAuditLog.findFirstOrThrow({ where: { userId: user.id, eventType: "ADMIN_MANUAL_REWARD_PURCHASE" } });
@@ -85,7 +94,7 @@ test("referencias distintas somam sem limitar a Escala ao ultimo rank; referenci
   const second = await createPlayer();
   const previousEnabled = env.GAME_DELIVERY_ENABLED;
   env.GAME_DELIVERY_ENABLED = true;
-  const credit = mock.method(gfDatabaseService, "creditAp", async () => undefined);
+  const credit = mock.method(gfDatabaseService, "creditApWithBalanceSnapshot", async ({ apAmount }: { apAmount: number }) => ({ rcBefore: 0, rcAdded: apAmount, rcAfter: apAmount }));
   const reference = `EXT-${randomUUID()}`;
   try {
     for (const [index, amount] of [40_000, 80_000].entries()) {
@@ -164,13 +173,17 @@ test("timeout depois do despacho ao GF conserva compra e marca resultado desconh
   const player = await createPlayer();
   const previousEnabled = env.GAME_DELIVERY_ENABLED;
   env.GAME_DELIVERY_ENABLED = true;
-  const credit = mock.method(gfDatabaseService, "creditAp", async () => { throw new Error("timeout de teste"); });
+  const credit = mock.method(gfDatabaseService, "creditApWithBalanceSnapshot", async () => { throw new Error("timeout de teste"); });
   try {
     const input = { userId: player.user.id, amount: 40_000, externalReference: `TIMEOUT-${randomUUID()}`,
       confirmationText: player.gameLogin, actorId, requestInfo };
     const first = await manualRewardPurchaseService.create(input);
     const replay = await manualRewardPurchaseService.create(input);
     assert.equal(first.deliveryStatus, "unknown_external_outcome");
+    const receipt = await prisma.manualRechargeAudit.findFirstOrThrow({ where: { userId: player.user.id } });
+    assert.equal(receipt.status, "unknown_external_outcome");
+    assert.equal(receipt.rcBefore, null);
+    assert.equal(receipt.rcAfter, null);
     assert.equal(replay.deliveryStatus, "unknown_external_outcome");
     assert.equal(credit.mock.callCount(), 1);
     assert.equal(await prisma.walletTransaction.count({ where: { userId: player.user.id } }), 1);
@@ -194,6 +207,7 @@ test("falha na criacao da GameDelivery desfaz wallet, entrega e progresso", asyn
     assert.equal(await prisma.rewardDelivery.count({ where: { userId: player.user.id } }), 0);
     assert.equal(await prisma.userRewardCycleProgressEvent.count({ where: { userId: player.user.id } }), 0);
     assert.equal(await prisma.userRewardCycle.count({ where: { userId: player.user.id } }), 0);
+    assert.equal(await prisma.manualRechargeAudit.count({ where: { userId: player.user.id } }), 0);
   } finally {
     creation.mock.restore();
     await cleanup([player.user.id]);
