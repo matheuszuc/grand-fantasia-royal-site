@@ -110,6 +110,11 @@ type ReversePaymentInput = {
 };
 
 const orderCreateScope = "order_create";
+// Two read-only lookups at a time keep historical reconciliation bounded
+// without flooding Woovi. Leave time for creating the new charge before the
+// frontend's 35-second POST timeout; an unfinished scan must fail closed.
+const pixReconciliationBatchSize = 2;
+const pixReconciliationBudgetMs = 20_000;
 // Order.status values that count as genuinely paid. Used to fail closed: a pending
 // order must never expose paidAt to the user panel, even if data ever diverged.
 const paidOrderStatuses = new Set(["paid", "fulfilled"]);
@@ -485,6 +490,7 @@ export class OrdersService {
     storePackage: { code: string; priceCents: number; currency: string },
     requestInfo: RequestInfo
   ): Promise<CreateOrderResult | null> {
+    const startedAt = Date.now();
     const provider = getPaymentProvider();
     const candidates = await prisma.order.findMany({
       where: {
@@ -498,67 +504,92 @@ export class OrdersService {
       },
       include: { payment: true }, orderBy: { createdAt: "desc" }
     });
-    for (const order of candidates) {
-      const payment = order.payment;
-      if (!payment) continue;
+    for (let index = 0; index < candidates.length;) {
+      if (Date.now() - startedAt >= pixReconciliationBudgetMs) {
+        throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar todas as cobrancas Pix anteriores. Tente novamente mais tarde.");
+      }
+      // The newest charge is the most likely to be ACTIVE. Query it alone so
+      // its Pix can be returned without waiting for an unrelated older charge.
+      const batch = candidates.slice(index, index + (index === 0 ? 1 : pixReconciliationBatchSize));
+      index += batch.length;
       if (!provider.isEnabled()) throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
-      let charge: PixCharge;
-      try {
-        charge = await provider.getPixCharge({ providerPaymentId: payment.providerPaymentId, txid: payment.providerTxid });
-      } catch {
-        throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
-      }
-      // A Woovi must echo the order correlation and transaction identity. A
-      // missing field is ambiguous, so never expose or duplicate the charge.
-      assertWooviChargeIdentity(order, payment, charge);
-      if (charge.status === "approved" && (charge.statusDetail ?? "").toUpperCase() === "COMPLETED") {
-        const outcome = await autoReconcileWooviOrder(order, "user_status_poll", input => this.approvePaymentFromVerifiedWebhook(input), requestInfo.requestId ?? undefined);
-        if (outcome.kind !== "approved") {
-          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Pagamento anterior requer verificacao. Tente novamente mais tarde.");
-        }
-        const updated = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true } });
-        return { statusCode: 200, body: buildCreateOrderResponse(updated, updated.payment!, {
-          status: updated.payment?.status, unavailableReason: "Pagamento ja confirmado."
-        }) };
-      }
-      if (charge.status === "pending") {
-        if (charge.expiresAt && charge.expiresAt.getTime() <= Date.now()) {
-          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "A validade da cobranca Pix requer nova confirmacao. Tente novamente mais tarde.");
-        }
-        if (!charge.pixCopiaECola && !charge.qrCodeImage && !payment.pixCopyPaste && !payment.qrCodeData) {
-          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Cobranca ativa sem dados Pix disponiveis. Tente novamente mais tarde.");
-        }
-        const expiresAt = effectivePixExpiry(charge, payment, order);
-        const updated = await prisma.$transaction(async tx => {
-          const updatedPayment = await tx.payment.update({ where: { id: payment.id }, data: {
-            status: "pending", rawProviderStatus: charge.statusDetail ?? charge.status,
-            expiresAt, pixCopyPaste: charge.pixCopiaECola ?? payment.pixCopyPaste,
-            qrCodeData: charge.qrCodeImage ?? payment.qrCodeData
-          } });
-          const updatedOrder = await tx.order.update({ where: { id: order.id }, data: { status: "pending_payment", expiresAt } });
-          await recordPaymentAudit(tx, { actorType: "user", actorId: userId,
-            eventType: "ORDER_EXISTING_PIX_REUSED", entityType: "order", entityId: order.id,
-            userId, orderId: order.id, paymentId: payment.id, requestInfo, success: true,
-            metadata: { orderNumber: order.orderNumber, packageCode: order.packageCode,
-              provider: payment.provider, expiresAt: toIsoDate(expiresAt) } });
-          return { updatedOrder, updatedPayment };
+      const lookups = await Promise.allSettled(batch.map(async order => {
+        if (!order.payment) return null;
+        const charge = await provider.getPixCharge({
+          providerPaymentId: order.payment.providerPaymentId,
+          txid: order.payment.providerTxid
         });
-        return { statusCode: 200, body: buildCreateOrderResponse(updated.updatedOrder, updated.updatedPayment, {
-          status: "pending", pixCopiaECola: updated.updatedPayment.pixCopyPaste,
-          qrCodeImage: updated.updatedPayment.qrCodeData, expiresAt
-        }, true) };
-      }
-      if (["expired", "cancelled", "failed"].includes(charge.status)) {
-        const nextStatus = charge.status;
+        assertWooviChargeIdentity(order, order.payment, charge);
+        return charge;
+      }));
+      // Persist every definitively closed charge from this batch, even if a
+      // different lookup is ambiguous and the purchase must fail closed.
+      for (let offset = 0; offset < batch.length; offset++) {
+        const order = batch[offset]!;
+        const payment = order.payment;
+        const lookup = lookups[offset]!;
+        if (!payment || lookup.status !== "fulfilled" || !lookup.value ||
+            !["expired", "cancelled", "failed"].includes(lookup.value.status)) continue;
+        const nextStatus = lookup.value.status;
         await prisma.$transaction(async tx => {
           await tx.payment.updateMany({ where: { id: payment.id, status: { in: ["pending", "processing", "expired"] } },
-            data: { status: nextStatus, rawProviderStatus: charge.statusDetail ?? nextStatus } });
+            data: { status: nextStatus, rawProviderStatus: lookup.value!.statusDetail ?? nextStatus } });
           await tx.order.updateMany({ where: { id: order.id, status: { in: ["pending_payment", "expired"] } },
             data: { status: nextStatus } });
         });
-        continue;
       }
-      throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
+      for (let offset = 0; offset < batch.length; offset++) {
+        const order = batch[offset]!;
+        const payment = order.payment;
+        if (!payment) continue;
+        const lookup = lookups[offset]!;
+        if (lookup.status === "rejected" || !lookup.value) {
+          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
+        }
+        const charge = lookup.value;
+        if (["expired", "cancelled", "failed"].includes(charge.status)) continue;
+        if (charge.status === "approved" && (charge.statusDetail ?? "").toUpperCase() === "COMPLETED") {
+          const outcome = await autoReconcileWooviOrder(order, "user_status_poll", input => this.approvePaymentFromVerifiedWebhook(input), requestInfo.requestId ?? undefined);
+          if (outcome.kind !== "approved") {
+            throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Pagamento anterior requer verificacao. Tente novamente mais tarde.");
+          }
+          const updated = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true } });
+          return { statusCode: 200, body: buildCreateOrderResponse(updated, updated.payment!, {
+            status: updated.payment?.status, unavailableReason: "Pagamento ja confirmado."
+          }) };
+        }
+        if (charge.status === "pending") {
+          if (charge.expiresAt && charge.expiresAt.getTime() <= Date.now()) {
+            throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "A validade da cobranca Pix requer nova confirmacao. Tente novamente mais tarde.");
+          }
+          if (!charge.pixCopiaECola && !charge.qrCodeImage && !payment.pixCopyPaste && !payment.qrCodeData) {
+            throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Cobranca ativa sem dados Pix disponiveis. Tente novamente mais tarde.");
+          }
+          const expiresAt = effectivePixExpiry(charge, payment, order);
+          const updated = await prisma.$transaction(async tx => {
+            const updatedPayment = await tx.payment.update({ where: { id: payment.id }, data: {
+              status: "pending", rawProviderStatus: charge.statusDetail ?? charge.status,
+              expiresAt, pixCopyPaste: charge.pixCopiaECola ?? payment.pixCopyPaste,
+              qrCodeData: charge.qrCodeImage ?? payment.qrCodeData
+            } });
+            const updatedOrder = await tx.order.update({ where: { id: order.id }, data: { status: "pending_payment", expiresAt } });
+            await recordPaymentAudit(tx, { actorType: "user", actorId: userId,
+              eventType: "ORDER_EXISTING_PIX_REUSED", entityType: "order", entityId: order.id,
+              userId, orderId: order.id, paymentId: payment.id, requestInfo, success: true,
+              metadata: { orderNumber: order.orderNumber, packageCode: order.packageCode,
+                provider: payment.provider, expiresAt: toIsoDate(expiresAt) } });
+            return { updatedOrder, updatedPayment };
+          });
+          return { statusCode: 200, body: buildCreateOrderResponse(updated.updatedOrder, updated.updatedPayment, {
+            status: "pending", pixCopiaECola: updated.updatedPayment.pixCopyPaste,
+            qrCodeImage: updated.updatedPayment.qrCodeData, expiresAt
+          }, true) };
+        }
+        throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
+      }
+    }
+    if (Date.now() - startedAt >= pixReconciliationBudgetMs) {
+      throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar todas as cobrancas Pix anteriores. Tente novamente mais tarde.");
     }
     return null;
   }
