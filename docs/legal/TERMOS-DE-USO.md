@@ -1,7 +1,5 @@
 # Termos de Uso — GF Royal
 
-> **Versão para revisão humana — 10 de setembro de 2026.** Este documento não deve ser publicado oficialmente antes da definição da política de reembolso e de revisão jurídica. A operação do site em produção não substitui essas etapas.
-
 ## 1. Identificação do responsável
 
 - **Nome do projeto:** GF Royal
@@ -14,7 +12,7 @@
 
 Ao criar uma conta, acessar o portal ou utilizar o servidor GF Royal, o titular da conta declara que leu e aceita estes Termos e a Política de Privacidade. Se não concordar, não deverá continuar usando os serviços.
 
-O cadastro exige a marcação de aceite no frontend e o backend valida `termsAccepted=true`. A data e hora do aceite são armazenadas em `termsAcceptedAt`, inclusive quando o cadastro passa pela verificação alternativa por e-mail. O código não registra a versão específica dos documentos aceitos; essa limitação permanece pendente de avaliação antes da publicação definitiva.
+O cadastro exige a marcação de aceite no frontend e o backend valida `termsAccepted=true`. A data e hora do aceite são armazenadas em `termsAcceptedAt`, inclusive quando o cadastro passa pela verificação alternativa por e-mail. O código não registra a versão específica dos documentos aceitos.
 
 ## 3. Natureza do serviço
 
@@ -96,11 +94,19 @@ Itens, rankings, temporadas, missões, bônus e critérios de progressão poder�
 
 Tentativas de duplicar resgates, manipular eventos ou explorar falhas podem resultar em reversão técnica, correção de saldo e sanções de conta, após análise dos registros disponíveis.
 
-## 10. Política de reembolso
+## 10. Política de Reembolso
 
-**[PENDENTE — definir e inserir a política oficial de cancelamento e reembolso antes da publicação.]**
+As compras realizadas no portal GF Royal estão sujeitas aos direitos previstos na legislação brasileira de proteção ao consumidor, inclusive ao direito de arrependimento quando legalmente aplicável.
 
-Até que uma política seja aprovada, nenhuma regra adicional deve ser inferida deste rascunho. A versão final deverá esclarecer, no mínimo, cancelamento antes da entrega, falha de entrega, duplicidade, arrependimento quando legalmente aplicável, fraude, chargeback, forma de solicitação, prazo de análise e destino de conteúdo virtual já consumido. Direitos obrigatórios previstos na legislação brasileira permanecem aplicáveis independentemente do texto escolhido.
+Pedidos de cancelamento ou reembolso poderão ser solicitados pelo canal de suporte informado neste documento. Para análise, poderá ser solicitado o número do pedido, e-mail da conta e outras informações necessárias para identificar a transação.
+
+Também poderão ser objeto de correção ou reembolso situações como cobrança duplicada, pagamento confirmado sem entrega do Royal Coin após tentativa de solução técnica, ou transação reconhecidamente indevida.
+
+Quando uma transação for cancelada ou reembolsada, o GF Royal poderá, quando tecnicamente possível e respeitada a legislação aplicável, ajustar o saldo de Royal Coin e benefícios diretamente vinculados à compra revertida, evitando que permaneçam créditos correspondentes a uma transação cancelada.
+
+O prazo para efetivação do estorno pode variar conforme o meio de pagamento e a instituição financeira utilizada.
+
+O exercício de direitos previstos em lei não será tratado como abuso ou infração da conta.
 
 ## 11. Disponibilidade e manutenção
 
@@ -134,6 +140,6 @@ Estes Termos poderão ser atualizados para acompanhar mudanças técnicas, opera
 
 Aplicam-se as leis da República Federativa do Brasil, inclusive as normas obrigatórias de proteção de dados e de defesa do consumidor quando cabíveis.
 
-Nenhum foro específico é definido neste rascunho. Essa escolha depende do endereço aplicável e de revisão jurídica.
+Estes Termos não definem foro específico. Aplicam-se as regras de competência previstas na legislação brasileira, inclusive as de proteção ao consumidor quando cabíveis.
 
 Para suporte, contestação de medida ou dúvida sobre estes Termos, utilize **gfroyal2@gmail.com**.

@@ -1,7 +1,5 @@
 # Política de Privacidade — GF Royal
 
-> **Versão para revisão humana — 10 de setembro de 2026.** Este documento foi revisado a partir do código atual e ainda depende de revisão jurídica antes da publicação oficial. A operação do site em produção não substitui essa revisão.
-
 ## 1. Quem trata os dados
 
 O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoais realizado pelo portal, pelo painel do jogador e pelos serviços associados ao servidor.
@@ -166,7 +164,7 @@ Os dados são tratados para:
 - prevenir fraude, abuso, automação indevida e acesso não autorizado;
 - cumprir obrigações legais ou regulatórias aplicáveis e atender autoridades quando houver fundamento válido.
 
-As bases legais aplicáveis podem incluir execução de contrato ou de procedimentos solicitados pelo usuário, legítimo interesse na segurança e prevenção de fraude e cumprimento de obrigação legal ou regulatória. A definição final dessas bases deve ser confirmada pelo responsável jurídico antes da publicação.
+As bases legais aplicáveis podem incluir execução de contrato ou de procedimentos solicitados pelo usuário, legítimo interesse na segurança e prevenção de fraude e cumprimento de obrigação legal ou regulatória.
 
 ## 5. Compartilhamento e serviços externos
 
@@ -184,7 +182,7 @@ O GF Royal não vende dados pessoais. O código atual realiza os seguintes compa
 
 Esses fornecedores podem tratar IP, navegador, referenciador e cookies conforme suas próprias políticas. O código do GF Royal não permite confirmar a lista exata de cookies que cada terceiro poderá definir.
 
-Boxicons é empacotado e servido pelo próprio site, sem carregamento atual por unpkg. Os botões de download do cliente estão desabilitados e não contêm links ativos para Google Drive. A hospedagem e eventuais proxies também podem processar requisições e logs técnicos; a identificação dos operadores e suas condições de retenção deve ser confirmada na implantação antes da publicação oficial, sem presumir um fornecedor a partir do código.
+Boxicons é empacotado e servido pelo próprio site, sem carregamento atual por unpkg. Os botões de download do cliente estão desabilitados e não contêm links ativos para Google Drive. A hospedagem e eventuais proxies também podem processar requisições e logs técnicos.
 
 Os bancos do próprio jogo também recebem login, hash de senha compatível, saldo e entregas necessárias à operação do servidor.
 
