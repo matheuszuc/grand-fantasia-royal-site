@@ -31,6 +31,7 @@ import { wooviWebhookRoutes } from "./modules/payments/woovi-webhook.routes.js";
 import { adminRankingRoutes, rankingRoutes } from "./modules/ranking/ranking.routes.js";
 import { adminOrdersRoutes } from "./modules/orders/admin-orders.routes.js";
 import { adminRewardsRoutes } from "./modules/rewards/admin-rewards.routes.js";
+import { manualRewardPurchaseRoutes } from "./modules/rewards/manual-reward-purchase.routes.js";
 import { rewardsRoutes } from "./modules/rewards/rewards.routes.js";
 import { adminSecurityRoutes } from "./modules/security/security-report.routes.js";
 import { storeRoutes } from "./modules/store/store.routes.js";
@@ -145,6 +146,9 @@ export async function buildApp() {
   });
   await app.register(adminRewardsRoutes, {
     prefix: "/admin/rewards"
+  });
+  await app.register(manualRewardPurchaseRoutes, {
+    prefix: "/admin/manual-reward-purchase"
   });
   await app.register(adminOrdersRoutes, {
     prefix: "/admin/orders"
