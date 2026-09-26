@@ -16,6 +16,8 @@ type AddProgressInput = {
   paymentId?: string | null;
   orderId?: string | null;
   amountUp: number;
+  sourceType?: string;
+  sourceId?: string;
   requestInfo?: AuditRequestInfo;
 };
 
@@ -1037,8 +1039,8 @@ export class UserRewardCycleService {
         paymentId: input.paymentId ?? null,
         orderId: input.orderId ?? null,
         amountUp: input.amountUp,
-        sourceType: "payment_purchase",
-        sourceId: input.walletTransactionId
+        sourceType: input.sourceType ?? "payment_purchase",
+        sourceId: input.sourceId ?? input.walletTransactionId
       }
     });
     await tx.userRewardCycle.update({
