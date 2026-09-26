@@ -6,6 +6,7 @@ import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.
 import { getAdminOrdersPurchaseTotalsController } from "./admin-orders.controller.js";
 import {
   getManualCreditCandidatesController,
+  getWooviWebhookStatsController,
   getWooviStatusController,
   postReconcileManualDeliveryController,
   postReconcileOrderController
@@ -26,6 +27,7 @@ export async function adminOrdersRoutes(app: FastifyInstance) {
     requireJsonContentType
   ];
   const reconcileReadPreHandler = [requireAdminToolAuth("payments_reconcile"), adminReadRateLimit];
+  app.get("/woovi-webhook-stats", { preHandler: reconcileReadPreHandler }, getWooviWebhookStatsController);
   app.get("/:orderNumber/woovi-status", { preHandler: reconcileReadPreHandler }, getWooviStatusController);
   app.get(
     "/:orderNumber/manual-credit-candidates",

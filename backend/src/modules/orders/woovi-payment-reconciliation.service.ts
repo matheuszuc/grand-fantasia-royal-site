@@ -1,0 +1,219 @@
+import { randomUUID } from "node:crypto";
+
+import { Prisma } from "@prisma/client";
+import cron from "node-cron";
+
+import { env } from "../../config/env.js";
+import { prisma } from "../../database/prisma.js";
+import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import { getPaymentProvider } from "../payments/payment-provider.factory.js";
+import { ordersService } from "./orders.service.js";
+import { autoReconcileWooviOrder, type AutoReconcileOutcome } from "./woovi-auto-reconcile.js";
+
+// Reconciliador GERAL de compras Woovi (Royal Coin) cujo webhook nao chegou.
+// - Pedidos do Passe Premium ficam de fora: ja tem o cron proprio
+//   (registerBattlePassPremiumReconciliationCron). Evita processamento duplo.
+// - Aprovacao sempre via approvePaymentFromVerifiedWebhook (FOR UPDATE +
+//   idempotencia): webhook, polling do usuario e este cron podem ver COMPLETED ao
+//   mesmo tempo e so um cria carteira/entrega/Escala.
+// - Credito manual de AP compativel bloqueia a aprovacao automatica.
+// - DESABILITADO por padrao (expressao vazia) ate a reconciliacao manual de rollout.
+
+const LEASE_SCOPE = "job_lease";
+const LEASE_KEY = "woovi_payment_reconciliation";
+const LEASE_MS = 4 * 60 * 1000;
+const ORDER_STATE_SCOPE = "woovi_payment_reconcile";
+const ORDER_STATE_TTL_MS = 15 * 24 * 60 * 60 * 1000;
+const MIN_ORDER_AGE_MS = 2 * 60 * 1000;
+const MAX_ORDER_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+const BASE_BACKOFF_MS = 5 * 60 * 1000;
+const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
+const RUN_BUDGET_MS = LEASE_MS - 60 * 1000;
+
+type OrderState = { attempts: number; nextAttemptAt: string; lastResult: string };
+
+export type WooviReconciliationSummary = {
+  skipped?: "provider_disabled" | "locked";
+  checked: number;
+  approved: number;
+  alreadyApproved: number;
+  held: number;
+  stillPending: number;
+  notPaid: number;
+  blockedManualCredit: number;
+  mismatches: number;
+  rejected: number;
+  providerFailures: number;
+};
+
+function emptySummary(skipped?: WooviReconciliationSummary["skipped"]): WooviReconciliationSummary {
+  return {
+    ...(skipped ? { skipped } : {}),
+    checked: 0, approved: 0, alreadyApproved: 0, held: 0, stillPending: 0, notPaid: 0,
+    blockedManualCredit: 0, mismatches: 0, rejected: 0, providerFailures: 0
+  };
+}
+
+export function wooviReconcileBackoffMs(attempts: number) {
+  const exponent = Math.max(0, Math.min(attempts - 1, 10));
+  return Math.min(BASE_BACKOFF_MS * 2 ** exponent, MAX_BACKOFF_MS);
+}
+
+function readState(value: Prisma.JsonValue | null | undefined): OrderState | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.attempts !== "number" || typeof row.nextAttemptAt !== "string") return null;
+  return { attempts: row.attempts, nextAttemptAt: row.nextAttemptAt, lastResult: String(row.lastResult ?? "unknown") };
+}
+
+function tally(summary: WooviReconciliationSummary, outcome: AutoReconcileOutcome) {
+  switch (outcome.kind) {
+    case "approved":
+      if (outcome.alreadyApproved) summary.alreadyApproved += 1;
+      else if (outcome.held) summary.held += 1;
+      else summary.approved += 1;
+      break;
+    case "pending": summary.stillPending += 1; break;
+    case "not_paid": summary.notPaid += 1; break;
+    case "blocked_manual_credit": summary.blockedManualCredit += 1; break;
+    case "mismatch": summary.mismatches += 1; break;
+    case "rejected": summary.rejected += 1; break;
+    case "provider_failure": summary.providerFailures += 1; break;
+    case "skipped": break;
+  }
+}
+
+export class WooviPaymentReconciliationService {
+  async runOnce(now = new Date()): Promise<WooviReconciliationSummary> {
+    if (!getPaymentProvider().isEnabled()) return emptySummary("provider_disabled");
+    const leaseToken = await this.acquireLease(now);
+    if (!leaseToken) return emptySummary("locked");
+
+    const startedAt = Date.now();
+    const summary = emptySummary();
+    try {
+      const batchSize = env.WOOVI_PAYMENT_RECONCILE_BATCH_SIZE;
+      const candidates = await prisma.order.findMany({
+        where: {
+          rewardType: { not: BATTLE_PASS_PREMIUM_REWARD_TYPE },
+          status: { in: ["pending_payment", "expired"] },
+          createdAt: { gte: new Date(now.getTime() - MAX_ORDER_AGE_MS), lte: new Date(now.getTime() - MIN_ORDER_AGE_MS) },
+          payment: {
+            is: {
+              provider: "woovi",
+              status: { in: ["pending", "processing", "expired"] },
+              OR: [{ providerPaymentId: { not: null } }, { providerTxid: { not: null } }]
+            }
+          }
+        },
+        orderBy: { createdAt: "asc" },
+        take: batchSize * 5,
+        include: { payment: true }
+      });
+
+      const states = candidates.length > 0
+        ? await prisma.idempotencyKey.findMany({ where: { scope: ORDER_STATE_SCOPE, key: { in: candidates.map((order) => order.id) } } })
+        : [];
+      const stateByOrder = new Map(states.map((row) => [row.key, readState(row.responseBody)]));
+      const due = candidates
+        .filter((order) => {
+          const state = stateByOrder.get(order.id);
+          return !state || new Date(state.nextAttemptAt).getTime() <= now.getTime();
+        })
+        .slice(0, batchSize);
+
+      for (const order of due) {
+        if (Date.now() - startedAt > RUN_BUDGET_MS) break;
+        summary.checked += 1;
+        const outcome = await autoReconcileWooviOrder(order, "woovi_reconciliation_cron", (input) => ordersService.approvePaymentFromVerifiedWebhook(input));
+        tally(summary, outcome);
+
+        const attempts = (stateByOrder.get(order.id)?.attempts ?? 0) + 1;
+        await this.saveOrderState(order.id, {
+          attempts,
+          nextAttemptAt: new Date(now.getTime() + wooviReconcileBackoffMs(attempts)).toISOString(),
+          lastResult: outcome.kind === "mismatch" || outcome.kind === "rejected" ? `${outcome.kind}:${outcome.reason}` : outcome.kind
+        }, outcome.kind === "approved");
+
+        // Woovi indisponivel/limitando: encerra a passada sem martelar a API.
+        if (outcome.kind === "provider_failure") break;
+      }
+    } finally {
+      await this.releaseLease(leaseToken);
+    }
+    return summary;
+  }
+
+  private async saveOrderState(orderId: string, state: OrderState, resolved: boolean) {
+    const data = {
+      status: resolved ? "succeeded" : "processing",
+      responseBody: state as unknown as Prisma.InputJsonValue,
+      lockedUntil: null,
+      expiresAt: new Date(Date.now() + ORDER_STATE_TTL_MS)
+    };
+    await prisma.idempotencyKey.upsert({
+      where: { scope_key: { scope: ORDER_STATE_SCOPE, key: orderId } },
+      create: { scope: ORDER_STATE_SCOPE, key: orderId, requestMethod: "CRON", requestPath: LEASE_KEY, ...data },
+      update: data
+    });
+  }
+
+  private async acquireLease(now: Date) {
+    const token = randomUUID();
+    const data = {
+      requestMethod: "CRON",
+      requestPath: LEASE_KEY,
+      requestHash: token,
+      status: "processing",
+      lockedUntil: new Date(now.getTime() + LEASE_MS),
+      expiresAt: new Date(now.getTime() + ORDER_STATE_TTL_MS)
+    };
+    try {
+      await prisma.idempotencyKey.create({ data: { scope: LEASE_SCOPE, key: LEASE_KEY, ...data } });
+      return token;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    }
+    const reclaimed = await prisma.idempotencyKey.updateMany({
+      where: { scope: LEASE_SCOPE, key: LEASE_KEY, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+      data
+    });
+    return reclaimed.count === 1 ? token : null;
+  }
+
+  private async releaseLease(token: string) {
+    await prisma.idempotencyKey.updateMany({
+      where: { scope: LEASE_SCOPE, key: LEASE_KEY, requestHash: token },
+      data: { status: "succeeded", lockedUntil: null }
+    });
+  }
+}
+
+export const wooviPaymentReconciliationService = new WooviPaymentReconciliationService();
+
+// Nunca lanca: em falha, loga e encerra.
+export async function runWooviPaymentReconciliationJob(now = new Date()) {
+  try {
+    const summary = await wooviPaymentReconciliationService.runOnce(now);
+    if (summary.checked > 0 || summary.skipped === "provider_disabled") {
+      console.log("woovi payment reconciliation finished", summary);
+    }
+    return summary;
+  } catch (error) {
+    console.error("woovi payment reconciliation failed", error);
+    return null;
+  }
+}
+
+// Expressao vazia (padrao) => cron NAO registrado.
+export function registerWooviPaymentReconciliationCron() {
+  const expression = (env.WOOVI_PAYMENT_RECONCILE_CRON_EXPRESSION ?? "").trim();
+  if (!expression) return;
+  if (!cron.validate(expression)) {
+    console.warn("woovi payment reconciliation cron: invalid WOOVI_PAYMENT_RECONCILE_CRON_EXPRESSION, cron not registered");
+    return;
+  }
+  return cron.schedule(expression, () => {
+    void runWooviPaymentReconciliationJob();
+  }, { noOverlap: true });
+}

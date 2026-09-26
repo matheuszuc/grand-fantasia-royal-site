@@ -10,6 +10,7 @@ import {
   reconcileOrderParamsSchema
 } from "../admin/admin.schemas.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
+import { getWebhookStats } from "../payments/woovi-webhook-telemetry.js";
 import {
   ADMIN_RECONCILED_EVENT,
   ADMIN_RECONCILED_MANUAL_EVENT,
@@ -37,6 +38,12 @@ async function assertConfirmation(request: FastifyRequest, eventType: string, or
     });
     throw error;
   }
+}
+
+// GET /admin/orders/woovi-webhook-stats (somente leitura): contadores por resultado do
+// webhook neste processo. received=0 por muito tempo => a Woovi nao esta chamando a URL.
+export async function getWooviWebhookStatsController(_request: FastifyRequest, reply: FastifyReply) {
+  reply.send(getWebhookStats());
 }
 
 // GET /admin/orders/:orderNumber/woovi-status (somente leitura, consulta ao vivo)

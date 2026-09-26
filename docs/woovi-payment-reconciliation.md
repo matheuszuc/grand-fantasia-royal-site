@@ -103,11 +103,50 @@ Para cada um dos dois pedidos:
    - Escala +1600;
    - pedido `paid`.
 
-### Fases F e G
+### Fase F — fallback automático (PR 2)
 
-Ficam no PR 2: polling, cron geral e observabilidade do webhook. Só ativar
-depois das fases B a E.
+Só depois das fases B a E:
 
-Configurar no painel da Woovi o webhook `https://<DOMINIO_PUBLICO>/webhooks/woovi`
-para o evento `OPENPIX:CHARGE_COMPLETED`. A assinatura RSA
-(`x-webhook-signature`, `WOOVI_WEBHOOK_PUBLIC_KEY`) continua obrigatória.
+1. **Deploy do PR 2.** O polling do modal Pix entra junto. Ele chama o backend, e o
+   backend consulta a Woovi usando a mesma trava de crédito manual.
+2. **Ativar o cron geral:** `WOOVI_PAYMENT_RECONCILE_CRON_EXPRESSION="*/5 * * * *"`
+   (vazio = desativado; o padrão é vazio). `WOOVI_PAYMENT_RECONCILE_BATCH_SIZE`
+   tem padrão 10.
+3. **Acompanhar nos logs** `woovi payment reconciliation finished {...}`:
+   - `approved` / `alreadyApproved`: pedidos reconciliados;
+   - `blockedManualCredit` > 0: pedido com AP já creditado a mão. Nada é entregue; o
+     operador precisa usar a rota manual;
+   - `mismatches` / `providerFailures`: investigar.
+
+**O que o cron considera:**
+
+- consulta apenas `Payment.provider = woovi` com status `pending`, `processing` ou
+  `expired`, e `Order` em `pending_payment` ou `expired`;
+- somente pedidos com 2 min a 14 dias de idade;
+- usa backoff exponencial por pedido e um lease global em `idempotency_keys`;
+- pedidos `BATTLE_PASS_PREMIUM` ficam de fora, porque já têm o cron próprio;
+- só `COMPLETED` aprova. `ACTIVE`, `EXPIRED`, desconhecido ou erro não entregam nada.
+
+**Trava de crédito manual:** vale em todos os caminhos automáticos (webhook,
+polling do usuário e cron). Se existir `ADMIN_GAME_CREDIT_AP` compatível ainda não
+consumido, a aprovação é bloqueada. Isso é auditado uma vez por pagamento em
+`PAYMENT_AUTO_APPROVE_BLOCKED_MANUAL_CREDIT`.
+
+### Fase G — webhook na Woovi
+
+- URL pública esperada: `https://<DOMINIO_PUBLICO>/webhooks/woovi` (POST, HTTPS).
+- Evento: `OPENPIX:CHARGE_COMPLETED`. Também são aceitos:
+  - `WOOVI:CHARGE_COMPLETED`;
+  - `PIX_TRANSACTION_REFUND_SENT_CONFIRMED`;
+  - `OPENPIX:DISPUTE_ACCEPTED`.
+- A assinatura RSA continua obrigatória: `x-webhook-signature` (RSA-SHA256) verificada
+  com `WOOVI_WEBHOOK_PUBLIC_KEY`. Webhook sem assinatura é rejeitado com 401.
+- Diagnóstico: `GET /admin/orders/woovi-webhook-stats` (scope `payments_reconcile`).
+  - `received = 0` por muito tempo: a Woovi não está chamando a URL. Verifique a URL
+    no painel, o DNS, o proxy e o firewall.
+  - `invalid_signature` crescendo: a chave pública no `.env` não corresponde à conta Woovi.
+  - Também são contados `payment_not_found`, `amount_mismatch`,
+    `transaction_mismatch`, `manual_credit_blocked`, `processed` e `duplicate`.
+- Cada requisição gera uma linha `[woovi-webhook] { outcome, event, correlationID,
+  requestId }`, sem payload, assinatura ou segredos. Os contadores ficam em memória e
+  são zerados a cada restart do processo.

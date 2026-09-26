@@ -145,7 +145,12 @@ test("webhook com assinatura RSA valida aprova pela logica compartilhada e dupli
       providerTxid: TRANSACTION_ID,
       amountCents: 5000,
       currency: "BRL"
-    }))
+    })),
+    // Trava de credito manual: pedido sem conta vinculada => nenhuma candidata.
+    replaceMethod(prisma.order as unknown as Record<string, unknown>, "findUnique", async () => ({
+      id: CORRELATION_ID, userId: "33333333-3333-4333-8333-333333333333", createdAt: new Date(), rewardAmount: 5300, rewardType: "ROYAL_COIN"
+    })),
+    replaceMethod(prisma.gameAccount as unknown as Record<string, unknown>, "findFirst", async () => null)
   ];
   const approve = mock.method(ordersService, "approvePaymentFromVerifiedWebhook", async () => ({
     alreadyApproved: false,

@@ -138,6 +138,13 @@ const envSchema = z.object({
   BATTLE_PASS_PREMIUM_RECONCILE_CRON_EXPRESSION: z.string().default("*/5 * * * *"),
   // Maximo de consultas a Woovi por execucao da reconciliacao.
   BATTLE_PASS_PREMIUM_RECONCILE_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
+  // Reconciliacao GERAL de compras Woovi (Royal Coin) sem webhook. DESABILITADA por
+  // padrao (vazio = cron nao registrado): so ativar depois da reconciliacao manual
+  // dos pedidos com AP entregue a mao (docs/woovi-payment-reconciliation.md).
+  // Sugestao ao ativar: "*/5 * * * *". Pedidos do Passe Premium ficam no cron proprio.
+  WOOVI_PAYMENT_RECONCILE_CRON_EXPRESSION: z.string().default(""),
+  // Maximo de consultas a Woovi por execucao.
+  WOOVI_PAYMENT_RECONCILE_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(10),
   INVITATION_ACTIVITY_CRON_EXPRESSION: z.string().default("5 0 * * *"),
   GAME_ACCOUNT_CREATION_ENABLED: booleanStringSchema.default(true),
   PENDING_GAME_ACCOUNT_ENCRYPTION_KEY: z.string().min(43).optional(),

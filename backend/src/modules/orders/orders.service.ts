@@ -27,6 +27,7 @@ import type { PixCharge } from "../payments/payment-provider.types.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
 import { storePackageService } from "../store/store.service.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
+import { autoReconcileWooviOrder } from "./woovi-auto-reconcile.js";
 import { createOrderSchema, type CreateOrderInput } from "./orders.schemas.js";
 
 type RequestInfo = AuditRequestInfo & {
@@ -1557,44 +1558,14 @@ export class OrdersService {
       order.payment &&
       (order.payment.providerPaymentId || order.payment.providerTxid)
     ) {
-      const provider = getPaymentProviderForStoredPayment(order.payment.provider);
-      const providerPayment = provider?.isEnabled()
-        ? await provider.getPixCharge({
-            providerPaymentId: order.payment.providerPaymentId,
-            txid: order.payment.providerTxid
-          })
-        : null;
-
-      if (
-        providerPayment?.status === "approved" &&
-        providerPayment.amountCents === order.amountCents &&
-        providerPayment.currency === order.currency
-      ) {
-        await this.approvePaymentFromVerifiedWebhook({
-          paymentId: order.payment.id,
-          providerPaymentId: providerPayment.providerPaymentId,
-          providerEventId: `status_poll:${providerPayment.providerPaymentId}`,
-          rawProviderStatus: providerPayment.statusDetail ?? providerPayment.status,
-          providerPayloadHash: hashRequest(providerPayment),
-          requestId: requestInfo.requestId,
-          metadata: {
-            provider: providerPayment.provider,
-            source: "user_status_poll",
-            providerPaymentId: providerPayment.providerPaymentId,
-            statusDetail: providerPayment.statusDetail
-          }
-        });
-      } else if (providerPayment) {
-        await prisma.payment.update({
-          where: {
-          id: order.payment.id
-        },
-        data: {
-            rawProviderStatus: providerPayment.statusDetail ?? providerPayment.status,
-            providerPayloadHash: hashRequest(providerPayment)
-        }
-      });
-      }
+      // Mesmo reconciliador do cron: COMPLETED + identidade + valor + trava de
+      // credito manual de AP antes do fluxo oficial de aprovacao.
+      await autoReconcileWooviOrder(
+        order,
+        "user_status_poll",
+        (input) => this.approvePaymentFromVerifiedWebhook(input),
+        requestInfo.requestId
+      );
     }
 
     const refreshedOrder = await prisma.order.findFirstOrThrow({

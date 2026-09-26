@@ -7,7 +7,10 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { hashRequest } from "../idempotency/idempotency.utils.js";
+import { findBlockingManualCredits, MANUAL_CREDIT_BLOCK_REASON } from "../orders/manual-credit-guard.js";
 import { ordersService } from "../orders/orders.service.js";
+import { recordPaymentAudit } from "./audit.service.js";
+import { recordWebhookOutcome, recordWebhookReceived, type WebhookOutcome } from "./woovi-webhook-telemetry.js";
 
 const webhookEnvelopeSchema = z.object({
   event: z.string().min(1),
@@ -76,10 +79,59 @@ const CHARGE_COMPLETED_EVENTS = new Set(["OPENPIX:CHARGE_COMPLETED", "WOOVI:CHAR
 const REFUND_EVENTS = new Set(["PIX_TRANSACTION_REFUND_SENT_CONFIRMED"]);
 const DISPUTE_EVENTS = new Set(["OPENPIX:DISPUTE_ACCEPTED", "WOOVI:DISPUTE_ACCEPTED"]);
 
+function peekEvent(rawPayload: string) {
+  try {
+    const value = (JSON.parse(rawPayload) as { event?: unknown }).event;
+    return typeof value === "string" ? value.slice(0, 80) : null;
+  } catch {
+    return null;
+  }
+}
+
+function peekCorrelationId(rawPayload: string) {
+  try {
+    const value = (JSON.parse(rawPayload) as { charge?: { correlationID?: unknown } }).charge?.correlationID;
+    return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function outcomeOf(result: Record<string, unknown>): WebhookOutcome {
+  if (result.test) return "registration_ping";
+  if (result.duplicate) return "duplicate";
+  if (result.reversed) return "reversal_processed";
+  if (result.approved === true) return "processed";
+  switch (result.reason) {
+    case "payment_not_found": return "payment_not_found";
+    case "amount_mismatch": return "amount_mismatch";
+    case "transaction_mismatch": return "transaction_mismatch";
+    case MANUAL_CREDIT_BLOCK_REASON: return "manual_credit_blocked";
+    default: return "ignored_event";
+  }
+}
+
 export class WooviWebhookService {
   constructor(private readonly publicKeyProvider = () => env.WOOVI_WEBHOOK_PUBLIC_KEY) {}
 
+  // Envolve o processamento com telemetria: cada requisicao termina em exatamente um
+  // resultado observavel (sem payload, assinatura ou segredos).
   async handle(rawPayload: string, signature: string | undefined, requestId?: string) {
+    recordWebhookReceived();
+    try {
+      const result = await this.process(rawPayload, signature, requestId);
+      recordWebhookOutcome(outcomeOf(result), { event: peekEvent(rawPayload), correlationID: peekCorrelationId(rawPayload), requestId });
+      return result;
+    } catch (error) {
+      const outcome: WebhookOutcome = error instanceof AppError
+        ? error.statusCode === 401 ? "invalid_signature" : error.statusCode === 400 ? "invalid_payload" : error.statusCode === 503 ? "not_configured" : "error"
+        : "error";
+      recordWebhookOutcome(outcome, { event: peekEvent(rawPayload), requestId });
+      throw error;
+    }
+  }
+
+  private async process(rawPayload: string, signature: string | undefined, requestId?: string) {
     let decoded: unknown;
     try {
       decoded = JSON.parse(rawPayload);
@@ -142,7 +194,7 @@ export class WooviWebhookService {
       });
       if (!payment) {
         await this.finish(key, { accepted: true, ignored: true, reason: "payment_not_found" });
-        return { accepted: true, ignored: true };
+        return { accepted: true, ignored: true, reason: "payment_not_found" };
       }
 
       const transactionMatches = !payment.providerTxid || payment.providerTxid === charge.transactionID;
@@ -159,6 +211,29 @@ export class WooviWebhookService {
         const reason = transactionMatches ? "amount_mismatch" : "transaction_mismatch";
         await this.finish(key, { accepted: true, approved: false, reason });
         return { accepted: true, approved: false, reason };
+      }
+
+      // AP ja creditado a mao para este pedido: nao aprova pelo fluxo que entrega AP.
+      // O evento assinado fica registrado; o operador reconcilia pela rota manual.
+      const order = await prisma.order.findUnique({ where: { id: payment.orderId } });
+      const blocking = order ? await findBlockingManualCredits(order) : [];
+      if (blocking.length > 0) {
+        await recordPaymentAudit(prisma, {
+          actorType: "webhook",
+          eventType: "PAYMENT_AUTO_APPROVE_BLOCKED_MANUAL_CREDIT",
+          entityType: "payment",
+          entityId: payment.id,
+          userId: payment.userId,
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          requestInfo: { requestId },
+          success: false,
+          reason: MANUAL_CREDIT_BLOCK_REASON,
+          metadata: { source: "rsa_verified_webhook", candidateAuditIds: blocking, transactionID: charge.transactionID }
+        });
+        const response = { accepted: true, approved: false, reason: MANUAL_CREDIT_BLOCK_REASON };
+        await this.finish(key, response);
+        return response;
       }
 
       const result = await ordersService.approvePaymentFromVerifiedWebhook({

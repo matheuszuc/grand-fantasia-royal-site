@@ -5,6 +5,7 @@ import { buildApp } from "./app.js";
 import { registerArenaWinsCron } from "./modules/battle-pass/arena-wins-cron.service.js";
 import { registerMissionStateCron } from "./modules/battle-pass/mission-state-cron.service.js";
 import { registerBattlePassPremiumReconciliationCron } from "./modules/battle-pass/battle-pass-premium-reconciliation-cron.service.js";
+import { registerWooviPaymentReconciliationCron } from "./modules/orders/woovi-payment-reconciliation.service.js";
 import { registerInvitationActivityCron } from "./modules/invitations/invitation-activity-cron.service.js";
 import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.service.js";
 import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
@@ -37,12 +38,15 @@ async function start() {
   const dataRetentionTask = registerDataRetentionCron();
   // Reconciliacao Pix do Passe Premium com a Woovi (pagamentos sem webhook).
   const premiumReconciliationTask = registerBattlePassPremiumReconciliationCron();
+  // Reconciliacao geral Woovi (Royal Coin). Desabilitada por padrao (env vazia).
+  const wooviReconciliationTask = registerWooviPaymentReconciliationCron();
   if (arenaTask) scheduledTasks.push(arenaTask);
   if (missionStateTask) scheduledTasks.push(missionStateTask);
   if (invitationTask) scheduledTasks.push(invitationTask);
   if (gameDeliveryTask) scheduledTasks.push(gameDeliveryTask);
   if (dataRetentionTask) scheduledTasks.push(dataRetentionTask);
   if (premiumReconciliationTask) scheduledTasks.push(premiumReconciliationTask);
+  if (wooviReconciliationTask) scheduledTasks.push(wooviReconciliationTask);
   scheduledTasks.push(...registerRankingSeasonCron());
 
   let shuttingDown = false;
