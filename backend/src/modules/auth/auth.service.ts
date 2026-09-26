@@ -923,7 +923,7 @@ export class AuthService {
       throw emailNotVerifiedError;
     }
 
-    if (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && (user.role === "ADMIN" || user.role === "REWARD_OPERATOR")) {
+    if (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && user.role === "ADMIN") {
       const challenge = await recaptchaFallbackService.createChallenge({
         email: user.email,
         score: null,
@@ -1016,7 +1016,7 @@ export class AuthService {
       (payload.credentialFingerprint !== undefined
         && payload.credentialFingerprint !== credentialFingerprint(user.passwordHash)) ||
       // Um desafio sem vinculo com a senha nao pode concluir o login de um ADMIN.
-      (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && (user.role === "ADMIN" || user.role === "REWARD_OPERATOR") && payload.credentialFingerprint === undefined)
+      (env.ADMIN_LOGIN_EMAIL_CODE_REQUIRED && user.role === "ADMIN" && payload.credentialFingerprint === undefined)
     ) {
       throw invalidCredentialsError;
     }

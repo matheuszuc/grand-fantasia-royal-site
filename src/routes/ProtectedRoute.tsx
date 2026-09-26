@@ -8,7 +8,7 @@ type ProtectedRouteProps = {
 }
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, user } = useAuth()
+  const { isAuthenticated, isLoading } = useAuth()
   const { t } = useTranslation()
   const location = useLocation()
 
@@ -26,10 +26,6 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!isAuthenticated) {
     return <Navigate replace state={{ from: location }} to="/login" />
-  }
-
-  if (user?.role === 'REWARD_OPERATOR') {
-    return <Navigate replace to="/admin/recarga-manual" />
   }
 
   return children

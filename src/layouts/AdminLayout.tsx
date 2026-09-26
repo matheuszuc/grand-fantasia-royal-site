@@ -19,7 +19,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const navItems = [
     { label: t.admin.baseLink, to: '/admin', icon: 'shield' as const, end: true },
     { label: t.admin.usersLink, to: '/admin/users', icon: 'users' as const },
-    { label: 'Recarga manual', to: '/admin/recarga-manual', icon: 'receipt' as const },
+    { label: 'Recarga manual', to: '/gestao/recarga-manual', icon: 'receipt' as const },
     { label: t.admin.ordersLink, to: '/admin/orders', icon: 'receipt' as const },
     { label: t.admin.gameDeliveriesLink, to: '/admin/game-deliveries', icon: 'package' as const },
     { label: t.admin.auditLogsLink, to: '/admin/audit-logs', icon: 'history' as const },

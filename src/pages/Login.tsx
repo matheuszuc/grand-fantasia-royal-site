@@ -73,9 +73,9 @@ export default function Login() {
     },
   })
 
-  function getRedirectTarget(role?: string) {
+  function getRedirectTarget() {
     return ((location.state as LoginLocationState | null)?.from?.pathname)
-      ?? (role === 'REWARD_OPERATOR' ? '/admin/recarga-manual' : '/painel')
+      ?? '/painel'
   }
 
   async function runLogin(values: LoginFormValues) {
@@ -104,7 +104,7 @@ export default function Login() {
         return
       }
 
-      navigate(getRedirectTarget(outcome.user.role), { replace: true })
+      navigate(getRedirectTarget(), { replace: true })
     } catch (error) {
       setChallenge(undefined)
       recaptchaRef.current?.reset()
@@ -133,8 +133,8 @@ export default function Login() {
     setChallengeError(undefined)
 
     try {
-      const loggedUser = await completeLoginFallback(challenge.challengeToken, code)
-      navigate(getRedirectTarget(loggedUser.role), { replace: true })
+      await completeLoginFallback(challenge.challengeToken, code)
+      navigate(getRedirectTarget(), { replace: true })
     } catch {
       setChallengeError(t.recaptchaChallenge.invalidCode)
     } finally {

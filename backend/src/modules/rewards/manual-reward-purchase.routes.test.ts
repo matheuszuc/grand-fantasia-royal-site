@@ -12,12 +12,11 @@ import { sessionsService } from "../sessions/sessions.service.js";
 import { manualRewardPurchaseService } from "./manual-reward-purchase.service.js";
 import { manualPurchaseBodySchema } from "./manual-reward-purchase.routes.js";
 
-test("operador so entra nas novas rotas; USER recebe 403; ADMIN tambem entra", async () => {
+test("somente ADMIN entra nas rotas da recarga manual; USER recebe 403", async () => {
   const app = await buildApp();
   let role = "USER";
-  let status = "active";
   const current = mock.method(authService, "getCurrentUser", async () => ({
-    id: "00000000-0000-4000-8000-000000000001", role, status, emailVerified: true
+    id: "00000000-0000-4000-8000-000000000001", role, status: "active", emailVerified: true
   }) as never);
   try {
     const request = (url: string) => app.inject({ method: "GET", url, headers: { origin: "http://localhost:5173" } });
@@ -28,11 +27,6 @@ test("operador so entra nas novas rotas; USER recebe 403; ADMIN tambem entra", a
       payload: { userId: "00000000-0000-4000-8000-000000000001", amount: 40_000,
         externalReference: "PAYPAL-XYZ123", confirmationText: "player123" }
     })).statusCode, 403);
-    role = "REWARD_OPERATOR";
-    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 200);
-    status = "suspended";
-    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 403);
-    status = "active";
     assert.equal((await request("/admin/me")).statusCode, 403);
     assert.equal((await request("/admin/rewards/active-users")).statusCode, 401);
     role = "ADMIN";
@@ -65,7 +59,7 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
   env.ADMIN_RESET_CONFIRMATION_CODE = "test-secret-123";
   env.NODE_ENV = "production";
   const app = await buildApp();
-  let role = "REWARD_OPERATOR";
+  let role = "ADMIN";
   const actorId = "00000000-0000-4000-8000-000000000001";
   const current = mock.method(authService, "getCurrentUser", async () => ({ id: actorId, role, status: "active", emailVerified: true }) as never);
   const session = mock.method(sessionsService, "findValidSession", async () => ({ userId: actorId, csrfTokenHash: "hash" }) as never);
@@ -85,7 +79,7 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
   try {
     role = "USER";
     assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 403);
-    role = "REWARD_OPERATOR";
+    role = "ADMIN";
     assert.equal((await send(body, "https://evil.example", "valid-csrf")).statusCode, 403);
     assert.equal((await send()).statusCode, 403);
     for (const confirmationCode of ["wrong-code", ""]) {
@@ -107,9 +101,7 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
       assert.match(serialized, new RegExp(actorId));
     }
     assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 200);
-    role = "ADMIN";
-    assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 200);
-    assert.equal(purchase.mock.callCount(), 2);
+    assert.equal(purchase.mock.callCount(), 1);
   } finally {
     purchase.mock.restore(); security.mock.restore(); csrf.mock.restore();
     session.mock.restore(); current.mock.restore();

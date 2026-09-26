@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
-import { requireRewardOperator } from "../../middlewares/require-reward-operator.js";
+import { requireAdmin } from "../../middlewares/require-admin.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import { recordPaymentAudit } from "../payments/audit.service.js";
 import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.js";
@@ -63,8 +63,8 @@ async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
 }
 
 export async function manualRewardPurchaseRoutes(app: FastifyInstance) {
-  const read = [requireAllowedOrigin, requireRewardOperator, adminReadRateLimit];
-  const write = [requireAllowedOrigin, requireRewardOperator, adminWriteRateLimit, requireJsonContentType, requireCsrf];
+  const read = [requireAllowedOrigin, requireAdmin, adminReadRateLimit];
+  const write = [requireAllowedOrigin, requireAdmin, adminWriteRateLimit, requireJsonContentType, requireCsrf];
   app.get("/me", { preHandler: read }, getMe);
   app.get("/user", { preHandler: read }, getUser);
   app.post("/", { preHandler: write }, postPurchase);
