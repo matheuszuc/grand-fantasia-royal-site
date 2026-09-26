@@ -1,7 +1,5 @@
 # Política de Privacidade — GF Royal
 
-> **Versão para revisão humana — 10 de setembro de 2026.** Este documento foi revisado a partir do código atual e ainda depende de revisão jurídica antes da publicação oficial. A operação do site em produção não substitui essa revisão.
-
 ## 1. Quem trata os dados
 
 O GF Royal é o responsável pelas decisões sobre o tratamento de dados pessoais realizado pelo portal, pelo painel do jogador e pelos serviços associados ao servidor.

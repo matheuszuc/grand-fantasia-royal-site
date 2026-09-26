@@ -1,7 +1,5 @@
 # Termos de Uso — GF Royal
 
-> **Versão para revisão humana — 10 de setembro de 2026.** Este documento não deve ser publicado oficialmente antes da definição da política de reembolso e de revisão jurídica. A operação do site em produção não substitui essas etapas.
-
 ## 1. Identificação do responsável
 
 - **Nome do projeto:** GF Royal
