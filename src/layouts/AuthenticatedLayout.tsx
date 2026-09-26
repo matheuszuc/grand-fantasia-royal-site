@@ -32,6 +32,7 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
     () => [
       { label: t.panel.nav.panel, to: '/painel', icon: 'dashboard', end: true },
       { label: t.panel.nav.store, to: '/painel/loja', icon: 'store' },
+      { label: 'Cobranças', to: '/painel/cobrancas', icon: 'receipt' },
       ...withOptionalItem(isRewardScaleEnabled, {
         label: t.panel.nav.rewards,
         to: '/painel/recompensas',
@@ -62,6 +63,7 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
         title: t.store.kicker,
         subtitle: t.store.subtitle,
       },
+      '/painel/cobrancas': { title: 'Cobranças', subtitle: 'Acompanhe seus pedidos e cobranças Pix.' },
       '/dashboard/store': {
         title: t.store.kicker,
         subtitle: t.store.subtitle,

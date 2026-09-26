@@ -85,6 +85,7 @@ model User {
   gameAccounts              GameAccount[]
   pendingGameAccount        PendingGameAccount?
   gameDeliveries            GameDelivery[]
+  manualRechargeAudits       ManualRechargeAudit[]
   adminAuditLogs            AdminAuditLog[]                @relation("AdminAuditLogs")
   adminApiKeys              AdminApiKey[]                  @relation("AdminApiKeyOwner")
   issuedAdminApiKeys        AdminApiKey[]                  @relation("AdminApiKeyIssuer")
@@ -554,6 +555,7 @@ model WalletTransaction {
   rewardDeliverySource RewardDelivery?                @relation("RewardDeliveryWalletTransaction")
   paymentAuditLogs     PaymentAuditLog[]
   rewardCycleEvents    UserRewardCycleProgressEvent[]
+  manualRechargeAudit  ManualRechargeAudit?
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -712,6 +714,7 @@ model GameDelivery {
   rewardTierClaim  UserRewardTierClaim? @relation(fields: [rewardTierClaimId], references: [id], onDelete: Restrict)
   dailyLoginClaims DailyLoginClaim[]
   battlePassClaims BattlePassClaim[]
+  manualRechargeAudit ManualRechargeAudit?
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -722,6 +725,33 @@ model GameDelivery {
   @@index([rewardTierClaimId])
   @@index([rewardTierCode])
   @@map("game_deliveries")
+}
+
+model ManualRechargeAudit {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  gameDeliveryId      String    @unique @map("game_delivery_id") @db.Uuid
+  walletTransactionId String    @unique @map("wallet_transaction_id") @db.Uuid
+  gameLogin           String    @map("game_login")
+  email               String
+  rcBefore            Int?      @map("rc_before")
+  rcAdded             Int       @map("rc_added")
+  rcAfter             Int?      @map("rc_after")
+  externalReference   String    @map("external_reference")
+  status              String    @default("pending")
+  performedBy         String    @default("Royal Team") @map("performed_by")
+  deliveredAt         DateTime? @map("delivered_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  gameDelivery      GameDelivery      @relation(fields: [gameDeliveryId], references: [id], onDelete: Restrict)
+  walletTransaction WalletTransaction @relation(fields: [walletTransactionId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([gameLogin])
+  @@index([email])
+  @@map("manual_recharge_audits")
 }
 
 model DailyLoginSeason {

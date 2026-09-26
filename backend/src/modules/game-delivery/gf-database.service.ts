@@ -283,6 +283,45 @@ export class GfDatabaseService {
     }
   }
 
+  // Only manual external purchases use this path. The row lock keeps the two
+  // balance snapshots tied to the same GF write even with concurrent credits.
+  async creditApWithBalanceSnapshot(input: CreditApInput) {
+    if (!Number.isSafeInteger(input.apAmount) || input.apAmount <= 0) {
+      throw new AppError(409, "CONFLICT", "Quantidade de AP invalida.");
+    }
+    const client = await this.getGamePool().connect();
+    let committed = false;
+    try {
+      await client.query("BEGIN");
+      const before = await client.query<{ pvalues: number | null }>(
+        "SELECT pvalues FROM tb_user WHERE mid = $1 FOR UPDATE", [input.accountName]
+      );
+      if (before.rowCount !== 1) throw new AppError(409, "CONFLICT", "Conta GF nao encontrada.");
+      const rcBefore = before.rows[0]?.pvalues ?? 0;
+      if (!Number.isSafeInteger(rcBefore) || !Number.isSafeInteger(rcBefore + input.apAmount)) {
+        throw new AppError(409, "CONFLICT", "Saldo GF invalido.");
+      }
+      const after = await client.query<{ pvalues: number }>(
+        "UPDATE tb_user SET pvalues = $1 WHERE mid = $2 RETURNING pvalues",
+        [rcBefore + input.apAmount, input.accountName]
+      );
+      const rcAfter = after.rows[0]?.pvalues;
+      if (after.rowCount !== 1 || rcAfter !== rcBefore + input.apAmount) {
+        throw new AppError(409, "CONFLICT", "Saldo GF inconsistente.");
+      }
+      await client.query("COMMIT");
+      committed = true;
+      return { rcBefore, rcAdded: input.apAmount, rcAfter };
+    } catch (error) {
+      if (!committed) {
+        try { await client.query("ROLLBACK"); } catch { /* outcome remains unknown to caller */ }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   // Verifica se uma conta existe no gf_ms (tb_user.mid). Usado pelas acoes administrativas
   // manuais para devolver 404 ANTES de escrever (credit-ap/send-item). Somente SELECT.
   async accountExists(accountName: string): Promise<boolean> {

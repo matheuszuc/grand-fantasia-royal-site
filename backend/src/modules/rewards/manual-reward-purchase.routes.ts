@@ -23,6 +23,13 @@ export const manualPurchaseBodySchema = z.object({
   confirmationCode: z.string().max(200)
 }).strict();
 
+const auditQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(254).optional(),
+  status: z.enum(["pending", "processing", "delivered", "failed", "unknown_external_outcome"]).optional()
+}).strict();
+
 async function getMe(request: FastifyRequest, reply: FastifyReply) {
   reply.send({ userId: request.adminUserId });
 }
@@ -62,10 +69,34 @@ async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
   reply.send(result);
 }
 
+async function getAudit(request: FastifyRequest, reply: FastifyReply) {
+  const { page, limit, search, status } = auditQuerySchema.parse(request.query ?? {});
+  const where = {
+    ...(status ? { status } : {}),
+    ...(search ? { OR: [
+      { gameLogin: { contains: search, mode: "insensitive" as const } },
+      { email: { contains: search, mode: "insensitive" as const } },
+      { externalReference: { contains: search, mode: "insensitive" as const } }
+    ] } : {})
+  };
+  const [total, audits] = await prisma.$transaction([
+    prisma.manualRechargeAudit.count({ where }),
+    prisma.manualRechargeAudit.findMany({
+      where, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit, take: limit,
+      select: { id: true, gameLogin: true, email: true, rcBefore: true, rcAdded: true,
+        rcAfter: true, externalReference: true, status: true, performedBy: true,
+        deliveredAt: true, createdAt: true, updatedAt: true }
+    })
+  ]);
+  reply.send({ audits, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+}
+
 export async function manualRewardPurchaseRoutes(app: FastifyInstance) {
   const read = [requireAllowedOrigin, requireAdmin, adminReadRateLimit];
   const write = [requireAllowedOrigin, requireAdmin, adminWriteRateLimit, requireJsonContentType, requireCsrf];
   app.get("/me", { preHandler: read }, getMe);
   app.get("/user", { preHandler: read }, getUser);
+  app.get("/audit", { preHandler: read }, getAudit);
   app.post("/", { preHandler: write }, postPurchase);
 }

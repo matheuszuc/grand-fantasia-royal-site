@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 // HTTP 2xx e tipos TypeScript nao garantem o formato recebido em runtime.
 export const createOrderResponseSchema = z.object({
+  reusedExistingCharge: z.boolean().optional(),
   order: z.object({
     id: z.string().min(1), orderNumber: z.string().min(1), status: z.string(),
     packageCode: z.string(), packageName: z.string(),

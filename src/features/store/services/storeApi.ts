@@ -46,6 +46,7 @@ export type UserOrderSummary = {
   currency: string
   status: string
   createdAt: string
+  expiresAt: string | null
   paidAt: string | null
   paymentProvider: string | null
   paymentStatus: string | null
@@ -126,10 +127,23 @@ export async function createPendingOrder(packageCode: string) {
 }
 
 export async function listCurrentUserOrders(page = 1, limit = 20) {
+  const response = await listCurrentUserOrdersPage(page, limit)
+  return response.orders
+}
+
+export async function listCurrentUserOrdersPage(page = 1, limit = 20) {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) })
   const response = await apiRequest<ListOrdersResponse>(`/orders?${query.toString()}`)
+  return response
+}
 
-  return response.orders
+export async function openCurrentUserPix(orderNumber: string) {
+  const response = await apiRequest<unknown>(`/orders/${encodeURIComponent(orderNumber)}/pix`, {
+    method: 'POST', csrf: true, body: {}, timeoutMs: CREATE_ORDER_TIMEOUT_MS,
+  })
+  const parsed = createOrderResponseSchema.safeParse(response)
+  if (!parsed.success) throw new ApiError(invalidOrderMessage, 502, 'INVALID_ORDER_RESPONSE')
+  return parsed.data
 }
 
 export async function getCurrentUserOrderStatus(orderNumber: string) {

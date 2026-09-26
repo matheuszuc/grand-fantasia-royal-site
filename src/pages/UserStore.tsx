@@ -114,7 +114,7 @@ export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) 
   const amount = formatCurrencyFromCents(order.order.amountCents, order.order.currency)
 
   return (
-    <PixPaymentModal
+    <><div className="mb-3">{order.reusedExistingCharge ? 'Você já possui uma cobrança Pix ativa para este pacote. Reabrimos a cobrança existente.' : ''}</div><PixPaymentModal
       kicker={t.store.orderCreated}
       onClose={onClose}
       order={order}
@@ -123,7 +123,7 @@ export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) 
         { label: t.store.royalCoinLabel, value: `${formatApAmount(apAmount)} Royal Coin` },
         { label: t.store.valueLabel, value: amount },
       ]}
-    />
+    /></>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { apiRequest, getApiErrorMessage } from '../services/api'
@@ -23,6 +23,17 @@ type PurchaseResult = {
   deliveryStatus: string
 }
 
+type RechargeAudit = {
+  id: string; gameLogin: string; email: string; rcBefore: number | null; rcAdded: number
+  rcAfter: number | null; externalReference: string; status: string; performedBy: string
+  deliveredAt: string | null; createdAt: string
+}
+type AuditResponse = { audits: RechargeAudit[]; pagination: { page: number; totalPages: number; total: number } }
+const statusLabel: Record<string, string> = {
+  pending: 'Pendente', processing: 'Processando', delivered: 'Entregue',
+  failed: 'Falhou', unknown_external_outcome: 'Resultado incerto'
+}
+
 const points = (value: number) => new Intl.NumberFormat('pt-BR').format(value)
 
 export default function AdminManualRewardPurchase() {
@@ -38,6 +49,23 @@ export default function AdminManualRewardPurchase() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  const [auditSearch, setAuditSearch] = useState('')
+  const [auditQuery, setAuditQuery] = useState('')
+  const [auditPage, setAuditPage] = useState(1)
+  const [audits, setAudits] = useState<AuditResponse | null>(null)
+  const [selectedAudit, setSelectedAudit] = useState<RechargeAudit | null>(null)
+  const [auditError, setAuditError] = useState('')
+  const [auditRefresh, setAuditRefresh] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const query = new URLSearchParams({ page: String(auditPage), limit: '20' })
+    if (auditQuery) query.set('search', auditQuery)
+    apiRequest<AuditResponse>(`/admin/manual-reward-purchase/audit?${query.toString()}`)
+      .then(data => { if (active) { setAudits(data); setAuditError('') } })
+      .catch(cause => { if (active) setAuditError(getApiErrorMessage(cause)) })
+    return () => { active = false }
+  }, [auditPage, auditQuery, auditRefresh])
 
   async function findPlayer(event: FormEvent) {
     event.preventDefault()
@@ -74,6 +102,7 @@ export default function AdminManualRewardPurchase() {
         body: { userId: found.userId, amount: parsedAmount, externalReference: externalReference.trim(), confirmationText, confirmationCode: enteredCode }
       })
       setResult(response)
+      setAuditRefresh(value => value + 1)
       if (!response.replay && response.newAccumulatedUp !== null) setFound({ ...found, accumulatedUp: response.newAccumulatedUp })
     } catch (cause) { setError(getApiErrorMessage(cause)) }
     finally { inFlight.current = false; setBusy(false) }
@@ -142,6 +171,36 @@ export default function AdminManualRewardPurchase() {
             {result.deliveryStatus === 'unknown_external_outcome' && <p className="mt-4 rounded-xl bg-red-900/60 p-4 font-semibold text-red-100">Resultado da entrega no jogo é incerto. NÃO repita esta compra. Faça a reconciliação da entrega.</p>}
             {['pending', 'failed', 'processing'].includes(result.deliveryStatus) && <p className="mt-4 rounded-xl bg-amber-400/10 p-4 text-amber-100">A compra foi registrada; a entrega ao jogo está pendente de processamento ou verificação.</p>}
           </section>}
+      <section className="space-y-4 rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-lg sm:p-8">
+        <h2 className="text-lg font-semibold">Auditoria de Recargas</h2>
+        <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setAuditPage(1); setAuditQuery(auditSearch.trim()) }}>
+          <input aria-label="Buscar login ou e-mail" className="min-w-0 flex-1 rounded bg-slate-800 p-3" onChange={event => setAuditSearch(event.target.value)} placeholder="Login ou e-mail" value={auditSearch} />
+          <button className="rounded bg-amber-500 px-4 font-semibold text-slate-950">Buscar</button>
+        </form>
+        {auditError && <p role="alert">{auditError}</p>}
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Data/Hora</th><th>Conta</th><th>RC adicionado</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+          {audits?.audits.map(audit => <tr className="border-t border-slate-700" key={audit.id}>
+            <td className="p-2">{new Date(audit.createdAt).toLocaleString('pt-BR')}</td><td className="p-2">{audit.gameLogin}</td>
+            <td className="p-2">+{points(audit.rcAdded)} RC</td><td className="p-2">{statusLabel[audit.status] ?? audit.status}</td>
+            <td className="p-2"><button className="text-amber-300 underline" onClick={() => setSelectedAudit(audit)}>Ver mais informações</button></td>
+          </tr>)}</tbody></table></div>
+        {audits?.audits.length === 0 && <p>Nenhuma recarga encontrada.</p>}
+        <div className="flex justify-between"><button disabled={auditPage <= 1} onClick={() => setAuditPage(page => page - 1)}>Anterior</button><span>Página {auditPage} de {Math.max(1, audits?.pagination.totalPages ?? 1)}</span><button disabled={auditPage >= (audits?.pagination.totalPages ?? 1)} onClick={() => setAuditPage(page => page + 1)}>Próxima</button></div>
+      </section>
+      {selectedAudit && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onClick={() => setSelectedAudit(null)}>
+        <section aria-label="Detalhes da recarga" aria-modal="true" className="w-full max-w-lg space-y-2 rounded-xl bg-slate-900 p-6" onClick={event => event.stopPropagation()} role="dialog">
+          <h2 className="text-xl font-semibold">Comprovante de recarga</h2>
+          <p>Data: {new Date(selectedAudit.createdAt).toLocaleDateString('pt-BR')}</p><p>Horário: {new Date(selectedAudit.createdAt).toLocaleTimeString('pt-BR')}</p>
+          <p>Conta: {selectedAudit.gameLogin}</p><p>E-mail: {selectedAudit.email}</p>
+          <p>RC anterior: {selectedAudit.rcBefore === null ? 'aguardando confirmação' : `${points(selectedAudit.rcBefore)} RC`}</p>
+          <p>RC adicionado: +{points(selectedAudit.rcAdded)} RC</p>
+          <p>RC após entrega: {selectedAudit.rcAfter === null ? 'aguardando confirmação' : `${points(selectedAudit.rcAfter)} RC`}</p>
+          <p>Referência externa: {selectedAudit.externalReference}</p><p>Realizado por: {selectedAudit.performedBy}</p>
+          <p>Status: {statusLabel[selectedAudit.status] ?? selectedAudit.status}</p>
+          {selectedAudit.status === 'unknown_external_outcome' && <p className="rounded bg-red-900 p-3">Resultado externo requer verificação. Não utilize este registro como confirmação de saldo até a reconciliação.</p>}
+          <button className="rounded bg-amber-500 px-4 py-2 text-slate-950" onClick={() => setSelectedAudit(null)}>Fechar</button>
+        </section>
+      </div>}
         </div>
       </main>
     </div>

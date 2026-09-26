@@ -89,6 +89,10 @@ export class ManualRewardPurchaseService {
         if (!event || !audit || !rewardDelivery || !gameDelivery) {
           throw new AppError(409, "MANUAL_PURCHASE_INCOMPLETE", "Compra existente incompleta; requer verificacao administrativa.");
         }
+        const receipt = await tx.manualRechargeAudit.findUnique({ where: { walletTransactionId: existing.id } });
+        if (!receipt || receipt.gameDeliveryId !== gameDelivery.id) {
+          throw new AppError(409, "MANUAL_PURCHASE_INCOMPLETE", "Comprovante de recarga ausente; requer verificacao administrativa.");
+        }
         const metadata = audit.metadata && typeof audit.metadata === "object" && !Array.isArray(audit.metadata)
           ? audit.metadata : {};
         return {
@@ -169,6 +173,19 @@ export class ManualRewardPurchaseService {
         apAmount: input.amount,
         gameLogin: account.gameLogin,
         requestInfo: input.requestInfo
+      });
+      await tx.manualRechargeAudit.create({
+        data: {
+          userId: user.id,
+          gameDeliveryId: gameDelivery.id,
+          walletTransactionId: wallet.id,
+          gameLogin: account.gameLogin,
+          email: user.email,
+          rcAdded: input.amount,
+          externalReference,
+          status: "pending",
+          performedBy: "Royal Team"
+        }
       });
       await recordPaymentAudit(tx, {
         actorType: "admin_future",

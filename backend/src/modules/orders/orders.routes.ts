@@ -7,7 +7,8 @@ import { paymentCreationRateLimit } from "../security/rate-limit.js";
 import {
   createOrderController,
   getCurrentUserOrderStatusController,
-  listCurrentUserOrdersController
+  listCurrentUserOrdersController,
+  openCurrentUserPixController
 } from "./orders.controller.js";
 
 export async function ordersRoutes(app: FastifyInstance) {
@@ -20,6 +21,11 @@ export async function ordersRoutes(app: FastifyInstance) {
     "/:orderNumber/status",
     { preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf] },
     getCurrentUserOrderStatusController
+  );
+  app.post<{ Params: { orderNumber: string } }>(
+    "/:orderNumber/pix",
+    { preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, paymentCreationRateLimit] },
+    openCurrentUserPixController
   );
 
   app.post(

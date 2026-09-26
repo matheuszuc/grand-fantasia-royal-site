@@ -54,3 +54,9 @@ export async function getCurrentUserOrderStatusController(
 
   reply.send(result);
 }
+
+export async function openCurrentUserPixController(
+  request: FastifyRequest<{ Params: { orderNumber: string } }>, reply: FastifyReply
+) {
+  reply.send(await ordersService.openCurrentUserPix(request.params.orderNumber, request.cookies, getRequestInfo(request)));
+}
