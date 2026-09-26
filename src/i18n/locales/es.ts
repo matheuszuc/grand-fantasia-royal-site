@@ -208,6 +208,7 @@ const es: Translations = {
     nav: {
       panel: 'Vision general',
       store: 'Tienda de Royal Coin',
+      charges: 'Cobros',
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Pase de Batalla',
@@ -276,6 +277,14 @@ const es: Translations = {
     discordAlreadyLinked: 'Esta cuenta de Discord ya esta conectada a otra cuenta del sitio.',
     disconnectConfirm: 'Deseas desconectar tu cuenta de Discord?',
     loading: 'Cargando integraciones...',
+  },
+  charges: {
+    title: 'Cobros', subtitle: 'Consulta tus pedidos y vuelve a abrir un cobro Pix activo.',
+    loading: 'Cargando cobros...', loadError: 'No se pudieron cargar los cobros.', empty: 'No se encontraron cobros.', retry: 'Reintentar',
+    order: 'Pedido', package: 'Paquete', royalCoin: 'Royal Coin', amount: 'Importe', createdAt: 'Fecha', expiresAt: 'Vencimiento',
+    status: 'Estado', action: 'Acción', previous: 'Anterior', next: 'Siguiente', page: 'Página', of: 'de',
+    opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobro Pix',
+    statuses: { pending_payment: 'Pendiente', paid: 'Pagado', fulfilled: 'Pagado', expired: 'Vencido', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Contracargo', failed: 'Fallido' },
   },
   store: {
     kicker: 'Tienda de Royal Coin',

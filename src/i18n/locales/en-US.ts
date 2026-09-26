@@ -208,6 +208,7 @@ const enUS: Translations = {
     nav: {
       panel: 'Overview',
       store: 'Royal Coin Store',
+      charges: 'Charges',
       rewards: 'Reward Scale',
       dailyLogin: 'Daily Login',
       battlePass: 'Battle Pass',
@@ -276,6 +277,14 @@ const enUS: Translations = {
     discordAlreadyLinked: 'This Discord account is already connected to another site account.',
     disconnectConfirm: 'Do you want to disconnect your Discord account?',
     loading: 'Loading integrations...',
+  },
+  charges: {
+    title: 'Charges', subtitle: 'Track your orders and reopen an active Pix charge.',
+    loading: 'Loading charges...', loadError: 'Could not load charges.', empty: 'No charges found.', retry: 'Try again',
+    order: 'Order', package: 'Package', royalCoin: 'Royal Coin', amount: 'Amount', createdAt: 'Date', expiresAt: 'Expiration',
+    status: 'Status', action: 'Action', previous: 'Previous', next: 'Next', page: 'Page', of: 'of',
+    opening: 'Checking...', openPix: 'Open Pix', pixCharge: 'Pix charge',
+    statuses: { pending_payment: 'Pending', paid: 'Paid', fulfilled: 'Paid', expired: 'Expired', cancelled: 'Cancelled', refunded: 'Refunded', chargeback: 'Chargeback', failed: 'Failed' },
   },
   store: {
     kicker: 'Royal Coin Store',

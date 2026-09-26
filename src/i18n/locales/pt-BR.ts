@@ -78,7 +78,7 @@ export type Translations = {
     validating: string; playerArea: string; userPanel: string; logout: string
     loggingOut: string; menuLabel: string
     nav: {
-      panel: string; store: string; rewards: string; dailyLogin: string
+      panel: string; store: string; charges: string; rewards: string; dailyLogin: string
       battlePass: string; integrations: string; news: string; wiki: string; support: string
     }
     homeLink: string; loading: string; loadError: string
@@ -103,6 +103,13 @@ export type Translations = {
     connect: string; reconnect: string; disconnect: string; disconnecting: string
     unlockDailyLogin: string; connectedSuccess: string; disconnectedSuccess: string
     connectError: string; discordAlreadyLinked: string; disconnectConfirm: string; loading: string
+  }
+  charges: {
+    title: string; subtitle: string; loading: string; loadError: string; empty: string; retry: string
+    order: string; package: string; royalCoin: string; amount: string; createdAt: string; expiresAt: string
+    status: string; action: string; previous: string; next: string; page: string; of: string
+    opening: string; openPix: string; pixCharge: string
+    statuses: Record<string, string>
   }
   store: {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
@@ -460,6 +467,7 @@ const ptBR: Translations = {
     nav: {
       panel: 'Visao geral',
       store: 'Loja de Royal Coin',
+      charges: 'Cobranças',
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
@@ -528,6 +536,14 @@ const ptBR: Translations = {
     discordAlreadyLinked: 'Este Discord ja esta conectado a outra conta do site.',
     disconnectConfirm: 'Deseja desconectar sua conta Discord?',
     loading: 'Carregando integracoes...',
+  },
+  charges: {
+    title: 'Cobranças', subtitle: 'Acompanhe seus pedidos e reabra uma cobrança Pix ativa.',
+    loading: 'Carregando cobranças...', loadError: 'Não foi possível carregar as cobranças.', empty: 'Nenhuma cobrança encontrada.', retry: 'Tentar novamente',
+    order: 'Pedido', package: 'Pacote', royalCoin: 'Royal Coin', amount: 'Valor', createdAt: 'Data', expiresAt: 'Vencimento',
+    status: 'Status', action: 'Ação', previous: 'Anterior', next: 'Próxima', page: 'Página', of: 'de',
+    opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobrança Pix',
+    statuses: { pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
   },
   store: {
     kicker: 'Loja de Royal Coin',

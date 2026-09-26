@@ -180,7 +180,7 @@ export default function AdminManualRewardPurchase() {
         {auditError && <p role="alert">{auditError}</p>}
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Data/Hora</th><th>Conta</th><th>RC adicionado</th><th>Status</th><th>Ação</th></tr></thead><tbody>
           {audits?.audits.map(audit => <tr className="border-t border-slate-700" key={audit.id}>
-            <td className="p-2">{new Date(audit.createdAt).toLocaleString('pt-BR')}</td><td className="p-2">{audit.gameLogin}</td>
+            <td className="p-2">{audit.status === 'delivered' ? 'Entregue em: ' : 'Registrado em: '}{audit.status === 'delivered' && !audit.deliveredAt ? 'horário indisponível' : new Date(audit.status === 'delivered' ? audit.deliveredAt! : audit.createdAt).toLocaleString('pt-BR')}</td><td className="p-2">{audit.gameLogin}</td>
             <td className="p-2">+{points(audit.rcAdded)} RC</td><td className="p-2">{statusLabel[audit.status] ?? audit.status}</td>
             <td className="p-2"><button className="text-amber-300 underline" onClick={() => setSelectedAudit(audit)}>Ver mais informações</button></td>
           </tr>)}</tbody></table></div>
@@ -190,7 +190,7 @@ export default function AdminManualRewardPurchase() {
       {selectedAudit && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="presentation" onClick={() => setSelectedAudit(null)}>
         <section aria-label="Detalhes da recarga" aria-modal="true" className="w-full max-w-lg space-y-2 rounded-xl bg-slate-900 p-6" onClick={event => event.stopPropagation()} role="dialog">
           <h2 className="text-xl font-semibold">Comprovante de recarga</h2>
-          <p>Data: {new Date(selectedAudit.createdAt).toLocaleDateString('pt-BR')}</p><p>Horário: {new Date(selectedAudit.createdAt).toLocaleTimeString('pt-BR')}</p>
+          <p>{selectedAudit.status === 'delivered' ? 'Entregue em' : 'Registrado em'}: {selectedAudit.status === 'delivered' && !selectedAudit.deliveredAt ? 'horário indisponível' : new Date(selectedAudit.status === 'delivered' ? selectedAudit.deliveredAt! : selectedAudit.createdAt).toLocaleString('pt-BR')}</p>
           <p>Conta: {selectedAudit.gameLogin}</p><p>E-mail: {selectedAudit.email}</p>
           <p>RC anterior: {selectedAudit.rcBefore === null ? 'aguardando confirmação' : `${points(selectedAudit.rcBefore)} RC`}</p>
           <p>RC adicionado: +{points(selectedAudit.rcAdded)} RC</p>
