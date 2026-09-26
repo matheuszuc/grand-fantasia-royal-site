@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import Button from '../../../components/ui/Button'
 import { useTranslation } from '../../../i18n'
 import {
@@ -7,6 +7,7 @@ import {
   type CreateOrderResponse,
   type UserOrderSummary,
 } from '../services/storeApi'
+import { isPaidOrderStatus, shouldKeepPolling, startOrderStatusPolling } from '../services/orderStatusPolling'
 
 export type PixPaymentModalSummaryRow = {
   label: string
@@ -57,12 +58,43 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
+  const paidNotifiedRef = useRef(false)
+  const orderNumber = order.order.orderNumber
+  const initialStatus = order.order.status
+
   useEffect(() => {
-    if (statusOrder && (statusOrder.status === 'paid' || statusOrder.status === 'fulfilled')) {
+    if (statusOrder && isPaidOrderStatus(statusOrder.status) && !paidNotifiedRef.current) {
+      paidNotifiedRef.current = true
       onPaid?.(statusOrder)
+      window.dispatchEvent(
+        new CustomEvent('grand-fantasia-royal:payment-updated', {
+          detail: { orderNumber },
+        }),
+      )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusOrder?.status])
+
+  // Polling real enquanto o Pix aguarda pagamento: se o webhook da Woovi nao chegar,
+  // o backend confirma o pagamento na consulta de status. Para ao pagar/fechar.
+  useEffect(() => {
+    if (!shouldKeepPolling(initialStatus) || pixUnavailable) return undefined
+
+    const poller = startOrderStatusPolling({
+      fetchStatus: () => getCurrentUserOrderStatus(orderNumber),
+      onUpdate: setStatusOrder,
+      isHidden: () => document.visibilityState === 'hidden',
+    })
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') poller.poke()
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      poller.stop()
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [orderNumber, initialStatus, pixUnavailable])
 
   function handleBackdropClick(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) {
@@ -93,14 +125,8 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
 
     try {
       const result = await simulateApprovedPayment(order.order.orderNumber)
+      // O efeito de "pago" dispara payment-updated uma unica vez.
       await refreshOrderStatus()
-      window.dispatchEvent(
-        new CustomEvent('grand-fantasia-royal:payment-updated', {
-          detail: {
-            orderNumber: order.order.orderNumber,
-          },
-        }),
-      )
       setSimulationMessage(result.message)
     } catch {
       setStatusError(t.store.simulateError)

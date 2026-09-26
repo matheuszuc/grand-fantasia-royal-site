@@ -9,7 +9,18 @@ import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.ser
 import { getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
+import {
+  findBlockingManualCredits,
+  listManualCreditCandidatesForOrder,
+  MANUAL_CREDIT_AUDIT_EVENT,
+  MANUAL_CREDIT_BLOCK_REASON,
+  MANUAL_CREDIT_CLAIM_SCOPE,
+  normalizeLogin
+} from "./manual-credit-guard.js";
 import { ordersService } from "./orders.service.js";
+
+export { MANUAL_CREDIT_AUDIT_EVENT, MANUAL_CREDIT_CLAIM_SCOPE } from "./manual-credit-guard.js";
+export type { ManualCreditCandidate } from "./manual-credit-guard.js";
 
 // Reconciliacao ADMINISTRATIVA de um pedido Woovi cujo webhook nao chegou.
 //
@@ -27,10 +38,6 @@ import { ordersService } from "./orders.service.js";
 
 export const ADMIN_RECONCILED_EVENT = "ADMIN_WOOVI_PAYMENT_RECONCILED";
 export const ADMIN_RECONCILED_MANUAL_EVENT = "ADMIN_WOOVI_PAYMENT_RECONCILED_MANUAL_DELIVERY";
-export const MANUAL_CREDIT_AUDIT_EVENT = "ADMIN_GAME_CREDIT_AP";
-// Linha em idempotency_keys (unique scope+key, expiresAt null = nunca expurgada) que
-// amarra uma auditoria de credito manual a um unico pedido.
-export const MANUAL_CREDIT_CLAIM_SCOPE = "manual_credit_audit_claim";
 
 const MANUAL_APPROVABLE_PAYMENT_STATUSES = new Set(["pending", "processing", "expired"]);
 const MANUAL_APPROVABLE_ORDER_STATUSES = new Set(["pending_payment", "expired"]);
@@ -47,21 +54,8 @@ export type VerifiedWooviCharge = {
   transactionId: string;
 };
 
-export type ManualCreditCandidate = {
-  auditId: string;
-  accountName: string;
-  apAmount: number;
-  createdAt: Date;
-  matchesRewardAmount: boolean;
-  claimedByOrderId: string | null;
-};
-
 function readObject(value: Prisma.JsonValue | null | undefined): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
-function normalizeLogin(value: unknown) {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
 function isUniqueError(error: unknown) {
@@ -158,43 +152,8 @@ export class WooviReconciliationService {
   // pedido, criadas depois do pedido. Somente leitura: o operador escolhe o ID.
   async listManualCreditCandidates(orderNumber: string) {
     const order = await this.findOrder(orderNumber);
-    const link = await prisma.gameAccount.findFirst({
-      where: { userId: order.userId, status: "linked" },
-      select: { gameLogin: true }
-    });
-    if (!link) return { orderNumber, gameLogin: null, rewardAmount: order.rewardAmount, candidates: [] as ManualCreditCandidate[] };
-
-    const audits = await prisma.paymentAuditLog.findMany({
-      where: { eventType: MANUAL_CREDIT_AUDIT_EVENT, success: true, createdAt: { gte: order.createdAt } },
-      orderBy: { createdAt: "asc" },
-      take: 500
-    });
-    const matching = audits.filter((audit) => normalizeLogin(readObject(audit.metadata).accountName) === normalizeLogin(link.gameLogin));
-    const claims = matching.length > 0
-      ? await prisma.idempotencyKey.findMany({
-          where: { scope: MANUAL_CREDIT_CLAIM_SCOPE, key: { in: matching.map((audit) => audit.id) } }
-        })
-      : [];
-    const claimByAudit = new Map(claims.map((claim) => [claim.key, readObject(claim.responseBody).orderId]));
-
-    return {
-      orderNumber,
-      gameLogin: link.gameLogin,
-      rewardAmount: order.rewardAmount,
-      candidates: matching.map((audit): ManualCreditCandidate => {
-        const metadata = readObject(audit.metadata);
-        const apAmount = typeof metadata.apAmount === "number" ? metadata.apAmount : 0;
-        const claimedBy = claimByAudit.get(audit.id);
-        return {
-          auditId: audit.id,
-          accountName: String(metadata.accountName ?? ""),
-          apAmount,
-          createdAt: audit.createdAt,
-          matchesRewardAmount: apAmount === order.rewardAmount,
-          claimedByOrderId: typeof claimedBy === "string" ? claimedBy : null
-        };
-      })
-    };
+    const { gameLogin, candidates } = await listManualCreditCandidatesForOrder(order);
+    return { orderNumber, gameLogin, rewardAmount: order.rewardAmount, candidates };
   }
 
   async reconcileNormal(input: {
@@ -210,32 +169,26 @@ export class WooviReconciliationService {
     // Trava contra AP em dobro: se existe um credito manual compativel com este pedido,
     // o caminho normal criaria um segundo CREDIT_AP. O operador precisa usar
     // reconcile-manual-delivery ou declarar explicitamente cada auditoria como nao relacionada.
-    if (order.rewardType !== BATTLE_PASS_PREMIUM_REWARD_TYPE) {
-      const { candidates } = await this.listManualCreditCandidates(order.orderNumber);
-      const unacknowledged = candidates.filter(
-        (candidate) => candidate.matchesRewardAmount && !candidate.claimedByOrderId
-          && !(input.acknowledgedManualCreditAuditIds ?? []).includes(candidate.auditId)
+    const unacknowledged = await findBlockingManualCredits(order, input.acknowledgedManualCreditAuditIds ?? []);
+    if (unacknowledged.length > 0) {
+      await recordPaymentAudit(prisma, {
+        actorType: "admin_future",
+        actorId: input.actorId,
+        eventType: ADMIN_RECONCILED_EVENT,
+        entityType: "payment",
+        entityId: order.payment.id,
+        userId: order.userId,
+        orderId: order.id,
+        paymentId: order.payment.id,
+        requestInfo: input.requestInfo,
+        success: false,
+        reason: MANUAL_CREDIT_BLOCK_REASON,
+        metadata: { orderNumber: order.orderNumber, candidateAuditIds: unacknowledged }
+      });
+      conflict(
+        "Existe credito manual de AP compativel com este pedido. Use reconcile-manual-delivery "
+        + "ou confirme em acknowledgedManualCreditAuditIds que ele nao se refere a este pedido."
       );
-      if (unacknowledged.length > 0) {
-        await recordPaymentAudit(prisma, {
-          actorType: "admin_future",
-          actorId: input.actorId,
-          eventType: ADMIN_RECONCILED_EVENT,
-          entityType: "payment",
-          entityId: order.payment.id,
-          userId: order.userId,
-          orderId: order.id,
-          paymentId: order.payment.id,
-          requestInfo: input.requestInfo,
-          success: false,
-          reason: "manual_credit_candidate_exists",
-          metadata: { orderNumber: order.orderNumber, candidateAuditIds: unacknowledged.map((c) => c.auditId) }
-        });
-        conflict(
-          "Existe credito manual de AP compativel com este pedido. Use reconcile-manual-delivery "
-          + "ou confirme em acknowledgedManualCreditAuditIds que ele nao se refere a este pedido."
-        );
-      }
     }
 
     const verified = await this.verifyCompletedCharge(order, input.expectedTransactionId).catch(async (error: unknown) => {
