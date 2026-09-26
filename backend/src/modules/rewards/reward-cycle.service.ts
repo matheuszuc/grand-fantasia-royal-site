@@ -655,15 +655,11 @@ export class UserRewardCycleService {
 
       const where: Prisma.UserRewardCycleWhereInput = {
         status: "active",
-        ...(query.minPoints === undefined ? {} : { accumulatedUp: { gte: query.minPoints } }),
-        ...(query.maxPoints === undefined
-          ? {}
-          : {
-              accumulatedUp: {
-                ...(query.minPoints === undefined ? {} : { gte: query.minPoints }),
-                lte: query.maxPoints
-              }
-            }),
+        accumulatedUp: {
+          gt: 0,
+          ...(query.minPoints === undefined ? {} : { gte: query.minPoints }),
+          ...(query.maxPoints === undefined ? {} : { lte: query.maxPoints })
+        },
         ...(query.search
           ? {
               user: {
