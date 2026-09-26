@@ -33,6 +33,7 @@ export default function AdminManualRewardPurchase() {
   const [amount, setAmount] = useState('')
   const [externalReference, setExternalReference] = useState('')
   const [confirmationText, setConfirmationText] = useState('')
+  const [confirmationCode, setConfirmationCode] = useState('')
   const [result, setResult] = useState<PurchaseResult | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,6 +53,8 @@ export default function AdminManualRewardPurchase() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (inFlight.current || !found?.gameLogin) return
+    const enteredCode = confirmationCode
+    setConfirmationCode('')
     const parsedAmount = Number(amount)
     if (!Number.isInteger(parsedAmount) || parsedAmount <= 0 || parsedAmount > 1_000_000) {
       setError('Informe uma quantidade inteira entre 1 e 1.000.000.'); return
@@ -59,13 +62,16 @@ export default function AdminManualRewardPurchase() {
     if (confirmationText !== found.gameLogin) {
       setError('Digite o login do jogo exatamente como exibido.'); return
     }
+    if (!enteredCode) {
+      setError('Digite o código de confirmação.'); return
+    }
     const approved = window.confirm(`${found.gameLogin}\nRoyal Coin: +${points(parsedAmount)}\nEscala: ${points(found.accumulatedUp)} → ${points(found.accumulatedUp + parsedAmount)}\nReferência: ${externalReference.trim()}\n\nConfirmar compra externa?`)
     if (!approved) return
     inFlight.current = true; setBusy(true); setError(''); setResult(null)
     try {
       const response = await apiRequest<PurchaseResult>('/admin/manual-reward-purchase', {
         method: 'POST', csrf: true, timeoutMs: 60_000,
-        body: { userId: found.userId, amount: parsedAmount, externalReference: externalReference.trim(), confirmationText }
+        body: { userId: found.userId, amount: parsedAmount, externalReference: externalReference.trim(), confirmationText, confirmationCode: enteredCode }
       })
       setResult(response)
       if (!response.replay && response.newAccumulatedUp !== null) setFound({ ...found, accumulatedUp: response.newAccumulatedUp })
@@ -90,6 +96,7 @@ export default function AdminManualRewardPurchase() {
           <label className="block">Royal Coin<input className="mt-1 block w-full rounded bg-slate-800 p-3" max={1000000} min={1} onChange={e => setAmount(e.target.value)} required type="number" value={amount} /></label>
           <label className="block">Referência externa da compra<input className="mt-1 block w-full rounded bg-slate-800 p-3" maxLength={100} minLength={3} onChange={e => setExternalReference(e.target.value)} required value={externalReference} /></label>
           <label className="block">Confirme digitando o login<input className="mt-1 block w-full rounded bg-slate-800 p-3" onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
+          <label className="block">Código de confirmação<input autoComplete="off" className="mt-1 block w-full rounded bg-slate-800 p-3" maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
           <button className="rounded bg-amber-500 px-5 py-3 font-bold text-slate-950 disabled:opacity-50" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
         </form> : <p role="alert">Jogador indisponível para esta operação.</p>}
       </section>}

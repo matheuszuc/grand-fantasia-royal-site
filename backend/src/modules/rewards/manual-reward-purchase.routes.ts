@@ -5,7 +5,10 @@ import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
 import { requireRewardOperator } from "../../middlewares/require-reward-operator.js";
+import { assertResetConfirmationCode } from "../admin/admin.controller.js";
+import { recordPaymentAudit } from "../payments/audit.service.js";
 import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.js";
+import { prisma } from "../../database/prisma.js";
 import { manualRewardPurchaseService } from "./manual-reward-purchase.service.js";
 
 export const manualPurchaseSearchSchema = z.object({
@@ -16,7 +19,8 @@ export const manualPurchaseBodySchema = z.object({
   userId: z.uuid(),
   amount: z.number().int().min(1).max(1_000_000),
   externalReference: z.string().trim().min(3).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/),
-  confirmationText: z.string().min(1).max(100)
+  confirmationText: z.string().min(1).max(100),
+  confirmationCode: z.string().max(200)
 }).strict();
 
 async function getMe(request: FastifyRequest, reply: FastifyReply) {
@@ -30,10 +34,30 @@ async function getUser(request: FastifyRequest, reply: FastifyReply) {
 
 async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
   const body = manualPurchaseBodySchema.parse(request.body ?? {});
+  const requestInfo = { requestId: request.id, ip: request.ip, userAgent: request.headers["user-agent"] };
+  try {
+    assertResetConfirmationCode(body.confirmationCode);
+  } catch (error) {
+    await recordPaymentAudit(prisma, {
+      actorType: "admin_future",
+      actorId: request.adminUserId!,
+      eventType: "ADMIN_MANUAL_REWARD_PURCHASE",
+      entityType: "wallet_transaction",
+      userId: null,
+      requestInfo,
+      success: false,
+      reason: "confirmation_code_rejected",
+      metadata: { targetUserId: body.userId, amount: body.amount, externalReference: body.externalReference.trim().toUpperCase() }
+    });
+    throw error;
+  }
   const result = await manualRewardPurchaseService.create({
-    ...body,
+    userId: body.userId,
+    amount: body.amount,
+    externalReference: body.externalReference,
+    confirmationText: body.confirmationText,
     actorId: request.adminUserId!,
-    requestInfo: { requestId: request.id, ip: request.ip, userAgent: request.headers["user-agent"] }
+    requestInfo
   });
   reply.send(result);
 }
