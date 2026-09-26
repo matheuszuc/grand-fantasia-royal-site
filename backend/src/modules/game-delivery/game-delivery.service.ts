@@ -17,6 +17,14 @@ type CreateCreditApDeliveryInput = {
   requestInfo?: AuditRequestInfo;
 };
 
+type CreateManualCreditApDeliveryInput = {
+  userId: string;
+  rewardDeliveryId: string;
+  apAmount: number;
+  sourceId: string;
+  requestInfo?: AuditRequestInfo;
+};
+
 type CreateRewardBoxDeliveryInput = {
   userId: string;
   userRewardCycleId: string;
@@ -121,6 +129,60 @@ export class GameDeliveryService {
       reason: gfAccountName ? null : "missing_linked_gf_account",
       metadata: {
         type: "CREDIT_AP",
+        status: delivery.status,
+        apAmount: input.apAmount,
+        gfAccountName: maskAccountName(gfAccountName)
+      }
+    });
+
+    return delivery;
+  }
+
+  async createManualCreditApDeliveryTx(
+    tx: Prisma.TransactionClient,
+    input: CreateManualCreditApDeliveryInput
+  ) {
+    if (input.apAmount <= 0) {
+      throw new AppError(409, "CONFLICT", "Quantidade de AP invalida para entrega.");
+    }
+
+    const idempotencyKey = `game-manual-reward-purchase:${input.sourceId}`;
+    const existing = await tx.gameDelivery.findUnique({
+      where: { idempotencyKey }
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const gfAccountName = await this.findLinkedGfAccountNameTx(tx, input.userId);
+    const delivery = await tx.gameDelivery.create({
+      data: {
+        userId: input.userId,
+        type: "CREDIT_AP",
+        status: gfAccountName ? "pending" : "failed",
+        idempotencyKey,
+        rewardDeliveryId: input.rewardDeliveryId,
+        gfAccountName,
+        apAmount: input.apAmount,
+        lastError: gfAccountName ? null : "Conta GF vinculada nao encontrada."
+      }
+    });
+
+    await recordPaymentAudit(tx, {
+      actorType: "system",
+      eventType: "GAME_DELIVERY_CREATED",
+      entityType: "game_delivery",
+      entityId: delivery.id,
+      userId: input.userId,
+      rewardDeliveryId: input.rewardDeliveryId,
+      idempotencyKey,
+      requestInfo: input.requestInfo,
+      success: Boolean(gfAccountName),
+      reason: gfAccountName ? null : "missing_linked_gf_account",
+      metadata: {
+        type: "CREDIT_AP",
+        source: "manual_external_purchase",
         status: delivery.status,
         apAmount: input.apAmount,
         gfAccountName: maskAccountName(gfAccountName)
