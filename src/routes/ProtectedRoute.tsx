@@ -29,7 +29,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (user?.role === 'REWARD_OPERATOR') {
-    return <Navigate replace to="/admin/recarga-manual" />
+    return <Navigate replace to="/operador/recarga-manual" />
   }
 
   return children

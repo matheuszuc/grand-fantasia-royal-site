@@ -70,7 +70,7 @@ export default function AppRoutes() {
         <Route path="/privacidade" element={<PrivacyPolicy />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-        <Route path="/admin/recarga-manual" element={<RewardOperatorRoute><AdminManualRewardPurchase /></RewardOperatorRoute>} />
+        <Route path="/operador/recarga-manual" element={<RewardOperatorRoute><AdminManualRewardPurchase /></RewardOperatorRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
         <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
         <Route path="/admin/game-deliveries" element={<AdminRoute><AdminGameDeliveries /></AdminRoute>} />

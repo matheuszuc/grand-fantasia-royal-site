@@ -19,7 +19,7 @@ export default function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    return <Navigate replace to={user?.role === 'REWARD_OPERATOR' ? '/admin/recarga-manual' : '/painel'} />
+    return <Navigate replace to={user?.role === 'REWARD_OPERATOR' ? '/operador/recarga-manual' : '/painel'} />
   }
 
   return children

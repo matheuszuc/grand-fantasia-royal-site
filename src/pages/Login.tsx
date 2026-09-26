@@ -75,7 +75,7 @@ export default function Login() {
 
   function getRedirectTarget(role?: string) {
     return ((location.state as LoginLocationState | null)?.from?.pathname)
-      ?? (role === 'REWARD_OPERATOR' ? '/admin/recarga-manual' : '/painel')
+      ?? (role === 'REWARD_OPERATOR' ? '/operador/recarga-manual' : '/painel')
   }
 
   async function runLogin(values: LoginFormValues) {
