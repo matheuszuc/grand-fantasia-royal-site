@@ -28,7 +28,7 @@ export const adminUsersQuerySchema = z.object({
   ...paginationFields,
   search: optionalText,
   status: optionalText,
-  role: z.enum(["USER", "ADMIN"]).optional(),
+  role: z.enum(["USER", "ADMIN", "REWARD_OPERATOR"]).optional(),
   emailVerified: optionalBoolean,
   discordLinked: optionalBoolean,
   gameLinked: optionalBoolean
@@ -144,6 +144,24 @@ export const setRewardProgressBodySchema = z
     gameLogin: z.string().trim().min(1).max(60),
     amount: z.number().int().min(-1_000_000).max(1_000_000),
     confirmationCode: z.string().min(1)
+  })
+  .strict();
+
+// Painel web restrito para compras externas/manuais: busca exata por e-mail ou login
+// e uma única ação positiva que credita Royal Coin e soma o mesmo valor à Escala.
+// A referência externa é a chave humana da compra e também alimenta a idempotência.
+export const manualRewardPurchaseUserQuerySchema = z
+  .object({
+    search: z.string().trim().min(1).max(255)
+  })
+  .strict();
+
+export const manualRewardPurchaseBodySchema = z
+  .object({
+    userId: z.string().uuid(),
+    amount: z.number().int().positive().max(10_000_000),
+    externalReference: z.string().trim().min(3).max(120),
+    confirmationText: z.string().trim().min(1).max(60)
   })
   .strict();
 
@@ -505,6 +523,8 @@ export type ResetRewardScaleUserBody = z.infer<typeof resetRewardScaleUserBodySc
 export type ActiveRewardUsersQuery = z.infer<typeof activeRewardUsersQuerySchema>;
 export type GrantRewardTierBody = z.infer<typeof grantRewardTierBodySchema>;
 export type SetRewardProgressBody = z.infer<typeof setRewardProgressBodySchema>;
+export type ManualRewardPurchaseUserQuery = z.infer<typeof manualRewardPurchaseUserQuerySchema>;
+export type ManualRewardPurchaseBody = z.infer<typeof manualRewardPurchaseBodySchema>;
 export type UpdateTierBoxBody = z.infer<typeof updateTierBoxBodySchema>;
 export type ReplaceTierItemsBody = z.infer<typeof replaceTierItemsBodySchema>;
 export type ReplaceRewardScaleConfigBody = z.infer<typeof replaceRewardScaleConfigBodySchema>;
