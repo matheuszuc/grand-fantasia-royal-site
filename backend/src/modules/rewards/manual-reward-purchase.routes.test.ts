@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import test, { mock } from "node:test";
+
+import { buildApp } from "../../app.js";
+import { authService } from "../auth/auth.service.js";
+import { env } from "../../config/env.js";
+import { sessionCookieName } from "../../config/cookies.js";
+import { prisma } from "../../database/prisma.js";
+import { csrfService } from "../security/csrf.service.js";
+import { securityEventsService } from "../security/security-events.service.js";
+import { sessionsService } from "../sessions/sessions.service.js";
+import { manualRewardPurchaseService } from "./manual-reward-purchase.service.js";
+import { manualPurchaseBodySchema } from "./manual-reward-purchase.routes.js";
+
+test("operador so entra nas novas rotas; USER recebe 403; ADMIN tambem entra", async () => {
+  const app = await buildApp();
+  let role = "USER";
+  let status = "active";
+  const current = mock.method(authService, "getCurrentUser", async () => ({
+    id: "00000000-0000-4000-8000-000000000001", role, status, emailVerified: true
+  }) as never);
+  try {
+    const request = (url: string) => app.inject({ method: "GET", url, headers: { origin: "http://localhost:5173" } });
+    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 403);
+    assert.equal((await app.inject({
+      method: "POST", url: "/admin/manual-reward-purchase",
+      headers: { origin: "http://localhost:5173", "content-type": "application/json" },
+      payload: { userId: "00000000-0000-4000-8000-000000000001", amount: 40_000,
+        externalReference: "PAYPAL-XYZ123", confirmationText: "player123" }
+    })).statusCode, 403);
+    role = "REWARD_OPERATOR";
+    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 200);
+    status = "suspended";
+    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 403);
+    status = "active";
+    assert.equal((await request("/admin/me")).statusCode, 403);
+    assert.equal((await request("/admin/rewards/active-users")).statusCode, 401);
+    role = "ADMIN";
+    assert.equal((await request("/admin/manual-reward-purchase/me")).statusCode, 200);
+  } finally {
+    current.mock.restore();
+    await app.close();
+  }
+});
+
+test("schema da compra rejeita zero, negativos e valores alem do limite", () => {
+  const body = {
+    userId: "00000000-0000-4000-8000-000000000001",
+    amount: 40_000,
+    externalReference: "PAYPAL-XYZ123",
+    confirmationText: "player123",
+    confirmationCode: "test-code"
+  };
+  assert.equal(manualPurchaseBodySchema.safeParse(body).success, true);
+  for (const amount of [0, -1, 1.5, 1_000_001]) {
+    assert.equal(manualPurchaseBodySchema.safeParse({ ...body, amount }).success, false);
+  }
+  assert.equal(manualPurchaseBodySchema.safeParse({ ...body, externalReference: "   " }).success, false);
+  assert.equal(manualPurchaseBodySchema.safeParse({ ...body, userId: "player123" }).success, false);
+});
+
+test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compra", async () => {
+  const previousCode = env.ADMIN_RESET_CONFIRMATION_CODE;
+  const previousEnv = env.NODE_ENV;
+  env.ADMIN_RESET_CONFIRMATION_CODE = "test-secret-123";
+  env.NODE_ENV = "production";
+  const app = await buildApp();
+  let role = "REWARD_OPERATOR";
+  const actorId = "00000000-0000-4000-8000-000000000001";
+  const current = mock.method(authService, "getCurrentUser", async () => ({ id: actorId, role, status: "active", emailVerified: true }) as never);
+  const session = mock.method(sessionsService, "findValidSession", async () => ({ userId: actorId, csrfTokenHash: "hash" }) as never);
+  const csrf = mock.method(csrfService, "verifyToken", (token: string | undefined) => token === "valid-csrf");
+  const security = mock.method(securityEventsService, "record", async () => undefined as never);
+  const purchase = mock.method(manualRewardPurchaseService, "create", async () => ({ ok: true }) as never);
+  const body = {
+    userId: "00000000-0000-4000-8000-000000000002", amount: 40_000,
+    externalReference: "PAYPAL-XYZ123", confirmationText: "player123", confirmationCode: "test-secret-123"
+  };
+  const startedAt = new Date();
+  const send = (payload = body, origin = "http://localhost:5173", csrfToken?: string) => app.inject({
+    method: "POST", url: "/admin/manual-reward-purchase",
+    headers: { origin, "content-type": "application/json", cookie: `${sessionCookieName}=test-session`, ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) },
+    payload
+  });
+  try {
+    role = "USER";
+    assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 403);
+    role = "REWARD_OPERATOR";
+    assert.equal((await send(body, "https://evil.example", "valid-csrf")).statusCode, 403);
+    assert.equal((await send()).statusCode, 403);
+    for (const confirmationCode of ["wrong-code", ""]) {
+      const response = await send({ ...body, confirmationCode }, "http://localhost:5173", "valid-csrf");
+      assert.equal(response.statusCode, 403);
+      assert.doesNotMatch(response.body, /test-secret-123|wrong-code/);
+    }
+    assert.equal(purchase.mock.callCount(), 0);
+    assert.equal(await prisma.walletTransaction.count({ where: { sourceType: "manual_external_purchase", sourceId: body.externalReference } }), 0);
+    assert.equal(await prisma.userRewardCycleProgressEvent.count({ where: { sourceType: "manual_external_purchase", sourceId: body.externalReference } }), 0);
+    const auditRows = await prisma.paymentAuditLog.findMany({ where: {
+      actorId, eventType: "ADMIN_MANUAL_REWARD_PURCHASE", reason: "confirmation_code_rejected",
+      createdAt: { gte: startedAt }
+    } });
+    assert.equal(auditRows.length, 2);
+    for (const row of auditRows) {
+      const serialized = JSON.stringify(row);
+      assert.doesNotMatch(serialized, /test-secret-123|wrong-code/);
+      assert.match(serialized, new RegExp(actorId));
+    }
+    assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 200);
+    role = "ADMIN";
+    assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 200);
+    assert.equal(purchase.mock.callCount(), 2);
+  } finally {
+    purchase.mock.restore(); security.mock.restore(); csrf.mock.restore();
+    session.mock.restore(); current.mock.restore();
+    env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
+    env.NODE_ENV = previousEnv;
+    await app.close();
+  }
+});

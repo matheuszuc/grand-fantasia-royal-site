@@ -71,6 +71,41 @@ function maskAccountName(value: string | null | undefined) {
 }
 
 export class GameDeliveryService {
+  async createManualPurchaseCreditTx(
+    tx: Prisma.TransactionClient,
+    input: { userId: string; walletTransactionId: string; rewardDeliveryId: string; apAmount: number; gameLogin: string; requestInfo?: AuditRequestInfo }
+  ) {
+    if (input.apAmount <= 0) {
+      throw new AppError(409, "CONFLICT", "Quantidade de AP invalida para entrega.");
+    }
+    const idempotencyKey = `game-manual-purchase:${input.walletTransactionId}`;
+    const delivery = await tx.gameDelivery.create({
+      data: {
+        userId: input.userId,
+        type: "CREDIT_AP",
+        status: "pending",
+        idempotencyKey,
+        rewardDeliveryId: input.rewardDeliveryId,
+        gfAccountName: input.gameLogin,
+        apAmount: input.apAmount
+      }
+    });
+    await recordPaymentAudit(tx, {
+      actorType: "system",
+      eventType: "GAME_DELIVERY_CREATED",
+      entityType: "game_delivery",
+      entityId: delivery.id,
+      userId: input.userId,
+      rewardDeliveryId: input.rewardDeliveryId,
+      walletTransactionId: input.walletTransactionId,
+      idempotencyKey,
+      requestInfo: input.requestInfo,
+      success: true,
+      metadata: { type: "CREDIT_AP", sourceType: "manual_external_purchase", apAmount: input.apAmount }
+    });
+    return delivery;
+  }
+
   async createCreditApDeliveryTx(
     tx: Prisma.TransactionClient,
     input: CreateCreditApDeliveryInput

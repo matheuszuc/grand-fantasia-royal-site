@@ -1011,6 +1011,17 @@ export class UserRewardCycleService {
   }
 
   async addProgressFromPaymentTx(tx: RewardTx, input: AddProgressInput) {
+    return this.addProgressFromSourceTx(tx, {
+      ...input,
+      sourceType: "payment_purchase",
+      sourceId: input.walletTransactionId
+    });
+  }
+
+  async addProgressFromSourceTx(tx: RewardTx, input: AddProgressInput & {
+    sourceType: "payment_purchase" | "manual_external_purchase";
+    sourceId: string;
+  }) {
     if (input.amountUp <= 0) {
       throw new AppError(409, "CONFLICT", "Quantidade de AP invalida para progresso.");
     }
@@ -1024,11 +1035,18 @@ export class UserRewardCycleService {
     if (existingEvent) {
       return {
         created: false,
-        event: existingEvent
+        event: existingEvent,
+        previousAccumulatedUp: null,
+        newAccumulatedUp: null,
+        cycleNumber: null
       };
     }
 
-    const cycle = await this.getOrCreateActiveCycleTx(tx, input.userId);
+    let cycle = await this.getOrCreateActiveCycleTx(tx, input.userId);
+    if (input.sourceType === "manual_external_purchase") {
+      await tx.$queryRaw`SELECT "id" FROM "user_reward_cycles" WHERE "id" = ${cycle.id}::uuid FOR UPDATE`;
+      cycle = await tx.userRewardCycle.findUniqueOrThrow({ where: { id: cycle.id } });
+    }
     const event = await tx.userRewardCycleProgressEvent.create({
       data: {
         userId: input.userId,
@@ -1037,8 +1055,8 @@ export class UserRewardCycleService {
         paymentId: input.paymentId ?? null,
         orderId: input.orderId ?? null,
         amountUp: input.amountUp,
-        sourceType: "payment_purchase",
-        sourceId: input.walletTransactionId
+        sourceType: input.sourceType,
+        sourceId: input.sourceId
       }
     });
     await tx.userRewardCycle.update({
@@ -1070,7 +1088,10 @@ export class UserRewardCycleService {
 
     return {
       created: true,
-      event
+      event,
+      previousAccumulatedUp: cycle.accumulatedUp,
+      newAccumulatedUp: cycle.accumulatedUp + input.amountUp,
+      cycleNumber: cycle.cycleNumber
     };
   }
 

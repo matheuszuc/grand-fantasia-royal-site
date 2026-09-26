@@ -8,7 +8,7 @@ type PublicOnlyRouteProps = {
 }
 
 export default function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { isAuthenticated, isLoading, user } = useAuth()
 
   if (isLoading) {
     return (
@@ -19,7 +19,7 @@ export default function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    return <Navigate replace to="/painel" />
+    return <Navigate replace to={user?.role === 'REWARD_OPERATOR' ? '/admin/recarga-manual' : '/painel'} />
   }
 
   return children
