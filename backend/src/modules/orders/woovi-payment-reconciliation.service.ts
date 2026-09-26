@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { AppError } from "../../utils/safe-error.js";
 import { prisma } from "../../database/prisma.js";
 import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
 import { getPaymentProvider } from "../payments/payment-provider.factory.js";
@@ -44,13 +45,17 @@ export type WooviReconciliationSummary = {
   mismatches: number;
   rejected: number;
   providerFailures: number;
+  // Erros locais inesperados (Prisma, constraint, bug) isolados por pedido.
+  errors: number;
+  // Falhas ao gravar o estado/backoff do pedido (o lote continua).
+  stateSaveErrors: number;
 };
 
 function emptySummary(skipped?: WooviReconciliationSummary["skipped"]): WooviReconciliationSummary {
   return {
     ...(skipped ? { skipped } : {}),
     checked: 0, approved: 0, alreadyApproved: 0, held: 0, stillPending: 0, notPaid: 0,
-    blockedManualCredit: 0, mismatches: 0, rejected: 0, providerFailures: 0
+    blockedManualCredit: 0, mismatches: 0, rejected: 0, providerFailures: 0, errors: 0, stateSaveErrors: 0
   };
 }
 
@@ -64,6 +69,17 @@ function readState(value: Prisma.JsonValue | null | undefined): OrderState | nul
   const row = value as Record<string, unknown>;
   if (typeof row.attempts !== "number" || typeof row.nextAttemptAt !== "string") return null;
   return { attempts: row.attempts, nextAttemptAt: row.nextAttemptAt, lastResult: String(row.lastResult ?? "unknown") };
+}
+
+// Codigo seguro para log/estado: nunca a mensagem bruta (pode conter dados da query).
+export function safeErrorCode(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code;
+  if (error instanceof AppError) return error.code;
+  if (error instanceof Prisma.PrismaClientUnknownRequestError) return "prisma_unknown";
+  if (error instanceof Prisma.PrismaClientValidationError) return "prisma_validation";
+  if (error instanceof Prisma.PrismaClientInitializationError) return "prisma_init";
+  if (error instanceof Prisma.PrismaClientRustPanicError) return "prisma_panic";
+  return "unexpected";
 }
 
 function tally(summary: WooviReconciliationSummary, outcome: AutoReconcileOutcome) {
@@ -125,13 +141,27 @@ export class WooviPaymentReconciliationService {
       for (const order of due) {
         if (Date.now() - startedAt > RUN_BUDGET_MS) break;
         summary.checked += 1;
-        const outcome = await autoReconcileWooviOrder(order, "woovi_reconciliation_cron", (input) => ordersService.approvePaymentFromVerifiedWebhook(input));
-        tally(summary, outcome);
-
         const attempts = (stateByOrder.get(order.id)?.attempts ?? 0) + 1;
-        await this.saveOrderState(order.id, {
+        const nextAttemptAt = new Date(now.getTime() + wooviReconcileBackoffMs(attempts)).toISOString();
+
+        // Isolamento por pedido: um erro local inesperado (Prisma, constraint, bug)
+        // recebe backoff e o lote segue. Sem isso o pedido problematico voltava como
+        // o mais antigo em toda passada e travava os demais (starvation).
+        let outcome: AutoReconcileOutcome;
+        try {
+          outcome = await autoReconcileWooviOrder(order, "woovi_reconciliation_cron", (input) => ordersService.approvePaymentFromVerifiedWebhook(input));
+        } catch (error) {
+          const code = safeErrorCode(error);
+          summary.errors += 1;
+          console.error("[woovi-reconcile] order reconciliation failed", { orderNumber: order.orderNumber, orderId: order.id, error: code });
+          await this.saveOrderStateSafely(summary, order, { attempts, nextAttemptAt, lastResult: `error:${code}` }, false);
+          continue;
+        }
+
+        tally(summary, outcome);
+        await this.saveOrderStateSafely(summary, order, {
           attempts,
-          nextAttemptAt: new Date(now.getTime() + wooviReconcileBackoffMs(attempts)).toISOString(),
+          nextAttemptAt,
           lastResult: outcome.kind === "mismatch" || outcome.kind === "rejected" ? `${outcome.kind}:${outcome.reason}` : outcome.kind
         }, outcome.kind === "approved");
 
@@ -142,6 +172,27 @@ export class WooviPaymentReconciliationService {
       await this.releaseLease(leaseToken);
     }
     return summary;
+  }
+
+  // Falha ao gravar o backoff nao e escondida (log + contador), mas tambem nao derruba
+  // o lote: o pedido so volta a ser consultado antes do previsto, sempre sob o mesmo
+  // fluxo idempotente de aprovacao.
+  private async saveOrderStateSafely(
+    summary: WooviReconciliationSummary,
+    order: { id: string; orderNumber: string },
+    state: OrderState,
+    resolved: boolean
+  ) {
+    try {
+      await this.saveOrderState(order.id, state, resolved);
+    } catch (error) {
+      summary.stateSaveErrors += 1;
+      console.error("[woovi-reconcile] failed to save order reconciliation state", {
+        orderNumber: order.orderNumber,
+        orderId: order.id,
+        error: safeErrorCode(error)
+      });
+    }
   }
 
   private async saveOrderState(orderId: string, state: OrderState, resolved: boolean) {

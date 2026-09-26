@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Prisma } from "@prisma/client";
 
 import { env } from "../../config/env.js";
+import { prisma } from "../../database/prisma.js";
 import { ordersService } from "./orders.service.js";
 import { autoReconcileWooviOrder, AUTO_APPROVE_BLOCKED_EVENT } from "./woovi-auto-reconcile.js";
 import {
   registerWooviPaymentReconciliationCron,
   wooviPaymentReconciliationService
 } from "./woovi-payment-reconciliation.service.js";
-import { installDb, mockWoovi, ORDER_ID, seed, TX_ID, type Db } from "./woovi-test-support.js";
+import { installDb, mockWoovi, ORDER_ID, seed, TX_ID, uid, type Db } from "./woovi-test-support.js";
 
 const NOW = new Date("2026-09-27T12:00:00Z");
 const approve = (input: Parameters<typeof ordersService.approvePaymentFromVerifiedWebhook>[0]) =>
@@ -149,4 +151,115 @@ test("webhook + polling + cron simultaneos: somente um fluxo cria carteira/entre
   const [webhook, pollA, pollB] = results as unknown as [{ alreadyApproved: boolean }, { kind: string; alreadyApproved?: boolean }, { kind: string; alreadyApproved?: boolean }];
   const fresh = [webhook.alreadyApproved === false, pollA.kind === "approved" && pollA.alreadyApproved === false, pollB.kind === "approved" && pollB.alreadyApproved === false];
   assert.ok(fresh.filter(Boolean).length <= 1);
+});
+
+// ---- Isolamento de erro por pedido -------------------------------------------------
+
+function manyOrdersDb(total: number) {
+  const base = seed();
+  const db: Db = { ...base, orders: [], payments: [], audits: [] };
+  for (let i = 0; i < total; i += 1) {
+    const orderId = uid();
+    const paymentId = uid();
+    db.orders.push({ ...base.orders[0]!, id: orderId, orderNumber: `SU-ISO-${i}`, paymentId, createdAt: new Date(base.orders[0]!.createdAt.getTime() + i * 1000) });
+    db.payments.push({ ...base.payments[0]!, id: paymentId, orderId, providerPaymentId: orderId });
+  }
+  return db;
+}
+
+function completedFor(woovi: ReturnType<typeof mockWoovi>) {
+  woovi.mock.mockImplementation(async ({ providerPaymentId }: { providerPaymentId?: string | null }) => ({
+    provider: "woovi", providerPaymentId: providerPaymentId!, providerTransactionId: `tx${providerPaymentId}`, txid: `tx${providerPaymentId}`,
+    locationId: null, status: "approved", statusDetail: "COMPLETED", amountCents: 1000, currency: "BRL",
+    externalReference: providerPaymentId!, pixCopiaECola: null, qrCodeImage: null, expiresAt: null,
+    metadata: { correlationIDFromProvider: true }
+  }) as never);
+}
+
+test("erro inesperado no primeiro de 10 pedidos nao impede os outros 9", async (t) => {
+  const db = manyOrdersDb(10);
+  installDb(t, db);
+  completedFor(mockWoovi(t));
+  const failing = db.payments[0]!.id;
+  const original = ordersService.approvePaymentFromVerifiedWebhook.bind(ordersService);
+  t.mock.method(ordersService, "approvePaymentFromVerifiedWebhook", async (input: Parameters<typeof original>[0]) => {
+    if (input.paymentId === failing) throw new Prisma.PrismaClientKnownRequestError("check violation", { code: "P2004", clientVersion: "test" });
+    return original(input);
+  });
+  const errors = t.mock.method(console, "error", () => {});
+
+  const summary = await wooviPaymentReconciliationService.runOnce(NOW);
+  assert.equal(summary.checked, 10);
+  assert.equal(summary.errors, 1);
+  assert.equal(summary.approved, 9);
+  assert.equal(db.payments.filter((p) => p.status === "approved").length, 9);
+  assert.equal(db.payments[0]!.status, "pending");
+
+  const state = db.idem.find((r) => r.scope === "woovi_payment_reconcile" && r.key === db.orders[0]!.id)!;
+  assert.equal(state.responseBody.lastResult, "error:P2004");
+  assert.equal(state.responseBody.attempts, 1);
+  assert.ok(new Date(state.responseBody.nextAttemptAt) > NOW, "pedido com erro recebe backoff");
+  const logged = errors.mock.calls.find((call) => call.arguments[0] === "[woovi-reconcile] order reconciliation failed");
+  assert.deepEqual(logged?.arguments[1], { orderNumber: "SU-ISO-0", orderId: db.orders[0]!.id, error: "P2004" });
+  assert.doesNotMatch(JSON.stringify(errors.mock.calls), /check violation/, "mensagem bruta nao vai para o log");
+
+  // Proxima passada logo em seguida: o pedido com erro esta em backoff, nao volta primeiro.
+  const woovi = (await import("../payments/providers/woovi/woovi-pix.service.js")).wooviPixService.getPixCharge as unknown as { mock: { callCount(): number } };
+  const before = woovi.mock.callCount();
+  const next = await wooviPaymentReconciliationService.runOnce(new Date(NOW.getTime() + 60_000));
+  assert.equal(next.checked, 0);
+  assert.equal(woovi.mock.callCount(), before);
+});
+
+test("provider_failure continua encerrando a passada (sem martelar a Woovi)", async (t) => {
+  const db = manyOrdersDb(3);
+  installDb(t, db);
+  const woovi = mockWoovi(t);
+  woovi.mock.mockImplementation(async () => { throw new Error("HTTP 429"); });
+  const summary = await wooviPaymentReconciliationService.runOnce(NOW);
+  assert.equal(summary.checked, 1);
+  assert.equal(summary.providerFailures, 1);
+  assert.equal(summary.errors, 0, "falha do provider nao e erro local");
+  assert.equal(woovi.mock.callCount(), 1);
+  assert.equal(db.payments.filter((p) => p.status === "approved").length, 0);
+});
+
+test("falha ao salvar o backoff e registrada e o lote continua", async (t) => {
+  const db = manyOrdersDb(2);
+  installDb(t, db);
+  completedFor(mockWoovi(t));
+  const upsert = (prisma.idempotencyKey as unknown as { upsert: (args: unknown) => Promise<unknown> }).upsert;
+  let calls = 0;
+  Object.defineProperty(prisma.idempotencyKey, "upsert", {
+    value: async (args: unknown) => {
+      calls += 1;
+      if (calls === 1) throw new Prisma.PrismaClientKnownRequestError("db down", { code: "P1001", clientVersion: "test" });
+      return upsert(args);
+    },
+    configurable: true,
+    writable: true
+  });
+  const errors = t.mock.method(console, "error", () => {});
+  const summary = await wooviPaymentReconciliationService.runOnce(NOW);
+  assert.equal(summary.checked, 2);
+  assert.equal(summary.approved, 2);
+  assert.equal(summary.stateSaveErrors, 1);
+  assert.ok(errors.mock.calls.some((call) => call.arguments[0] === "[woovi-reconcile] failed to save order reconciliation state"));
+});
+
+test("webhook, polling, cron e admin aprovam pelo mesmo approvePaymentFromVerifiedWebhook", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const read = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
+  const [webhook, auto, cron, admin, orders] = await Promise.all([
+    read("../payments/woovi-webhook.service.ts"),
+    read("./woovi-auto-reconcile.ts"),
+    read("./woovi-payment-reconciliation.service.ts"),
+    read("./woovi-reconciliation.service.ts"),
+    read("./orders.service.ts")
+  ]);
+  assert.match(webhook, /ordersService\.approvePaymentFromVerifiedWebhook\(/);
+  assert.match(cron, /autoReconcileWooviOrder\(order, "woovi_reconciliation_cron", \(input\) => ordersService\.approvePaymentFromVerifiedWebhook\(input\)\)/);
+  assert.match(orders, /autoReconcileWooviOrder\(\s*order,\s*"user_status_poll",\s*\(input\) => this\.approvePaymentFromVerifiedWebhook\(input\)/);
+  assert.match(admin, /ordersService\.approvePaymentFromVerifiedWebhook\(/);
+  assert.doesNotMatch(auto, /walletTransaction\.create|gameDelivery\.create|createCreditApDeliveryTx/, "auto-reconcile nao escreve efeitos financeiros por conta propria");
 });
