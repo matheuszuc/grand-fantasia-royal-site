@@ -4,6 +4,7 @@ import PixPaymentModal from '../features/store/components/PixPaymentModal'
 import { listCurrentUserOrdersPage, openCurrentUserPix, type CreateOrderResponse, type UserOrderSummary } from '../features/store/services/storeApi'
 import { getApiErrorMessage } from '../services/api'
 import { useTranslation } from '../i18n'
+import { canOpenPixCharge } from '../features/store/services/pixChargeVisibility'
 
 export default function UserCharges() {
   const { lang, t, formatAmount } = useTranslation()
@@ -67,7 +68,7 @@ export default function UserCharges() {
               <td className="p-2">{formatAmount(order.apAmount)}</td><td className="p-2">{formatCurrency(order.priceCents, order.currency)}</td>
               <td className="p-2">{formatDate(order.createdAt)}</td><td className="p-2">{formatDate(order.expiresAt)}</td>
               <td className="p-2">{copy.statuses[order.status] ?? order.status}</td>
-              <td className="p-2">{['pending_payment', 'expired'].includes(order.status) && order.paymentProvider === 'woovi' &&
+              <td className="p-2">{canOpenPixCharge(order.status, order.paymentProvider) &&
                 <button className="text-amber-300 underline disabled:opacity-50" disabled={loadingOrder !== null} onClick={() => openPix(order.orderNumber)}>{loadingOrder === order.orderNumber ? copy.opening : copy.openPix}</button>}</td>
             </tr>)}</tbody></table>
         </div>

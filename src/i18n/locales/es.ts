@@ -298,6 +298,7 @@ const es: Translations = {
     emailNotVerified: 'Verifica tu correo electrónico antes de comprar Royal Coin.',
     resendVerification: 'Reenviar verificación',
     orderCreated: 'Pedido creado',
+    reusedExistingCharge: 'Ya tienes un cobro Pix activo para este paquete. Reabrimos el cobro existente.',
     orderPaid: 'Pagado',
     orderWaiting: 'Esperando pago Pix',
     orderCreatedNote: 'creado con éxito.',

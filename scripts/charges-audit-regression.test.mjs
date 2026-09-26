@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { canOpenPixCharge } from '../src/features/store/services/pixChargeVisibility.ts'
 
 const root = process.cwd()
 const source = path => readFileSync(join(root, path), 'utf8')
@@ -35,4 +36,21 @@ test('cobranças têm textos completos nos quatro idiomas e estados explícitos'
   assert.match(page, /Intl\.NumberFormat\(locale, \{ style: 'currency', currency \}\)/)
   assert.match(page, /toLocaleString\(locale\)/)
   assert.match(source('src/layouts/AuthenticatedLayout.tsx'), /t\.panel\.nav\.charges/)
+})
+
+test('Abrir Pix aparece apenas para cobrança Woovi pendente', () => {
+  assert.equal(canOpenPixCharge('pending_payment', 'woovi'), true)
+  assert.equal(canOpenPixCharge('paid', 'woovi'), false)
+  assert.equal(canOpenPixCharge('expired', 'woovi'), false)
+  assert.equal(canOpenPixCharge('pending_payment', 'outro'), false)
+  assert.match(source('src/pages/UserCharges.tsx'), /canOpenPixCharge\(order\.status, order\.paymentProvider\)/)
+})
+
+test('aviso de cobrança reutilizada usa i18n e não cria div quando false', () => {
+  const page = source('src/pages/UserStore.tsx')
+  assert.doesNotMatch(page, /Você já possui uma cobrança Pix ativa/)
+  assert.match(page, /order\.reusedExistingCharge === true && <div[^>]*>\{t\.store\.reusedExistingCharge\}<\/div>/)
+  for (const language of ['pt-BR', 'en-US', 'es', 'fr']) {
+    assert.match(source(`src/i18n/locales/${language}.ts`), /reusedExistingCharge: '.+'/)
+  }
 })

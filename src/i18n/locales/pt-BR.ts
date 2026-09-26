@@ -115,7 +115,7 @@ export type Translations = {
     kicker: string; title: string; subtitle: string; loading: string; loadError: string
     noPackages: string; retry: string; createError: string
     emailNotVerified: string; resendVerification: string
-    orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string
+    orderCreated: string; orderPaid: string; orderWaiting: string; orderCreatedNote: string; reusedExistingCharge: string
     packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string; bonusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
@@ -557,6 +557,7 @@ const ptBR: Translations = {
     emailNotVerified: 'Verifique seu e-mail antes de comprar Royal Coin.',
     resendVerification: 'Reenviar verificacao',
     orderCreated: 'Pedido criado',
+    reusedExistingCharge: 'Você já possui uma cobrança Pix ativa para este pacote. Reabrimos a cobrança existente.',
     orderPaid: 'Pago',
     orderWaiting: 'Aguardando pagamento Pix',
     orderCreatedNote: 'criado com sucesso.',
