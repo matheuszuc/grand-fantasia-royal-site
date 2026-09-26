@@ -43,7 +43,8 @@ function validDate(value?: string) {
 
 function toPixCharge(response: WooviChargeResponse, fallbackCorrelationId: string): PixCharge {
   const charge = response.charge ?? response;
-  const correlationID = charge.correlationID ?? response.correlationID ?? fallbackCorrelationId;
+  const providerCorrelationID = charge.correlationID ?? response.correlationID ?? null;
+  const correlationID = providerCorrelationID ?? fallbackCorrelationId;
   const transactionID = charge.transactionID ?? response.transactionID ?? null;
 
   return {
@@ -61,7 +62,9 @@ function toPixCharge(response: WooviChargeResponse, fallbackCorrelationId: strin
     pixCopiaECola: charge.brCode ?? response.brCode ?? null,
     qrCodeImage: charge.qrCodeImage ?? response.qrCodeImage ?? null,
     expiresAt: validDate(charge.expiresDate ?? response.expiresDate),
-    metadata: { correlationID, transactionID }
+    // correlationIDFromProvider=false: a Woovi nao ecoou o ID e o valor acima e
+    // apenas o identificador consultado. Reconciliacoes exigem o eco real.
+    metadata: { correlationID, transactionID, correlationIDFromProvider: providerCorrelationID !== null }
   };
 }
 
