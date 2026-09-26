@@ -347,6 +347,9 @@ export const replaceRewardScaleConfigBodySchema = z
 // (GET /admin/users/discord-link, POST /admin/users/discord-link/unlink) — resolve o
 // usuario pelo mesmo email/login usado nas demais telas admin, reutiliza a logica de
 // desconexao do fluxo self-service (DiscordIntegrationService.disconnect).
+// payments_reconcile: reconciliacao ADMINISTRATIVA de pagamentos Woovi cujo webhook
+// nao chegou (POST /admin/orders/:orderNumber/reconcile e /reconcile-manual-delivery,
+// GET .../manual-credit-candidates). Escrita financeira: nunca reutilizar orders_read.
 // wiki_read: leitura do catalogo de itens da Wiki (GET /api/codex/items*) enquanto
 // WIKI_PUBLIC_ENABLED=false. Escopo dedicado: antes QUALQUER key ativa de admin,
 // inclusive uma emitida so para invitations_read, lia o catalogo inteiro.
@@ -361,6 +364,7 @@ export const adminApiKeyScopeSchema = z.enum([
   "game_moderation",
   "discord_link",
   "orders_read",
+  "payments_reconcile",
   "invitations_read",
   "wiki_read",
   "*"
@@ -512,3 +516,35 @@ export type AdminUnlinkDiscordBody = z.infer<typeof adminUnlinkDiscordBodySchema
 export type TierItemsQuery = z.infer<typeof tierItemsQuerySchema>;
 export type UpsertTierItemBody = z.infer<typeof upsertTierItemBodySchema>;
 export type DeleteTierItemBody = z.infer<typeof deleteTierItemBodySchema>;
+
+// Reconciliacao administrativa de pedidos Woovi (scope payments_reconcile).
+export const MANUAL_DELIVERY_ACKNOWLEDGEMENT = "AP_ALREADY_CREDITED_MANUALLY" as const;
+const wooviTransactionIdSchema = z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/);
+
+export const reconcileOrderParamsSchema = z
+  .object({ orderNumber: z.string().trim().min(1).max(64).regex(/^[A-Z0-9-]+$/) })
+  .strict();
+
+export const reconcileOrderBodySchema = z
+  .object({
+    // transactionID visto no painel/API da Woovi; precisa bater com a consulta ao vivo.
+    expectedTransactionId: wooviTransactionIdSchema,
+    confirmationCode: z.string().min(1),
+    highValueConfirmationCode: z.string().min(1).optional(),
+    // Auditorias ADMIN_GAME_CREDIT_AP compativeis que o operador declara NAO se referirem
+    // a este pedido. Sem isso, a reconciliacao normal recusa (evita AP em dobro).
+    acknowledgedManualCreditAuditIds: z.array(z.uuid()).max(20).optional()
+  })
+  .strict();
+
+export const reconcileManualDeliveryBodySchema = z
+  .object({
+    expectedTransactionId: wooviTransactionIdSchema,
+    manualCreditAuditId: z.uuid(),
+    // Confirmacao forte: repetir o pedido e declarar a entrega manual, alem dos dois codigos.
+    confirmOrderNumber: z.string().trim().min(1).max(64),
+    acknowledgement: z.literal(MANUAL_DELIVERY_ACKNOWLEDGEMENT),
+    confirmationCode: z.string().min(1),
+    highValueConfirmationCode: z.string().min(1)
+  })
+  .strict();
