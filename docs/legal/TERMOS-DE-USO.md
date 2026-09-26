@@ -12,7 +12,7 @@
 
 Ao criar uma conta, acessar o portal ou utilizar o servidor GF Royal, o titular da conta declara que leu e aceita estes Termos e a Política de Privacidade. Se não concordar, não deverá continuar usando os serviços.
 
-O cadastro exige a marcação de aceite no frontend e o backend valida `termsAccepted=true`. A data e hora do aceite são armazenadas em `termsAcceptedAt`, inclusive quando o cadastro passa pela verificação alternativa por e-mail. O código não registra a versão específica dos documentos aceitos; essa limitação permanece pendente de avaliação antes da publicação definitiva.
+O cadastro exige a marcação de aceite no frontend e o backend valida `termsAccepted=true`. A data e hora do aceite são armazenadas em `termsAcceptedAt`, inclusive quando o cadastro passa pela verificação alternativa por e-mail. O código não registra a versão específica dos documentos aceitos.
 
 ## 3. Natureza do serviço
 
@@ -140,6 +140,6 @@ Estes Termos poderão ser atualizados para acompanhar mudanças técnicas, opera
 
 Aplicam-se as leis da República Federativa do Brasil, inclusive as normas obrigatórias de proteção de dados e de defesa do consumidor quando cabíveis.
 
-Nenhum foro específico é definido neste rascunho. Essa escolha depende do endereço aplicável e de revisão jurídica.
+Estes Termos não definem foro específico. Aplicam-se as regras de competência previstas na legislação brasileira, inclusive as de proteção ao consumidor quando cabíveis.
 
 Para suporte, contestação de medida ou dúvida sobre estes Termos, utilize **gfroyal2@gmail.com**.
