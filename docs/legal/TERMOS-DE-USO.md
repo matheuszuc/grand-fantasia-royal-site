@@ -94,11 +94,19 @@ Itens, rankings, temporadas, missões, bônus e critérios de progressão poder�
 
 Tentativas de duplicar resgates, manipular eventos ou explorar falhas podem resultar em reversão técnica, correção de saldo e sanções de conta, após análise dos registros disponíveis.
 
-## 10. Política de reembolso
+## 10. Política de Reembolso
 
-**[PENDENTE — definir e inserir a política oficial de cancelamento e reembolso antes da publicação.]**
+As compras realizadas no portal GF Royal estão sujeitas aos direitos previstos na legislação brasileira de proteção ao consumidor, inclusive ao direito de arrependimento quando legalmente aplicável.
 
-Até que uma política seja aprovada, nenhuma regra adicional deve ser inferida deste rascunho. A versão final deverá esclarecer, no mínimo, cancelamento antes da entrega, falha de entrega, duplicidade, arrependimento quando legalmente aplicável, fraude, chargeback, forma de solicitação, prazo de análise e destino de conteúdo virtual já consumido. Direitos obrigatórios previstos na legislação brasileira permanecem aplicáveis independentemente do texto escolhido.
+Pedidos de cancelamento ou reembolso poderão ser solicitados pelo canal de suporte informado neste documento. Para análise, poderá ser solicitado o número do pedido, e-mail da conta e outras informações necessárias para identificar a transação.
+
+Também poderão ser objeto de correção ou reembolso situações como cobrança duplicada, pagamento confirmado sem entrega do Royal Coin após tentativa de solução técnica, ou transação reconhecidamente indevida.
+
+Quando uma transação for cancelada ou reembolsada, o GF Royal poderá, quando tecnicamente possível e respeitada a legislação aplicável, ajustar o saldo de Royal Coin e benefícios diretamente vinculados à compra revertida, evitando que permaneçam créditos correspondentes a uma transação cancelada.
+
+O prazo para efetivação do estorno pode variar conforme o meio de pagamento e a instituição financeira utilizada.
+
+O exercício de direitos previstos em lei não será tratado como abuso ou infração da conta.
 
 ## 11. Disponibilidade e manutenção
 
