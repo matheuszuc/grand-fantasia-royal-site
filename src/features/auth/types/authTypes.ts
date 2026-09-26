@@ -21,7 +21,7 @@ export type AuthUser = {
   id: string
   name: string
   email: string
-  role: 'USER' | 'ADMIN' | 'REWARD_OPERATOR'
+  role: 'USER' | 'ADMIN'
   status: string
   emailVerified: boolean
 }

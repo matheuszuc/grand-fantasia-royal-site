@@ -76,8 +76,7 @@ test('anonimo em /painel/escala vai para /login com state.from', async () => {
 test('login retorna o usuario para a rota original', () => {
   assert.match(login, /location\.state as LoginLocationState/)
   assert.match(login, /from\?\.pathname/)
-  assert.match(login, /navigate\(getRedirectTarget\(outcome\.user\.role\), { replace: true }\)/)
-  assert.match(login, /navigate\(getRedirectTarget\(loggedUser\.role\), { replace: true }\)/)
+  assert.match(login, /navigate\(getRedirectTarget\(\), { replace: true }\)/)
 })
 
 test('RewardScaleRoute continua bloqueando com a flag desligada', async () => {
