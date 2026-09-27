@@ -58,3 +58,11 @@ test('API continua no namespace admin e nao restam rotas nem infraestrutura do o
   assert.match(apiRoutes, /assertResetConfirmationCode\(body\.confirmationCode\)/)
   assert.match(page, /apiRequest<PurchaseResult>\('\/admin\/manual-reward-purchase'/)
 })
+
+test('recarga manual envia operationId estavel e so o renova apos entrega confirmada', () => {
+  assert.match(page, /operationId\.current \?\?= crypto\.randomUUID\(\)/)
+  assert.match(page, /operationId: operationId\.current/)
+  assert.match(page, /if \(response\.deliveryStatus === 'delivered'\) finishOperation\(\)/)
+  assert.equal(page.match(/operationId\.current = null/g)?.length, 1)
+  assert.doesNotMatch(page, /dangerouslySetInnerHTML/)
+})

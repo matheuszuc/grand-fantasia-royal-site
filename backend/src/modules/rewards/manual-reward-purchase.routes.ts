@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
+import { AppError } from "../../utils/safe-error.js";
+
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
@@ -15,13 +17,39 @@ export const manualPurchaseSearchSchema = z.object({
   search: z.string().trim().min(3).max(254)
 }).strict();
 
+// Referencia humana: uma linha, sem caracteres de controle/bidi invisiveis.
+const UNSAFE_REFERENCE_CHARS = /[\p{Cc}\p{Cs}\u2028\u2029\u202A-\u202E\u2066-\u2069]/u;
+// Frontend antigo (sem operationId) ainda usa a referencia como chave de
+// idempotencia; mantem o formato restrito original para esse caminho.
+const LEGACY_REFERENCE_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+
 export const manualPurchaseBodySchema = z.object({
   userId: z.uuid(),
   amount: z.number().int().min(1).max(1_000_000),
-  externalReference: z.string().trim().min(3).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/),
+  externalReference: z.string().trim().min(1).max(200).refine((value) => !UNSAFE_REFERENCE_CHARS.test(value)),
   confirmationText: z.string().min(1).max(100),
-  confirmationCode: z.string().max(200)
-}).strict();
+  confirmationCode: z.string().max(200),
+  operationId: z.uuid().transform((value) => value.toLowerCase()).optional()
+}).strict().superRefine((body, ctx) => {
+  if (!body.operationId && (body.externalReference.length < 3 || body.externalReference.length > 100
+    || !LEGACY_REFERENCE_FORMAT.test(body.externalReference))) {
+    ctx.addIssue({ code: "custom", path: ["externalReference"], message: "legacy reference format" });
+  }
+});
+
+function parsePurchaseBody(raw: unknown) {
+  const parsed = manualPurchaseBodySchema.safeParse(raw ?? {});
+  if (parsed.success) return parsed.data;
+  const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+  if (fields.has("externalReference")) {
+    throw new AppError(400, "MANUAL_PURCHASE_INVALID_REFERENCE",
+      "Referencia externa invalida: use de 1 a 200 caracteres em uma unica linha.");
+  }
+  if (fields.has("operationId")) {
+    throw new AppError(400, "MANUAL_PURCHASE_INVALID_OPERATION", "Identificador da operacao invalido. Recarregue a pagina.");
+  }
+  throw parsed.error;
+}
 
 const auditQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -40,7 +68,7 @@ async function getUser(request: FastifyRequest, reply: FastifyReply) {
 }
 
 async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
-  const body = manualPurchaseBodySchema.parse(request.body ?? {});
+  const body = parsePurchaseBody(request.body);
   const requestInfo = { requestId: request.id, ip: request.ip, userAgent: request.headers["user-agent"] };
   try {
     assertResetConfirmationCode(body.confirmationCode);
@@ -54,7 +82,10 @@ async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
       requestInfo,
       success: false,
       reason: "confirmation_code_rejected",
-      metadata: { targetUserId: body.userId, amount: body.amount, externalReference: body.externalReference.trim().toUpperCase() }
+      metadata: {
+        targetUserId: body.userId, amount: body.amount, operationId: body.operationId ?? null,
+        externalReference: body.operationId ? body.externalReference : body.externalReference.toUpperCase()
+      }
     });
     throw error;
   }
@@ -62,6 +93,7 @@ async function postPurchase(request: FastifyRequest, reply: FastifyReply) {
     userId: body.userId,
     amount: body.amount,
     externalReference: body.externalReference,
+    operationId: body.operationId,
     confirmationText: body.confirmationText,
     actorId: request.adminUserId!,
     requestInfo

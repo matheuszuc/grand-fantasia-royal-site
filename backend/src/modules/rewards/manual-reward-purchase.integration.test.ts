@@ -213,3 +213,149 @@ test("falha na criacao da GameDelivery desfaz wallet, entrega e progresso", asyn
     await cleanup([player.user.id]);
   }
 });
+
+async function withDelivery(run: (credit: { mock: { callCount(): number } }) => Promise<void>, rcBefore = 10_000) {
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  const credit = mock.method(gfDatabaseService, "creditApWithBalanceSnapshot", async ({ apAmount }: { apAmount: number }) => ({
+    rcBefore, rcAdded: apAmount, rcAfter: rcBefore + apAmount
+  }));
+  try {
+    await run(credit);
+  } finally {
+    credit.mock.restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+  }
+}
+
+async function countOperationRows(userId: string) {
+  return {
+    wallet: await prisma.walletTransaction.count({ where: { userId } }),
+    reward: await prisma.rewardDelivery.count({ where: { userId } }),
+    game: await prisma.gameDelivery.count({ where: { userId, type: "CREDIT_AP" } }),
+    receipt: await prisma.manualRechargeAudit.count({ where: { userId } }),
+    progress: await prisma.userRewardCycleProgressEvent.count({ where: { userId, sourceType: "manual_external_purchase" } })
+  };
+}
+
+const operationConflict = (error: { statusCode?: number; code?: string }) =>
+  error.statusCode === 409 && error.code === "MANUAL_PURCHASE_OPERATION_CONFLICT";
+
+test("operationId: referencia livre repetida gera operacoes independentes; replay e dados divergentes", async () => {
+  const player = await createPlayer();
+  const other = await createPlayer();
+  try {
+    await withDelivery(async (credit) => {
+      const operationA = randomUUID();
+      const base = { userId: player.user.id, confirmationText: player.gameLogin, actorId, requestInfo };
+      const first = await manualRewardPurchaseService.create({ ...base, amount: 5_000, externalReference: "  Life Wise ", operationId: operationA });
+      assert.equal(first.replay, false);
+      assert.equal(first.deliveryStatus, "delivered");
+      assert.equal(first.externalReference, "Life Wise");
+
+      // Retry apos resposta perdida: mesmo operationId (case-insensitive) => replay.
+      for (const id of [operationA, operationA.toUpperCase(), operationA]) {
+        const replay = await manualRewardPurchaseService.create({ ...base, amount: 5_000, externalReference: "Life Wise", operationId: id });
+        assert.equal(replay.replay, true);
+        assert.equal(replay.walletTransactionId, first.walletTransactionId);
+      }
+      assert.deepEqual(await countOperationRows(player.user.id), { wallet: 1, reward: 1, game: 1, receipt: 1, progress: 1 });
+      assert.equal(credit.mock.callCount(), 1);
+
+      // Mesmo operationId com amount, referencia ou usuario diferentes => 409.
+      await assert.rejects(manualRewardPurchaseService.create({ ...base, amount: 10_000, externalReference: "Life Wise", operationId: operationA }), operationConflict);
+      await assert.rejects(manualRewardPurchaseService.create({ ...base, amount: 5_000, externalReference: "Life (Wise)", operationId: operationA }), operationConflict);
+      await assert.rejects(manualRewardPurchaseService.create({ ...base, amount: 5_000, externalReference: "life wise", operationId: operationA }), operationConflict);
+      await assert.rejects(manualRewardPurchaseService.create({
+        ...base, userId: other.user.id, confirmationText: other.gameLogin, amount: 5_000, externalReference: "Life Wise", operationId: operationA
+      }), operationConflict);
+      assert.equal(await prisma.walletTransaction.count({ where: { userId: other.user.id } }), 0);
+
+      // Nova operacao com a MESMA referencia => segunda compra valida.
+      const second = await manualRewardPurchaseService.create({ ...base, amount: 3_000, externalReference: "Life Wise", operationId: randomUUID() });
+      assert.equal(second.replay, false);
+      assert.notEqual(second.walletTransactionId, first.walletTransactionId);
+      assert.deepEqual(await countOperationRows(player.user.id), { wallet: 2, reward: 2, game: 2, receipt: 2, progress: 2 });
+      assert.equal(credit.mock.callCount(), 2);
+      assert.equal((await prisma.userRewardCycle.findFirstOrThrow({ where: { userId: player.user.id, status: "active" } })).accumulatedUp, 8_000);
+      const receipts = await prisma.manualRechargeAudit.findMany({ where: { userId: player.user.id }, orderBy: { rcAdded: "desc" } });
+      assert.deepEqual(receipts.map((row) => [row.externalReference, row.status, row.rcAdded]), [["Life Wise", "delivered", 5_000], ["Life Wise", "delivered", 3_000]]);
+      for (const row of receipts) {
+        assert.equal(row.rcAfter, row.rcBefore! + row.rcAdded);
+        assert.notEqual(row.deliveredAt, null);
+      }
+      const wallets = await prisma.walletTransaction.findMany({ where: { userId: player.user.id } });
+      assert.deepEqual(wallets.map((row) => row.sourceId), ["Life Wise", "Life Wise"]);
+      // confirmationCode nunca e persistido.
+      const audits = await prisma.paymentAuditLog.findMany({ where: { userId: player.user.id } });
+      assert.doesNotMatch(JSON.stringify(audits), /confirmationCode/);
+    });
+  } finally {
+    await cleanup([player.user.id, other.user.id]);
+  }
+});
+
+test("operationId: 20 requests concorrentes da mesma operacao creditam uma vez", async () => {
+  const player = await createPlayer();
+  try {
+    await withDelivery(async (credit) => {
+      const operationId = randomUUID();
+      const results = await Promise.all(Array.from({ length: 20 }, () => manualRewardPurchaseService.create({
+        userId: player.user.id, amount: 5_000, externalReference: "Life Wise", operationId,
+        confirmationText: player.gameLogin, actorId, requestInfo
+      })));
+      assert.equal(results.filter((row) => !row.replay).length, 1);
+      assert.equal(credit.mock.callCount(), 1);
+      assert.deepEqual(await countOperationRows(player.user.id), { wallet: 1, reward: 1, game: 1, receipt: 1, progress: 1 });
+    });
+  } finally {
+    await cleanup([player.user.id]);
+  }
+});
+
+test("operationId: operacoes concorrentes com a mesma referencia sao independentes", async () => {
+  const player = await createPlayer();
+  try {
+    await withDelivery(async (credit) => {
+      const operations: Array<[string, number]> = [[randomUUID(), 5_000], [randomUUID(), 3_000]];
+      const results = await Promise.all(operations.flatMap(([operationId, amount]) => Array.from({ length: 5 }, () => manualRewardPurchaseService.create({
+        userId: player.user.id, amount, externalReference: "Life Wise", operationId,
+        confirmationText: player.gameLogin, actorId, requestInfo
+      }))));
+      assert.equal(results.filter((row) => !row.replay).length, 2);
+      assert.equal(credit.mock.callCount(), 2);
+      assert.deepEqual(await countOperationRows(player.user.id), { wallet: 2, reward: 2, game: 2, receipt: 2, progress: 2 });
+      assert.equal((await prisma.userRewardCycle.findFirstOrThrow({ where: { userId: player.user.id, status: "active" } })).accumulatedUp, 8_000);
+    });
+  } finally {
+    await cleanup([player.user.id]);
+  }
+});
+
+test("operationId: unknown_external_outcome nao e repetido no retry da mesma operacao", async () => {
+  const player = await createPlayer();
+  const previousEnabled = env.GAME_DELIVERY_ENABLED;
+  env.GAME_DELIVERY_ENABLED = true;
+  const credit = mock.method(gfDatabaseService, "creditApWithBalanceSnapshot", async () => { throw new Error("timeout de teste"); });
+  try {
+    const input = { userId: player.user.id, amount: 5_000, externalReference: "Pagamento do José - Wise (2)",
+      operationId: randomUUID(), confirmationText: player.gameLogin, actorId, requestInfo };
+    const first = await manualRewardPurchaseService.create(input);
+    const retry = await manualRewardPurchaseService.create(input);
+    assert.equal(first.deliveryStatus, "unknown_external_outcome");
+    assert.equal(retry.replay, true);
+    assert.equal(retry.deliveryStatus, "unknown_external_outcome");
+    assert.equal(credit.mock.callCount(), 1);
+    const receipt = await prisma.manualRechargeAudit.findFirstOrThrow({ where: { userId: player.user.id } });
+    assert.equal(receipt.status, "unknown_external_outcome");
+    assert.equal(receipt.externalReference, "Pagamento do José - Wise (2)");
+    assert.equal(receipt.rcBefore, null);
+    assert.equal(receipt.rcAfter, null);
+    assert.equal(receipt.deliveredAt, null);
+    assert.deepEqual(await countOperationRows(player.user.id), { wallet: 1, reward: 1, game: 1, receipt: 1, progress: 1 });
+  } finally {
+    credit.mock.restore();
+    env.GAME_DELIVERY_ENABLED = previousEnabled;
+    await cleanup([player.user.id]);
+  }
+});
