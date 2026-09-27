@@ -13,6 +13,8 @@ type PurchaseInput = {
   userId: string;
   amount: number;
   externalReference: string;
+  /** UUID gerado pelo frontend uma vez por intencao de recarga; ausente = frontend legado. */
+  operationId?: string;
   confirmationText: string;
   actorId: string;
   requestInfo: AuditRequestInfo;
@@ -22,8 +24,37 @@ export function normalizeExternalReference(value: string) {
   return value.trim().toUpperCase();
 }
 
-function purchaseKey(reference: string) {
-  return `manual_external_purchase:${createHash("sha256").update(reference).digest("hex")}`;
+function sha256(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+// operationId e a chave de idempotencia real; a referencia vira texto livre e pode
+// se repetir. Sem operationId (frontend legado em cache) mantem o comportamento
+// antigo. Nunca gerar operationId no backend: um retry viraria outra recarga.
+function resolveOperation(input: PurchaseInput) {
+  if (input.operationId) {
+    const operationId = input.operationId.toLowerCase();
+    return {
+      operationId,
+      externalReference: input.externalReference.trim(),
+      idempotencyKey: `manual_external_purchase_op:${sha256(operationId)}`,
+      lockNamespace: "manual_external_purchase_op",
+      lockKey: operationId,
+      progressSourceId: operationId,
+      conflict: () => new AppError(409, "MANUAL_PURCHASE_OPERATION_CONFLICT",
+        "Esta operacao ja foi registrada com outros dados. Inicie uma nova recarga.")
+    };
+  }
+  const externalReference = normalizeExternalReference(input.externalReference);
+  return {
+    operationId: null,
+    externalReference,
+    idempotencyKey: `manual_external_purchase:${sha256(externalReference)}`,
+    lockNamespace: "manual_external_purchase",
+    lockKey: externalReference,
+    progressSourceId: externalReference,
+    conflict: () => new AppError(409, "MANUAL_PURCHASE_REFERENCE_CONFLICT", "Referencia ja usada em outra compra.")
+  };
 }
 
 function assertEligible(user: { status: string; emailVerifiedAt: Date | null }) {
@@ -65,16 +96,16 @@ export class ManualRewardPurchaseService {
   }
 
   async create(input: PurchaseInput) {
-    const externalReference = normalizeExternalReference(input.externalReference);
-    const idempotencyKey = purchaseKey(externalReference);
+    const operation = resolveOperation(input);
+    const { externalReference, idempotencyKey } = operation;
     const recorded = await prisma.$transaction(async (tx) => {
-      // O lock por referencia serializa chamadas simultaneas; o UNIQUE no wallet
+      // O lock por operacao serializa retries simultaneos; o UNIQUE no wallet
       // preserva a garantia mesmo se outro caminho deixar de usar o lock.
-      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('manual_external_purchase'), hashtext(${externalReference}))`;
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${operation.lockNamespace}), hashtext(${operation.lockKey}))`;
       const existing = await tx.walletTransaction.findUnique({ where: { idempotencyKey } });
       if (existing) {
         if (existing.userId !== input.userId || existing.amount !== input.amount || existing.sourceId !== externalReference) {
-          throw new AppError(409, "MANUAL_PURCHASE_REFERENCE_CONFLICT", "Referencia ja usada em outra compra.");
+          throw operation.conflict();
         }
         const event = await tx.userRewardCycleProgressEvent.findUnique({
           where: { walletTransactionId: existing.id }
@@ -111,7 +142,7 @@ export class ManualRewardPurchaseService {
         };
       }
 
-      // Duas referencias para o mesmo usuario tambem precisam compartilhar a
+      // Duas operacoes para o mesmo usuario tambem precisam compartilhar a
       // criacao do primeiro ciclo ativo.
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('manual_purchase_user'), hashtext(${input.userId}))`;
       const user = await tx.user.findUnique({ where: { id: input.userId } });
@@ -160,7 +191,8 @@ export class ManualRewardPurchaseService {
         walletTransactionId: wallet.id,
         amountUp: input.amount,
         sourceType: "manual_external_purchase",
-        sourceId: externalReference,
+        // UNIQUE(source_type, source_id): usa a chave da operacao, nao a referencia humana.
+        sourceId: operation.progressSourceId,
         requestInfo: input.requestInfo
       });
       if (!progress.created || progress.previousAccumulatedUp === null || progress.newAccumulatedUp === null) {
@@ -201,6 +233,7 @@ export class ManualRewardPurchaseService {
         metadata: {
           amount: input.amount,
           externalReference,
+          operationId: operation.operationId,
           gameLogin: account.gameLogin,
           gameDeliveryId: gameDelivery.id,
           previousAccumulatedUp: progress.previousAccumulatedUp,

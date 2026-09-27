@@ -35,6 +35,7 @@ const statusLabel: Record<string, string> = {
 }
 
 const points = (value: number) => new Intl.NumberFormat('pt-BR').format(value)
+const MAX_REFERENCE_LENGTH = 200
 
 export default function AdminManualRewardPurchase() {
   const { logout } = useAuth()
@@ -49,6 +50,10 @@ export default function AdminManualRewardPurchase() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  // Chave de idempotencia de UMA intencao de recarga. Retries (timeout, rede, novo
+  // clique) reenviam o mesmo valor; so muda apos 'delivered' ou "Nova recarga".
+  const operationId = useRef<string | null>(null)
+  const [operationOpen, setOperationOpen] = useState(false)
   const [auditSearch, setAuditSearch] = useState('')
   const [auditQuery, setAuditQuery] = useState('')
   const [auditPage, setAuditPage] = useState(1)
@@ -93,19 +98,42 @@ export default function AdminManualRewardPurchase() {
     if (!enteredCode) {
       setError('Digite o código de confirmação.'); return
     }
-    const approved = window.confirm(`${found.gameLogin}\nRoyal Coin: +${points(parsedAmount)}\nEscala: ${points(found.accumulatedUp)} → ${points(found.accumulatedUp + parsedAmount)}\nReferência: ${externalReference.trim()}\n\nConfirmar compra externa?`)
+    const reference = externalReference.trim()
+    if (!reference || reference.length > MAX_REFERENCE_LENGTH) {
+      setError('Informe a referência externa (até 200 caracteres).'); return
+    }
+    const approved = window.confirm(`${found.gameLogin}\nRoyal Coin: +${points(parsedAmount)}\nEscala: ${points(found.accumulatedUp)} → ${points(found.accumulatedUp + parsedAmount)}\nReferência: ${reference}\n\nConfirmar compra externa?`)
     if (!approved) return
+    operationId.current ??= crypto.randomUUID()
+    setOperationOpen(true)
     inFlight.current = true; setBusy(true); setError(''); setResult(null)
     try {
       const response = await apiRequest<PurchaseResult>('/admin/manual-reward-purchase', {
         method: 'POST', csrf: true, timeoutMs: 60_000,
-        body: { userId: found.userId, amount: parsedAmount, externalReference: externalReference.trim(), confirmationText, confirmationCode: enteredCode }
+        body: { userId: found.userId, amount: parsedAmount, externalReference: reference, confirmationText, confirmationCode: enteredCode, operationId: operationId.current }
       })
       setResult(response)
       setAuditRefresh(value => value + 1)
       if (!response.replay && response.newAccumulatedUp !== null) setFound({ ...found, accumulatedUp: response.newAccumulatedUp })
-    } catch (cause) { setError(getApiErrorMessage(cause)) }
+      // Somente entrega confirmada encerra a operacao. pending/processing/failed/
+      // unknown_external_outcome mantem o mesmo operationId (reenvio = replay).
+      if (response.deliveryStatus === 'delivered') finishOperation()
+    } catch (cause) {
+      // Sem confirmacao: mantem operationId para que o retry seja replay seguro.
+      setError(getApiErrorMessage(cause))
+    }
     finally { inFlight.current = false; setBusy(false) }
+  }
+
+  function finishOperation() {
+    operationId.current = null
+    setOperationOpen(false)
+    setAmount(''); setExternalReference(''); setConfirmationText(''); setConfirmationCode('')
+  }
+
+  function startNewOperation() {
+    if (!window.confirm('A operação anterior não teve entrega confirmada. Confira a auditoria antes de continuar.\n\nIniciar uma NOVA recarga? Ela será tratada como outra compra.')) return
+    finishOperation(); setResult(null); setError('')
   }
 
   const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
@@ -155,11 +183,15 @@ export default function AdminManualRewardPurchase() {
             {found.status === 'active' && found.emailVerified && found.gameLogin ? <form className="space-y-5" onSubmit={submit}>
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="block text-sm font-medium text-slate-200">Royal Coin<input className={fieldClass} max={1000000} min={1} onChange={e => setAmount(e.target.value)} required type="number" value={amount} /></label>
-                <label className="block text-sm font-medium text-slate-200">Referência externa da compra<input className={fieldClass} maxLength={100} minLength={3} onChange={e => setExternalReference(e.target.value)} required value={externalReference} /></label>
+                <label className="block text-sm font-medium text-slate-200">Referência externa da compra<input className={fieldClass} maxLength={MAX_REFERENCE_LENGTH} onChange={e => setExternalReference(e.target.value)} placeholder="Ex.: Life (Wise)" required value={externalReference} /></label>
               </div>
               <label className="block text-sm font-medium text-slate-200">Confirme digitando o login<input className={fieldClass} onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
               <label className="block text-sm font-medium text-slate-200">Código de confirmação<input autoComplete="off" className={fieldClass} maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
               <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#132036] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101e30] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
+              {operationOpen && <div className="flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+                <p>Operação em andamento sem entrega confirmada. Reenviar repete a MESMA operação e nunca credita duas vezes.</p>
+                <button className="shrink-0 rounded-lg border border-amber-300/50 px-4 py-2 font-semibold text-amber-200 hover:bg-amber-400/10 disabled:opacity-60" disabled={busy} onClick={startNewOperation} type="button">Nova recarga</button>
+              </div>}
             </form> : <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200" role="alert">Jogador indisponível para esta operação.</p>}
           </section>}
           {error && <p className="rounded-xl border border-red-400/30 bg-red-950/50 p-4 text-sm text-red-100" role="alert">{error}</p>}

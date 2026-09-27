@@ -54,6 +54,31 @@ test("schema da compra rejeita zero, negativos e valores alem do limite", () => 
   assert.equal(manualPurchaseBodySchema.safeParse({ ...body, userId: "player123" }).success, false);
 });
 
+const INVALID_REFERENCES = [
+  "", "   ", "a".repeat(201), "Life\nWise", "Life\rWise", "Life\u0000Wise", "Life\tWise", "Life Wise", "Life‮Wise"
+];
+
+test("schema com operationId aceita referencia livre de uma linha e preserva o texto", () => {
+  const body = {
+    userId: "00000000-0000-4000-8000-000000000001", amount: 5_000, externalReference: "Life Wise",
+    confirmationText: "player123", confirmationCode: "test-code", operationId: "7C12D198-63AA-4E56-BF85-55D3AF4320AA"
+  };
+  for (const reference of ["Teste 2", "Life (Wise)", "Pagamento do José - Wise (2)", "PayPal / John (Compra 2)", "Life / Wise (27/09)", "Pagamento nº 2 - Wise", "a".repeat(200)]) {
+    const parsed = manualPurchaseBodySchema.safeParse({ ...body, externalReference: ` ${reference} ` });
+    assert.equal(parsed.success, true, reference);
+    assert.equal(parsed.data?.externalReference, reference);
+  }
+  assert.equal(manualPurchaseBodySchema.parse(body).operationId, "7c12d198-63aa-4e56-bf85-55d3af4320aa");
+  for (const reference of INVALID_REFERENCES) {
+    assert.equal(manualPurchaseBodySchema.safeParse({ ...body, externalReference: reference }).success, false, JSON.stringify(reference));
+  }
+  assert.equal(manualPurchaseBodySchema.safeParse({ ...body, operationId: "not-a-uuid" }).success, false);
+  // Frontend legado (sem operationId) continua restrito ao formato antigo.
+  const { operationId: _omit, ...legacy } = body;
+  assert.equal(manualPurchaseBodySchema.safeParse({ ...legacy, externalReference: "PAYPAL-XYZ123" }).success, true);
+  assert.equal(manualPurchaseBodySchema.safeParse({ ...legacy, externalReference: "Teste 2" }).success, false);
+});
+
 test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compra", async () => {
   const previousCode = env.ADMIN_RESET_CONFIRMATION_CODE;
   const previousEnv = env.NODE_ENV;
@@ -72,7 +97,7 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
     externalReference: "PAYPAL-XYZ123", confirmationText: "player123", confirmationCode: "test-secret-123"
   };
   const startedAt = new Date();
-  const send = (payload = body, origin = "http://localhost:5173", csrfToken?: string) => app.inject({
+  const send = (payload: Record<string, unknown> = body, origin = "http://localhost:5173", csrfToken?: string) => app.inject({
     method: "POST", url: "/admin/manual-reward-purchase",
     headers: { origin, "content-type": "application/json", cookie: `${sessionCookieName}=test-session`, ...(csrfToken ? { "x-csrf-token": csrfToken } : {}) },
     payload
@@ -103,6 +128,16 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
     }
     assert.equal((await send(body, "http://localhost:5173", "valid-csrf")).statusCode, 200);
     assert.equal(purchase.mock.callCount(), 1);
+    const operationId = "7c12d198-63aa-4e56-bf85-55d3af4320aa";
+    assert.equal((await send({ ...body, externalReference: "Teste 2", operationId }, "http://localhost:5173", "valid-csrf")).statusCode, 200);
+    const forwarded = purchase.mock.calls[1]?.arguments[0] as unknown as Record<string, unknown>;
+    assert.equal(forwarded.operationId, operationId);
+    assert.equal(forwarded.externalReference, "Teste 2");
+    assert.equal("confirmationCode" in forwarded, false);
+    const invalid = await send({ ...body, externalReference: INVALID_REFERENCES[3], operationId }, "http://localhost:5173", "valid-csrf");
+    assert.equal(invalid.statusCode, 400);
+    assert.match(invalid.body, /MANUAL_PURCHASE_INVALID_REFERENCE/);
+    assert.equal(purchase.mock.callCount(), 2);
   } finally {
     purchase.mock.restore(); security.mock.restore(); csrf.mock.restore();
     session.mock.restore(); current.mock.restore();
