@@ -50,7 +50,7 @@ export interface PaymentProvider {
   readonly provider: PaymentProviderName;
   isEnabled(): boolean;
   createPixCharge(input: CreatePixChargeInput): Promise<PixCharge | null>;
-  getPixCharge(input: { providerPaymentId?: string | null; txid?: string | null }): Promise<PixCharge>;
+  getPixCharge(input: { providerPaymentId?: string | null; txid?: string | null; timeoutMs?: number }): Promise<PixCharge>;
   cancelPixCharge?(input: { providerPaymentId?: string | null; txid?: string | null }): Promise<PixCharge>;
   refundPayment?(input: { providerPaymentId?: string | null; txid?: string | null; endToEndId: string; amountCents: number; refundId: string }): Promise<unknown>;
   configureWebhook?(input: { webhookUrl: string }): Promise<void>;

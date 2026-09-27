@@ -114,14 +114,14 @@ export class WooviPixService implements PaymentProvider {
     }
   }
 
-  async getPixCharge(input: { providerPaymentId?: string | null; txid?: string | null }) {
+  async getPixCharge(input: { providerPaymentId?: string | null; txid?: string | null; timeoutMs?: number }) {
     const identifier = input.providerPaymentId ?? input.txid;
     if (!identifier || identifier.length > 200) {
       throw new AppError(404, "WOOVI_CHARGE_NOT_FOUND", "Cobranca Pix nao encontrada.");
     }
     const response = await this.getClient().request<WooviChargeResponse>(
       `api/v1/charge/${encodeURIComponent(identifier)}`,
-      { retrySafe: true }
+      { retrySafe: true, timeoutMs: input.timeoutMs }
     );
     return toPixCharge(response, identifier);
   }
