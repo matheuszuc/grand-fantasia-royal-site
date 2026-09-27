@@ -8,9 +8,9 @@ import { authService } from "../auth/auth.service.js";
 import { WooviHttpClient } from "../payments/providers/woovi/woovi-http-client.js";
 import { wooviPixService } from "../payments/providers/woovi/woovi-pix.service.js";
 import type { CreatePixChargeInput, NormalizedPaymentStatus, PixCharge } from "../payments/payment-provider.types.js";
-import { ordersService } from "./orders.service.js";
+import { OrdersService, ordersService } from "./orders.service.js";
 
-type RemoteStatus = "expired" | "cancelled" | "failed" | "pending" | "approved" | "unknown" | "timeout";
+type RemoteStatus = "expired" | "cancelled" | "failed" | "pending" | "approved" | "unknown" | "timeout" | "hang";
 
 function charge(orderId: string, txid: string, amountCents: number, status: RemoteStatus): PixCharge {
   return {
@@ -24,7 +24,7 @@ function charge(orderId: string, txid: string, amountCents: number, status: Remo
   };
 }
 
-async function scenario(statuses: RemoteStatus[], options: { concurrent?: number; delayMs?: number } = {}) {
+async function scenario(statuses: RemoteStatus[], options: { concurrent?: number; delayMs?: number; budgetMs?: number; directReuse?: boolean } = {}) {
   const storePackage = await prisma.storePackage.findFirstOrThrow({ where: { code: "royal_coin_1600", isActive: true } });
   const email = `pix-stale-${randomUUID()}@example.test`;
   const user = await prisma.user.create({ data: {
@@ -32,6 +32,7 @@ async function scenario(statuses: RemoteStatus[], options: { concurrent?: number
     status: "active", emailVerifiedAt: new Date()
   } });
   const historical = new Map<string, { status: RemoteStatus; txid: string }>();
+  const service = options.budgetMs === undefined ? ordersService : new OrdersService(options.budgetMs);
   const historicalIds: string[] = [];
   for (const [index, status] of statuses.entries()) {
     const order = await prisma.order.create({ data: {
@@ -54,6 +55,7 @@ async function scenario(statuses: RemoteStatus[], options: { concurrent?: number
 
   let inflight = 0;
   let maxInflight = 0;
+  const observedTimeouts: number[] = [];
   let timeoutFetchCalls = 0;
   const timeoutClient = new WooviHttpClient(
     { appId: "test-only", baseUrl: "https://api.woovi.com", timeoutMs: 1000 },
@@ -72,8 +74,9 @@ async function scenario(statuses: RemoteStatus[], options: { concurrent?: number
     historical.set(input.orderId, { status: "pending", txid });
     return charge(input.orderId, txid, input.amountCents, "pending");
   });
-  const queried = mock.method(wooviPixService, "getPixCharge", async ({ providerPaymentId }: { providerPaymentId?: string | null }) => {
+  const queried = mock.method(wooviPixService, "getPixCharge", async ({ providerPaymentId, timeoutMs }: { providerPaymentId?: string | null; timeoutMs?: number }) => {
     const id = providerPaymentId!;
+    if (timeoutMs !== undefined) observedTimeouts.push(timeoutMs);
     const old = historical.get(id);
     inflight++;
     maxInflight = Math.max(maxInflight, inflight);
@@ -82,22 +85,27 @@ async function scenario(statuses: RemoteStatus[], options: { concurrent?: number
       if (old?.status === "timeout") {
         return timeoutClient.request<PixCharge>(`api/v1/charge/${id}`, { retrySafe: true });
       }
+      if (old?.status === "hang") return new Promise<PixCharge>(() => {});
       return charge(id, old?.txid ?? "new", storePackage.priceCents, old?.status ?? "pending");
     } finally { inflight--; }
   });
-  const approved = mock.method(ordersService, "approvePaymentFromVerifiedWebhook", async (input: { paymentId: string }) => {
+  const approved = mock.method(service, "approvePaymentFromVerifiedWebhook", async (input: { paymentId: string }) => {
     const payment = await prisma.payment.update({ where: { id: input.paymentId }, data: { status: "approved", approvedAt: new Date() } });
     await prisma.order.update({ where: { id: payment.orderId }, data: { status: "paid", paidAt: new Date() } });
     return { alreadyApproved: false };
   });
-  const run = () => ordersService.createOrder({ packageCode: storePackage.code }, {}, `pix-stale:${randomUUID()}`);
+  const run = () => options.directReuse
+    ? (service as unknown as { reuseExistingPixCharge: (
+      userId: string, selectedPackage: { code: string; priceCents: number; currency: string }, requestInfo: object
+    ) => Promise<any> }).reuseExistingPixCharge(user.id, storePackage, {})
+    : service.createOrder({ packageCode: storePackage.code }, {}, `pix-stale:${randomUUID()}`);
   try {
     const startedAt = Date.now();
     const results = await Promise.allSettled(Array.from({ length: options.concurrent ?? 1 }, run));
     const elapsedMs = Date.now() - startedAt;
     const refreshed = await prisma.order.findMany({ where: { userId: user.id }, include: { payment: true } });
     return { results, refreshed, historicalIds, createdCount: created.mock.callCount(),
-      queriedCount: queried.mock.callCount(), maxInflight, elapsedMs, timeoutFetchCalls };
+      queriedCount: queried.mock.callCount(), maxInflight, elapsedMs, timeoutFetchCalls, observedTimeouts };
   } finally {
     approved.mock.restore(); queried.mock.restore(); created.mock.restore();
     enabled.mock.restore(); verified.mock.restore(); auth.mock.restore();
@@ -165,6 +173,20 @@ test("erro em um candidato não impede encerrar outro EXPIRED já confirmado no 
   assert.equal(result.results[0]?.status, "rejected");
   assert.equal(result.createdCount, 0);
   assert.equal(result.refreshed.filter(order => order.status === "expired" && order.payment?.status === "expired").length, 2);
+});
+
+test("prazo curto encerra a espera do lote em andamento sem criar Pix", async () => {
+  const budgetMs = 400;
+  const result = await scenario(["hang", "hang", "expired"], { budgetMs, delayMs: 50, directReuse: true });
+  assert.equal(result.results[0]?.status, "rejected");
+  if (result.results[0]?.status === "rejected") {
+    assert.equal((result.results[0].reason as AppError).code, "PIX_STATUS_UNAVAILABLE");
+  }
+  assert.equal(result.createdCount, 0);
+  assert.equal(result.queriedCount, 3);
+  assert.equal(result.refreshed.filter(order => order.status === "expired" && order.payment?.status === "expired").length, 1);
+  assert.ok(result.observedTimeouts[1]! < result.observedTimeouts[0]!);
+  assert.ok(result.elapsedMs < budgetMs + 250, `elapsed: ${result.elapsedMs}ms`);
 });
 
 test("oito consultas lentas permanecem abaixo do timeout HTTP de 35 segundos", async () => {

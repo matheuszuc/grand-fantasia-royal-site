@@ -49,7 +49,8 @@ export async function autoReconcileWooviOrder(
   order: Order & { payment: Payment | null },
   source: "user_status_poll" | "woovi_reconciliation_cron",
   approve: ApproveFn,
-  requestId?: string
+  requestId?: string,
+  timeoutMs?: number
 ): Promise<AutoReconcileOutcome> {
   const payment = order.payment;
   if (!payment || payment.orderId !== order.id) return { kind: "skipped", reason: "no_payment" };
@@ -61,7 +62,7 @@ export async function autoReconcileWooviOrder(
 
   let charge: PixCharge;
   try {
-    charge = await provider.getPixCharge({ providerPaymentId: payment.providerPaymentId, txid: payment.providerTxid });
+    charge = await provider.getPixCharge({ providerPaymentId: payment.providerPaymentId, txid: payment.providerTxid, timeoutMs });
   } catch {
     // Timeout, 429, 5xx, 404: nunca e prova de pagamento nem de nao-pagamento.
     return { kind: "provider_failure" };

@@ -21,9 +21,14 @@ export class WooviHttpClient {
     private readonly fetchFn: FetchFn = fetch
   ) {}
 
-  async request<T>(path: string, init: { method?: string; body?: unknown; retrySafe?: boolean } = {}): Promise<T> {
+  async request<T>(path: string, init: { method?: string; body?: unknown; retrySafe?: boolean; timeoutMs?: number } = {}): Promise<T> {
     const method = init.method ?? "GET";
+    const deadline = init.timeoutMs === undefined ? null : Date.now() + Math.max(0, init.timeoutMs);
     const execute = async (): Promise<T> => {
+      const remainingMs = deadline === null ? this.config.timeoutMs : Math.min(this.config.timeoutMs, deadline - Date.now());
+      if (remainingMs <= 0) {
+        throw new AppError(503, "WOOVI_TIMEOUT", "Tempo para consultar a cobranca Pix esgotado.");
+      }
       const body = init.body === undefined ? undefined : JSON.stringify(init.body);
       let response: Response;
 
@@ -36,7 +41,7 @@ export class WooviHttpClient {
             ...(body ? { "Content-Type": "application/json" } : {})
           },
           body,
-          signal: createExternalRequestSignal(this.config.timeoutMs)
+          signal: createExternalRequestSignal(remainingMs)
         });
       } catch (error) {
         return providerError(error);
@@ -71,6 +76,7 @@ export class WooviHttpClient {
     } catch (error) {
       const retryable = error instanceof AppError && ["WOOVI_TIMEOUT", "WOOVI_RATE_LIMITED", "PAYMENT_PROVIDER_UNAVAILABLE"].includes(error.code);
       if (!init.retrySafe || !retryable) throw error;
+      if (deadline !== null && deadline - Date.now() <= 150) throw error;
       await new Promise((resolve) => setTimeout(resolve, 150));
       return execute();
     }
