@@ -182,3 +182,37 @@ test("client-errors: exige JSON e, fora de dev, origem permitida", async () => {
     resetRateLimitsForTests();
   }
 });
+
+test("client-errors: atras do Nginx local o rate limit usa o IP real (XFF), nao 127.0.0.1", async () => {
+  resetRateLimitsForTests();
+  const app = await buildApp();
+  await app.ready();
+  const send = (remoteAddress: string, forwardedFor?: string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/client-errors",
+      remoteAddress,
+      headers: {
+        "content-type": "application/json",
+        origin: "https://gfroyal.com",
+        ...(forwardedFor ? { "x-forwarded-for": forwardedFor } : {})
+      },
+      payload: validPayload
+    });
+  try {
+    for (let index = 0; index < CLIENT_ERROR_RATE_LIMIT_MAX; index += 1) {
+      assert.equal((await send("127.0.0.1", "198.51.100.42")).statusCode, 204);
+    }
+    assert.equal((await send("127.0.0.1", "198.51.100.42")).statusCode, 429);
+    // Outro jogador atras do mesmo proxy local tem cota propria.
+    assert.equal((await send("::1", "198.51.100.43")).statusCode, 204);
+    // Par nao confiavel nao escapa do limite forjando XFF.
+    for (let index = 0; index < CLIENT_ERROR_RATE_LIMIT_MAX; index += 1) {
+      await send("203.0.113.77", `198.51.100.${100 + index}`);
+    }
+    assert.equal((await send("203.0.113.77", "198.51.100.200")).statusCode, 429);
+  } finally {
+    await app.close();
+    resetRateLimitsForTests();
+  }
+});
