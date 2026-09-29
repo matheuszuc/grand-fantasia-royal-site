@@ -23,7 +23,7 @@ export type Translations = {
     newPassword: string; confirmPassword: string; confirmNewPassword: string
     passwordPlaceholder: string; newPasswordPlaceholder: string
     confirmNewPasswordPlaceholder: string
-    recaptchaRequired: string
+    recaptchaRequired: string; recaptchaLoadFailed: string; recaptchaRetry: string
     passwordRequirements: string; passwordRuleMin: string; passwordRuleUpper: string
     passwordRuleLower: string; passwordRuleNumber: string; passwordRuleSpecial: string
   }
@@ -328,6 +328,8 @@ const ptBR: Translations = {
     newPasswordPlaceholder: 'Nova senha',
     confirmNewPasswordPlaceholder: 'Repita a nova senha',
     recaptchaRequired: 'Confirme o reCAPTCHA antes de continuar.',
+    recaptchaLoadFailed: 'Não foi possível verificar, recarregue a página e tente novamente.',
+    recaptchaRetry: 'Tentar novamente',
     passwordRequirements: 'Requisitos da senha',
     passwordRuleMin: 'Entre 10 e 20 caracteres',
     passwordRuleUpper: 'Pelo menos uma letra maiúscula (A-Z)',
