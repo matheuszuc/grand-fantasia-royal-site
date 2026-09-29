@@ -13,6 +13,7 @@ import {
   adminBattlePassRoutes
 } from "./modules/battle-pass/admin-battle-pass.routes.js";
 import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
+import { clientErrorsRoutes } from "./modules/client-errors/client-errors.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordContentPublicRoutes, discordContentWebhookRoutes } from "./modules/discord-content/discord-content.routes.js";
@@ -131,6 +132,9 @@ export async function buildApp() {
   });
   await app.register(codexRoutes, {
     prefix: "/api/codex"
+  });
+  await app.register(clientErrorsRoutes, {
+    prefix: "/api/client-errors"
   });
   await app.register(adminRankingRoutes, {
     prefix: "/api/admin/ranking"

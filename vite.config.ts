@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -30,6 +31,20 @@ function iconsNotFoundPlugin(): Plugin {
   }
 }
 
+// Identifica o build nos reportes de erro do cliente. Sem git (ex.: tarball),
+// cai para VITE_BUILD_VERSION ou fica indefinido.
+function resolveBuildVersion() {
+  if (process.env.VITE_BUILD_VERSION) return process.env.VITE_BUILD_VERSION.slice(0, 40)
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return undefined
+  }
+}
+
 export default defineConfig({
   plugins: [react(), iconsNotFoundPlugin()],
+  define: {
+    __BUILD_VERSION__: JSON.stringify(resolveBuildVersion() ?? null),
+  },
 })

@@ -57,7 +57,8 @@ test('double clicks are synchronously locked until the request finishes', async 
 test('v2 expiration, errors and explicit reset clear the submitted token', async () => {
   const widget = await read('src/components/auth/RecaptchaV2.tsx')
   assert.match(widget, /'expired-callback': \(\) => onChange\(undefined\)/)
-  assert.match(widget, /'error-callback': \(\) => onChange\(undefined\)/)
+  assert.match(widget, /'error-callback': \(\) => fail\(\)/)
+  assert.match(functionBody(widget, 'const fail = useCallback', 'useImperativeHandle'), /onChangeRef\.current\(undefined\)/)
   const reset = functionBody(widget, 'reset: () => {', 'useEffect(() => {')
   assert.match(reset, /onChange\(undefined\)/)
   assert.doesNotMatch(widget, /cachedToken|tokenPromise/)

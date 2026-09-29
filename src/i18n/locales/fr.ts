@@ -69,6 +69,8 @@ const fr: Translations = {
     newPasswordPlaceholder: 'Nouveau mot de passe',
     confirmNewPasswordPlaceholder: 'Répétez le nouveau mot de passe',
     recaptchaRequired: 'Veuillez compléter le reCAPTCHA avant de continuer.',
+    recaptchaLoadFailed: 'Vérification impossible. Rechargez la page et réessayez.',
+    recaptchaRetry: 'Réessayer',
     passwordRequirements: 'Exigences du mot de passe',
     passwordRuleMin: 'Entre 10 et 20 caractères',
     passwordRuleUpper: 'Au moins une lettre majuscule (A-Z)',
