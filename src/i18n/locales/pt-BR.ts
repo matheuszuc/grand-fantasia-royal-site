@@ -24,8 +24,8 @@ export type Translations = {
     passwordPlaceholder: string; newPasswordPlaceholder: string
     confirmNewPasswordPlaceholder: string
     recaptchaRequired: string; recaptchaLoadFailed: string; recaptchaRetry: string
-    passwordRequirements: string; passwordRuleMin: string; passwordRuleUpper: string
-    passwordRuleLower: string; passwordRuleNumber: string; passwordRuleSpecial: string
+    passwordRequirements: string; passwordRuleMin: string; passwordRuleLetter: string
+    passwordRuleNumber: string; passwordRuleSpecial: string
   }
   login: {
     title: string; subtitle: string; forgotPassword: string
@@ -331,11 +331,10 @@ const ptBR: Translations = {
     recaptchaLoadFailed: 'Não foi possível verificar, recarregue a página e tente novamente.',
     recaptchaRetry: 'Tentar novamente',
     passwordRequirements: 'Requisitos da senha',
-    passwordRuleMin: 'Entre 10 e 20 caracteres',
-    passwordRuleUpper: 'Pelo menos uma letra maiúscula (A-Z)',
-    passwordRuleLower: 'Pelo menos uma letra minúscula (a-z)',
+    passwordRuleMin: 'Entre 8 e 20 caracteres',
+    passwordRuleLetter: 'Pelo menos uma letra (a-z ou A-Z)',
     passwordRuleNumber: 'Pelo menos um número (0-9)',
-    passwordRuleSpecial: 'Pelo menos um caractere especial (@ ou !); outros símbolos não são permitidos',
+    passwordRuleSpecial: 'Símbolo opcional: se usar, apenas @ ou !',
   },
 
   login: {
@@ -984,7 +983,7 @@ const ptBR: Translations = {
     emailRequired: 'E-mail obrigatório.',
     emailInvalid: 'Digite um e-mail válido.',
     passwordRequired: 'Senha obrigatória.',
-    passwordStrength: 'A senha deve ter entre 10 e 20 caracteres, com letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos.',
+    passwordStrength: 'A senha deve ter entre 8 e 20 caracteres, com pelo menos uma letra e um número. Símbolo é opcional (apenas @ ou !).',
     passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
     username: 'Nome de usuário deve ter de 3 a 20 caracteres e conter apenas letras sem acento e números.',
   },

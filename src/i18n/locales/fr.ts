@@ -72,11 +72,10 @@ const fr: Translations = {
     recaptchaLoadFailed: 'Vérification impossible. Rechargez la page et réessayez.',
     recaptchaRetry: 'Réessayer',
     passwordRequirements: 'Exigences du mot de passe',
-    passwordRuleMin: 'Entre 10 et 20 caractères',
-    passwordRuleUpper: 'Au moins une lettre majuscule (A-Z)',
-    passwordRuleLower: 'Au moins une lettre minuscule (a-z)',
+    passwordRuleMin: 'Entre 8 et 20 caractères',
+    passwordRuleLetter: 'Au moins une lettre (a-z ou A-Z)',
     passwordRuleNumber: 'Au moins un chiffre (0-9)',
-    passwordRuleSpecial: 'Au moins un caractère spécial (@ ou !) ; aucun autre symbole autorisé',
+    passwordRuleSpecial: 'Symbole facultatif : si utilisé, uniquement @ ou !',
   },
 
   login: {
@@ -740,7 +739,7 @@ const fr: Translations = {
     emailRequired: "L'e-mail est obligatoire.",
     emailInvalid: 'Entrez un e-mail valide.',
     passwordRequired: 'Le mot de passe est obligatoire.',
-    passwordStrength: 'Le mot de passe doit contenir entre 10 et 20 caractères, avec une majuscule, une minuscule, un chiffre et @ ou !. Aucun autre symbole n’est autorisé.',
+    passwordStrength: 'Le mot de passe doit contenir entre 8 et 20 caractères, avec au moins une lettre et un chiffre. Le symbole est facultatif (uniquement @ ou !).',
     passwordConfirmation: 'La confirmation du mot de passe doit correspondre au mot de passe.',
     username: "Le nom d'utilisateur doit comporter entre 3 et 20 caractères et contenir uniquement des lettres sans accent et des chiffres.",
   },

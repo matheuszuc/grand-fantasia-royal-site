@@ -46,10 +46,9 @@ export default function ResetPassword() {
   const passwordStatus = getPasswordRuleStatus(watch('password') ?? '')
   const passwordRules = [
     { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
-    { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
-    { label: t.auth.passwordRuleLower, met: passwordStatus.lowercase },
+    { label: t.auth.passwordRuleLetter, met: passwordStatus.letter },
     { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
-    { label: t.auth.passwordRuleSpecial, met: passwordStatus.special },
+    { label: t.auth.passwordRuleSpecial, met: passwordStatus.allowedSymbols },
   ]
 
   async function onSubmit(values: ResetPasswordFormValues) {
