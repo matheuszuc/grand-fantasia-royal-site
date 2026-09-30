@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthCard from '../components/auth/AuthCard'
 import AuthHeader from '../components/auth/AuthHeader'
 import FormError from '../components/auth/FormError'
 import PasswordRequirements from '../components/auth/PasswordRequirements'
 import PublicLayout from '../components/layout/PublicLayout'
 import Alert from '../components/ui/Alert'
+import Button from '../components/ui/Button'
 import LoadingButton from '../components/ui/LoadingButton'
 import PasswordInput from '../components/ui/PasswordInput'
 import { resetPasswordSchema } from '../features/auth/schemas/resetPasswordSchema'
@@ -17,8 +18,12 @@ import type { ResetPasswordFormValues } from '../features/auth/types/authTypes'
 import { useTranslation, type Translations } from '../i18n'
 import { ApiError } from '../services/api'
 
+export const RESET_SUCCESS_REDIRECT_MS = 5000
+
 function getResetPasswordErrorMessage(error: unknown, t: Translations) {
   if (error instanceof ApiError) {
+    if (error.code === 'PASSWORD_RESET_TOKEN_ALREADY_USED') return t.resetPassword.alreadyUsed
+    if (error.code === 'PASSWORD_RESET_TOKEN_EXPIRED') return t.resetPassword.expired
     if (error.code === 'INVALID_OR_EXPIRED_TOKEN') return t.resetPassword.invalidToken
     if (error.code === 'PASSWORD_FORMAT_INVALID') return t.resetPassword.passwordInvalid
   }
@@ -28,9 +33,18 @@ function getResetPasswordErrorMessage(error: unknown, t: Translations) {
 export default function ResetPassword() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
-  const [message, setMessage] = useState<string>()
+  const navigate = useNavigate()
+  const [status, setStatus] = useState<'idle' | 'success' | 'linkUsed'>('idle')
   const [errorMessage, setErrorMessage] = useState<string>()
+  const submittingRef = useRef(false)
   const token = searchParams.get('token')
+  const isLocked = status !== 'idle'
+
+  useEffect(() => {
+    if (status !== 'success') return
+    const timer = window.setTimeout(() => navigate('/login', { replace: true }), RESET_SUCCESS_REDIRECT_MS)
+    return () => window.clearTimeout(timer)
+  }, [navigate, status])
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -52,7 +66,8 @@ export default function ResetPassword() {
   ]
 
   async function onSubmit(values: ResetPasswordFormValues) {
-    setMessage(undefined)
+    // Evita duplo envio: o link e de uso unico.
+    if (submittingRef.current || isLocked) return
     setErrorMessage(undefined)
 
     if (!token) {
@@ -60,11 +75,15 @@ export default function ResetPassword() {
       return
     }
 
+    submittingRef.current = true
     try {
-      const result = await authApi.resetPassword(token, values.password)
-      setMessage(result.message)
+      await authApi.resetPassword(token, values.password)
+      setStatus('success')
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'PASSWORD_RESET_TOKEN_ALREADY_USED') setStatus('linkUsed')
       setErrorMessage(getResetPasswordErrorMessage(error, t))
+    } finally {
+      submittingRef.current = false
     }
   }
 
@@ -77,9 +96,28 @@ export default function ResetPassword() {
             subtitle={t.resetPassword.subtitle}
           />
 
+          {isLocked ? (
+            <div className="space-y-5" data-testid="reset-password-done">
+              {status === 'success' ? (
+                <>
+                  <Alert tone="success">{t.resetPassword.success}</Alert>
+                  <p className="text-center text-sm text-white/75" role="status">{t.resetPassword.redirecting}</p>
+                </>
+              ) : (
+                <Alert tone="error">{errorMessage}</Alert>
+              )}
+              <Button fullWidth onClick={() => navigate('/login', { replace: true })} type="button">
+                {t.resetPassword.goToLogin}
+              </Button>
+              {status === 'linkUsed' && (
+                <p className="text-center text-sm text-white/75">
+                  <Link className="font-bold text-white hover:text-cyan-100" to="/forgot-password">{t.resetPassword.requestNewLink}</Link>
+                </p>
+              )}
+            </div>
+          ) : (
           <form className="space-y-5" onSubmit={handleSubmit(onSubmit)} noValidate>
             {!token && <Alert tone="error">{t.resetPassword.invalidToken}</Alert>}
-            {message && <Alert tone="success">{message}</Alert>}
             {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
 
             <div>
@@ -115,7 +153,7 @@ export default function ResetPassword() {
 
             <LoadingButton
               className="w-full"
-              disabled={!token}
+              disabled={!token || isSubmitting}
               isLoading={isSubmitting}
               loadingText={t.resetPassword.submitting}
               type="submit"
@@ -129,6 +167,7 @@ export default function ResetPassword() {
               </Link>
             </p>
           </form>
+          )}
         </AuthCard>
       </main>
     </PublicLayout>

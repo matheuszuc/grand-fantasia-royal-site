@@ -194,9 +194,15 @@ const enUS: Translations = {
     submit: 'Reset password',
     submitting: 'Resetting...',
     backToLogin: 'Back to login',
-    invalidToken: 'Invalid or expired token.',
+    invalidToken: 'Invalid reset link. Please request a new one.',
     passwordInvalid: 'Password does not meet the security requirements.',
     genericError: 'We could not reset your password. Please try again.',
+    expired: 'This link has expired. Please request a new reset link.',
+    alreadyUsed: 'This link has already been used. Your password was already changed; sign in or request a new link.',
+    success: 'Password changed successfully. Use your new password on the website and in the game.',
+    goToLogin: 'Go to login',
+    redirecting: 'You will be taken to the login page in a few seconds.',
+    requestNewLink: 'Request a new link',
   },
 
   panel: {
