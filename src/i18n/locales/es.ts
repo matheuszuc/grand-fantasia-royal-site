@@ -194,9 +194,15 @@ const es: Translations = {
     submit: 'Restablecer contraseña',
     submitting: 'Restableciendo...',
     backToLogin: 'Volver al inicio de sesión',
-    invalidToken: 'Token inválido o expirado.',
+    invalidToken: 'Enlace de restablecimiento inválido. Solicita uno nuevo.',
     passwordInvalid: 'La contraseña no cumple los requisitos de seguridad.',
     genericError: 'No pudimos restablecer tu contraseña. Inténtalo de nuevo.',
+    expired: 'Este enlace ha caducado. Solicita un nuevo enlace de restablecimiento.',
+    alreadyUsed: 'Este enlace ya fue utilizado. Tu contraseña ya fue cambiada; inicia sesión o solicita un nuevo enlace.',
+    success: 'Contraseña cambiada con éxito. Usa la nueva contraseña en el sitio y en el juego.',
+    goToLogin: 'Ir al inicio de sesión',
+    redirecting: 'Serás llevado al inicio de sesión en unos segundos.',
+    requestNewLink: 'Solicitar un nuevo enlace',
   },
 
   panel: {

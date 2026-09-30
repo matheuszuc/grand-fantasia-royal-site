@@ -118,6 +118,54 @@ const invalidOrExpiredTokenError = new AppError(
   "Token inválido ou expirado."
 );
 
+const resetTokenAlreadyUsedError = new AppError(
+  400,
+  "PASSWORD_RESET_TOKEN_ALREADY_USED",
+  "Este link já foi utilizado. Sua senha já foi alterada; faça login ou solicite um novo link."
+);
+
+const resetTokenExpiredError = new AppError(
+  400,
+  "PASSWORD_RESET_TOKEN_EXPIRED",
+  "Este link expirou. Solicite um novo link de redefinição."
+);
+
+class PasswordResetClaimLostError extends AppError {
+  constructor() {
+    super(400, "INVALID_OR_EXPIRED_TOKEN", "Token inválido ou expirado.");
+  }
+}
+
+export type PasswordResetFailureReason =
+  | "INVALID"
+  | "BLOCKED_USER"
+  | "ALREADY_USED"
+  | "SUPERSEDED"
+  | "EXPIRED"
+  | "POLICY";
+
+// Um token so e marcado como usado quando ele mesmo redefine a senha, quando a senha
+// e trocada/redefinida por outro caminho, ou quando um novo link e solicitado. Neste
+// ultimo caso o novo token nasce com createdAt === usedAt do antigo, e a resposta
+// continua generica (o jogador nao alterou a senha).
+export function classifyPasswordResetFailure(
+  token: { usedAt: Date | null; expiresAt: Date; userBlocked: boolean } | null,
+  now: Date,
+  supersededByNewRequest: boolean
+): PasswordResetFailureReason | null {
+  if (!token) return "INVALID";
+  if (token.userBlocked) return "BLOCKED_USER";
+  if (token.usedAt) return supersededByNewRequest ? "SUPERSEDED" : "ALREADY_USED";
+  if (token.expiresAt <= now) return "EXPIRED";
+  return null;
+}
+
+function passwordResetFailureError(reason: PasswordResetFailureReason) {
+  if (reason === "ALREADY_USED") return resetTokenAlreadyUsedError;
+  if (reason === "EXPIRED") return resetTokenExpiredError;
+  return invalidOrExpiredTokenError;
+}
+
 const invalidVerificationCodeError = new AppError(
   400,
   "INVALID_OR_EXPIRED_TOKEN",
@@ -733,7 +781,26 @@ export class AuthService {
   }
 
   async resetPassword(input: unknown, requestInfo: RequestInfo): Promise<SuccessResponse> {
-    const parsedInput = resetPasswordSchema.parse(input) satisfies ResetPasswordInput;
+    const recordFailure = (reason: PasswordResetFailureReason, userId: string | null, code: string) =>
+      securityEventsService.record({
+        userId,
+        eventType: "PASSWORD_RESET_FAILED",
+        ip: requestInfo.ip,
+        userAgent: requestInfo.userAgent,
+        metadata: { code, reasonCode: reason }
+      });
+
+    const parsed = resetPasswordSchema.safeParse(input);
+    if (!parsed.success) {
+      const passwordIssue = parsed.error.issues.some((issue) => issue.path[0] === "password");
+      await recordFailure(
+        passwordIssue ? "POLICY" : "INVALID",
+        null,
+        passwordIssue ? "PASSWORD_FORMAT_INVALID" : "BAD_REQUEST"
+      );
+      throw parsed.error;
+    }
+    const parsedInput = parsed.data satisfies ResetPasswordInput;
     const tokenHash = tokenService.hashToken(parsedInput.token);
     const resetToken = await prisma.passwordResetToken.findUnique({
       where: {
@@ -744,44 +811,64 @@ export class AuthService {
       }
     });
 
-    if (
-      !resetToken ||
-      resetToken.usedAt ||
-      resetToken.expiresAt <= new Date() ||
-      isBlockedUserStatus(resetToken.user.status)
-    ) {
-      await securityEventsService.record({
-        userId: resetToken?.userId ?? null,
-        eventType: "PASSWORD_RESET_FAILED",
-        ip: requestInfo.ip,
-        userAgent: requestInfo.userAgent
-      });
-      throw invalidOrExpiredTokenError;
+    const classify = async (token: typeof resetToken, now: Date) => {
+      const superseded = token?.usedAt
+        ? (await prisma.passwordResetToken.count({
+            where: {
+              userId: token.userId,
+              id: { not: token.id },
+              createdAt: { gte: new Date(token.usedAt.getTime() - 2_000), lte: new Date(token.usedAt.getTime() + 2_000) }
+            }
+          })) > 0
+        : false;
+      return classifyPasswordResetFailure(
+        token && { usedAt: token.usedAt, expiresAt: token.expiresAt, userBlocked: isBlockedUserStatus(token.user.status) },
+        now,
+        superseded
+      );
+    };
+
+    const failure = await classify(resetToken, new Date());
+    if (failure || !resetToken) {
+      const reason = failure ?? "INVALID";
+      const error = passwordResetFailureError(reason);
+      await recordFailure(reason, resetToken?.userId ?? null, error.code);
+      throw error;
     }
 
-    await passwordSynchronizationService.synchronize({
-      userId: resetToken.userId,
-      newPassword: parsedInput.password,
-      source: "SITE_RESET",
-      requestInfo,
-      siteMutation: async (tx, { now }) => {
-        const claimed = await tx.passwordResetToken.updateMany({
-          where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
-          data: { usedAt: now }
-        });
-        if (claimed.count !== 1) throw invalidOrExpiredTokenError;
-
-        await tx.passwordResetToken.updateMany({
-          where: { userId: resetToken.userId, id: { not: resetToken.id }, usedAt: null },
-          data: { usedAt: now }
-        });
-        const revoked = await tx.session.updateMany({
-          where: { userId: resetToken.userId, revokedAt: null },
-          data: { revokedAt: now, revokedReason: "password_reset" }
-        });
-        return { revokedSessions: revoked.count };
-      }
-    });
+    try {
+      await passwordSynchronizationService.synchronize({
+        userId: resetToken.userId,
+        newPassword: parsedInput.password,
+        source: "SITE_RESET",
+        requestInfo,
+        siteMutation: async (tx, { now }) => {
+          const claimed = await tx.passwordResetToken.updateMany({
+            where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
+            data: { usedAt: now }
+          });
+          // Envio concorrente (duplo clique): outro request consumiu o token primeiro.
+          if (claimed.count !== 1) throw new PasswordResetClaimLostError();
+  
+          await tx.passwordResetToken.updateMany({
+            where: { userId: resetToken.userId, id: { not: resetToken.id }, usedAt: null },
+            data: { usedAt: now }
+          });
+          const revoked = await tx.session.updateMany({
+            where: { userId: resetToken.userId, revokedAt: null },
+            data: { revokedAt: now, revokedReason: "password_reset" }
+          });
+          return { revokedSessions: revoked.count };
+        }
+      });
+    } catch (error) {
+      if (!(error instanceof PasswordResetClaimLostError)) throw error;
+      const current = await prisma.passwordResetToken.findUnique({ where: { id: resetToken.id }, include: { user: true } });
+      const reason = (await classify(current, new Date())) ?? "ALREADY_USED";
+      const publicError = passwordResetFailureError(reason);
+      await recordFailure(reason, resetToken.userId, publicError.code);
+      throw publicError;
+    }
 
     return {
       success: true,
@@ -1249,6 +1336,7 @@ export class AuthService {
           userId,
           tokenHash,
           requestedIpHash: tokenService.hashOptionalValue(requestInfo.ip),
+          createdAt: now,
           expiresAt: addMinutes(now, env.PASSWORD_RESET_TOKEN_TTL_MINUTES)
         }
       })

@@ -73,6 +73,8 @@ export type Translations = {
     confirmLabel: string; confirmPlaceholder: string; submit: string
     submitting: string; backToLogin: string; invalidToken: string
     passwordInvalid: string; genericError: string
+    expired: string; alreadyUsed: string; success: string; goToLogin: string
+    redirecting: string; requestNewLink: string
   }
   panel: {
     validating: string; playerArea: string; userPanel: string; logout: string
@@ -453,9 +455,15 @@ const ptBR: Translations = {
     submit: 'Redefinir senha',
     submitting: 'Redefinindo...',
     backToLogin: 'Voltar ao login',
-    invalidToken: 'Token inválido ou expirado.',
+    invalidToken: 'Link de redefinição inválido. Solicite um novo link.',
     passwordInvalid: 'A senha não atende aos requisitos de segurança.',
     genericError: 'Não foi possível redefinir sua senha. Tente novamente.',
+    expired: 'Este link expirou. Solicite um novo link de redefinição.',
+    alreadyUsed: 'Este link já foi utilizado. Sua senha já foi alterada; faça login ou solicite um novo link.',
+    success: 'Senha alterada com sucesso. Use a nova senha no site e no jogo.',
+    goToLogin: 'Ir para o login',
+    redirecting: 'Você será levado ao login em alguns segundos.',
+    requestNewLink: 'Solicitar novo link',
   },
 
   panel: {

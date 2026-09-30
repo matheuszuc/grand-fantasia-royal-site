@@ -194,9 +194,15 @@ const fr: Translations = {
     submit: 'Réinitialiser le mot de passe',
     submitting: 'Réinitialisation...',
     backToLogin: 'Retour à la connexion',
-    invalidToken: 'Token invalide ou expiré.',
+    invalidToken: 'Lien de réinitialisation invalide. Demandez-en un nouveau.',
     passwordInvalid: 'Le mot de passe ne respecte pas les exigences de sécurité.',
     genericError: 'Impossible de réinitialiser votre mot de passe. Veuillez réessayer.',
+    expired: 'Ce lien a expiré. Demandez un nouveau lien de réinitialisation.',
+    alreadyUsed: 'Ce lien a déjà été utilisé. Votre mot de passe a déjà été modifié ; connectez-vous ou demandez un nouveau lien.',
+    success: 'Mot de passe modifié avec succès. Utilisez le nouveau mot de passe sur le site et dans le jeu.',
+    goToLogin: 'Aller à la connexion',
+    redirecting: 'Vous serez redirigé vers la connexion dans quelques secondes.',
+    requestNewLink: 'Demander un nouveau lien',
   },
 
   panel: {
