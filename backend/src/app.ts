@@ -18,6 +18,7 @@ import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordContentPublicRoutes, discordContentWebhookRoutes } from "./modules/discord-content/discord-content.routes.js";
 import { adminDiscordRoutes } from "./modules/integrations/admin-discord.routes.js";
+import { lifeAdminUsersRoutes } from "./modules/admin/life-admin-users.routes.js";
 import { discordIntegrationRoutes } from "./modules/integrations/discord.routes.js";
 import { adminInvitationRoutes, invitationRoutes } from "./modules/invitations/invitations.routes.js";
 import {
@@ -168,6 +169,9 @@ export async function buildApp() {
   });
   await app.register(lifeAdminFinanceRoutes, {
     prefix: "/internal/life-admin/finance"
+  });
+  await app.register(lifeAdminUsersRoutes, {
+    prefix: "/internal/life-admin/users"
   });
   await app.register(ordersRoutes, {
     prefix: "/orders"

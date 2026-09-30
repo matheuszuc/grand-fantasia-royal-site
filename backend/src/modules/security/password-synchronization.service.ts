@@ -44,6 +44,7 @@ async function releaseExpiredReservation(tx: Prisma.TransactionClient, gameLogin
 export type PasswordSynchronizationSource =
   | "SITE_CHANGE"
   | "SITE_RESET"
+  | "ADMIN_RESET"
   | "REGISTER";
 
 export type PasswordSynchronizationRequestInfo = {
