@@ -14,6 +14,7 @@ import {
 } from "./modules/battle-pass/admin-battle-pass.routes.js";
 import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
 import { clientErrorsRoutes } from "./modules/client-errors/client-errors.routes.js";
+import { alchemyRoutes } from "./modules/alchemy/alchemy.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
 import { dailyLoginRoutes } from "./modules/daily-login/daily-login.routes.js";
 import { discordContentPublicRoutes, discordContentWebhookRoutes } from "./modules/discord-content/discord-content.routes.js";
@@ -131,6 +132,7 @@ export async function buildApp() {
   await app.register(rankingRoutes, {
     prefix: "/api/ranking"
   });
+  await app.register(alchemyRoutes, { prefix: "/api/alchemy" });
   await app.register(codexRoutes, {
     prefix: "/api/codex"
   });

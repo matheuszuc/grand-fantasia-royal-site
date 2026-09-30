@@ -81,7 +81,7 @@ export type Translations = {
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; charges: string; rewards: string; dailyLogin: string
-      battlePass: string; integrations: string; news: string; wiki: string; support: string
+      battlePass: string; integrations: string; news: string; wiki: string; support: string; alchemy: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -253,6 +253,7 @@ export type Translations = {
     rankingCards: Array<{ eyebrow: string; title: string; text: string }>
     communityEyebrow: string; communityTitle: string; communityText: string
   }
+  alchemy: Record<'navLabel' | 'title' | 'subtitle' | 'intro' | 'searchLabel' | 'searchPlaceholder' | 'searchHint' | 'searchEmpty' | 'searchError' | 'searching' | 'pickHint' | 'selectedItem' | 'cancelSelection' | 'round' | 'slot' | 'emptySlot' | 'quantity' | 'quantityInvalid' | 'changeItem' | 'clearSlot' | 'clearRound' | 'clearAll' | 'clearAllConfirm' | 'progress' | 'missing' | 'saveTxt' | 'saving' | 'saved' | 'saveCancelled' | 'draftSaved' | 'draftUnavailable' | 'dragHint' | 'txtTitle' | 'txtDate' | 'txtRound' | 'txtSlot', string>
   validation: {
     emailRequired: string; emailInvalid: string; passwordRequired: string
     passwordStrength: string; passwordConfirmation: string; username: string
@@ -480,6 +481,7 @@ const ptBR: Translations = {
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
       battlePass: 'Passe de Batalha',
+      alchemy: 'Alquimia',
       integrations: 'Integracoes',
       news: 'Noticias',
       wiki: 'Wiki Royal',
@@ -986,6 +988,44 @@ const ptBR: Translations = {
     communityEyebrow: 'Comunidade',
     communityTitle: 'Jogue acompanhado',
     communityText: 'Acompanhe avisos, suporte e conversas da comunidade pelo canal ja configurado do projeto.',
+  },
+  alchemy: {
+    navLabel: 'Alquimia',
+    title: 'Alquimia Mágica',
+    subtitle: 'Monte sua proposta de alquimia e baixe o arquivo .txt.',
+    intro: 'Preencha as 5 rodadas com 8 itens cada. A proposta fica só no seu navegador; nada é enviado ao servidor.',
+    searchLabel: 'Buscar item',
+    searchPlaceholder: 'Nome ou ID do item',
+    searchHint: 'Digite pelo menos 2 caracteres.',
+    searchEmpty: 'Nenhum item encontrado.',
+    searchError: 'Não foi possível buscar itens agora.',
+    searching: 'Buscando...',
+    pickHint: 'Arraste o item para um slot ou toque no item e depois no slot.',
+    selectedItem: 'Item selecionado: {name}. Toque em um slot para colocar.',
+    cancelSelection: 'Cancelar seleção',
+    round: 'Rodada {n}',
+    slot: 'Slot {n}',
+    emptySlot: 'Vazio',
+    quantity: 'Quantidade',
+    quantityInvalid: 'Use um número inteiro de 1 a 9999.',
+    changeItem: 'Trocar item',
+    clearSlot: 'Limpar slot',
+    clearRound: 'Limpar rodada',
+    clearAll: 'Limpar tudo',
+    clearAllConfirm: 'Apagar todos os 40 slots? Esta ação não pode ser desfeita.',
+    progress: '{filled}/{total}',
+    missing: 'Faltam {n} itens',
+    saveTxt: 'Salvar .txt',
+    saving: 'Salvando...',
+    saved: 'Arquivo salvo.',
+    saveCancelled: 'Salvamento cancelado.',
+    draftSaved: 'Rascunho salvo neste navegador.',
+    draftUnavailable: 'Não foi possível salvar o rascunho neste navegador.',
+    dragHint: 'Arraste para um slot',
+    txtTitle: 'GF Royal - Alquimia Mágica',
+    txtDate: 'Data',
+    txtRound: 'Rodada',
+    txtSlot: 'Slot',
   },
   validation: {
     emailRequired: 'E-mail obrigatório.',
