@@ -2157,6 +2157,12 @@ button, input, textarea, select { font: inherit; }
 .admin-json-detail pre { max-width: 100%; overflow: auto; border: 1px solid rgba(201,211,223,.14); border-radius: 4px; background: #050a13; padding: 12px; color: var(--gfr-color-silver-300); font-family: var(--gfr-font-mono); font-size: .72rem; white-space: pre-wrap; word-break: break-word; }
 .gfr-app-topbar-title, .gfr-app-actions { display: flex; align-items: center; gap: 12px; }
 .gfr-app-menu-button, .gfr-app-sidebar-backdrop { display: none; }
+/* <=900px the legacy .panel-shell stacks sidebar and content; release the fixed-height shell so the page scrolls. */
+@media (max-width: 900px) {
+  .gfr-app-shell.panel-shell { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+  .gfr-app-shell .panel-content-shell { height: auto; overflow: visible; }
+  .gfr-app-sidebar.panel-sidebar { height: auto; }
+}
 @media (max-width: 1100px) { .admin-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 768px) {
   .gfr-app-shell--drawer { display: block; }
