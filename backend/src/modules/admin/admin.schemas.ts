@@ -353,6 +353,8 @@ export const replaceRewardScaleConfigBodySchema = z
 // wiki_read: leitura do catalogo de itens da Wiki (GET /api/codex/items*) enquanto
 // WIKI_PUBLIC_ENABLED=false. Escopo dedicado: antes QUALQUER key ativa de admin,
 // inclusive uma emitida so para invitations_read, lia o catalogo inteiro.
+// password_reset: redefinicao administrativa da senha de um jogador (site + GF DB)
+// pela Life Admin Tool (POST /internal/life-admin/users/reset-password).
 export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_reset",
@@ -367,6 +369,7 @@ export const adminApiKeyScopeSchema = z.enum([
   "payments_reconcile",
   "invitations_read",
   "wiki_read",
+  "password_reset",
   "*"
 ]);
 
@@ -546,5 +549,18 @@ export const reconcileManualDeliveryBodySchema = z
     acknowledgement: z.literal(MANUAL_DELIVERY_ACKNOWLEDGEMENT),
     confirmationCode: z.string().min(1),
     highValueConfirmationCode: z.string().min(1)
+  })
+  .strict();
+
+// Payload da Life Admin Tool (renderer/password-reset-helpers.js): gameLogin, newPassword,
+// confirmationCode e reason. confirmPassword e opcional (a ferramenta confere localmente);
+// se enviado, precisa coincidir. newPassword e validado pela password-policy no controller.
+export const lifeAdminPasswordResetBodySchema = z
+  .object({
+    gameLogin: z.string().trim().min(1).max(60),
+    newPassword: z.string().max(200),
+    confirmPassword: z.string().max(200).optional(),
+    confirmationCode: z.string().min(1).max(200),
+    reason: z.string().trim().max(160).optional()
   })
   .strict();

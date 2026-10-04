@@ -26,7 +26,7 @@ test("senha do jogo nunca expõe texto puro no valor persistido", () => {
 
 test("schemas oficiais compartilham a mesma politica de senha", () => {
   const valid = "Royal@2026";
-  const invalid = ["royal2026", "ROYAL2026", "Royal2026", "Royal#2026"];
+  const invalid = ["royalabcd", "12345678", "roy2026", "Royal#2026"];
   const registration = { name: "player1", email: "player@example.org", termsAccepted: true as const };
 
   assert.equal(registerSchema.safeParse({ ...registration, password: valid }).success, true);

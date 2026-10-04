@@ -123,7 +123,7 @@ export class AdminAccountTransferService {
       throw emailInUseError();
     }
 
-    let applied: { oldEmail: string; discordUserId: string | null; transferId: string } | undefined;
+    let applied: { oldEmail: string; discordUserId: string | null; transferId: string; resetToken: string } | undefined;
     try {
       // A troca roda dentro da sincronizacao de senha: o site (e-mail, Discord, sessoes,
       // historico, senha aleatoria) e confirmado numa unica transacao, e a senha do jogo
@@ -150,14 +150,15 @@ export class AdminAccountTransferService {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: now, revokedReason: "account_transferred" }
           });
-          // Links pendentes do dono antigo deixam de valer.
-          await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
+          // Links pendentes do dono antigo deixam de valer; o link do novo dono nasce na
+          // mesma transacao (fluxo de redefinicao do site: link antigo = "substituido").
+          const resetToken = await authService.issuePasswordResetToken(tx, user.id, requestInfo, now);
           await tx.emailVerificationToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
           const transfer = await tx.accountOwnershipTransfer.create({
             data: { userId: user.id, oldEmail: user.email, newEmail, adminId, ticket: body.ticket, note: body.note || null },
             select: { id: true }
           });
-          applied = { oldEmail: user.email, discordUserId: user.discordUserId, transferId: transfer.id };
+          applied = { oldEmail: user.email, discordUserId: user.discordUserId, transferId: transfer.id, resetToken };
           return { revokedSessions: revoked.count };
         }
       });
@@ -205,7 +206,7 @@ export class AdminAccountTransferService {
 
     // Pos-transacao: falha de envio nao desfaz a troca, mas fica registrada e visivel.
     const resetLinkSent = await this.trySend("RESET_LINK", body.userId, metadata, () =>
-      authService.sendPasswordResetLink({ id: body.userId, email: newEmail }, requestInfo));
+      authService.sendPasswordResetLink({ id: body.userId, email: newEmail }, requestInfo, applied!.resetToken));
     const oldEmailNotified = await this.trySend("OLD_EMAIL_NOTICE", body.userId, metadata, () =>
       emailService.sendEmailChangedNotice({ email: applied!.oldEmail, discordDisconnected: Boolean(applied!.discordUserId) }));
 

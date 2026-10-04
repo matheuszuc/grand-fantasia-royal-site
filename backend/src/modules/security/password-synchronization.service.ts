@@ -45,6 +45,7 @@ export type PasswordSynchronizationSource =
   | "SITE_CHANGE"
   | "SITE_RESET"
   | "ADMIN_TRANSFER"
+  | "ADMIN_RESET"
   | "REGISTER";
 
 export type PasswordSynchronizationRequestInfo = {

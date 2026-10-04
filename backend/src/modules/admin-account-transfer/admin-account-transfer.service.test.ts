@@ -286,6 +286,24 @@ test("reenviar link: so para conta transferida, invalida o anterior e registra",
   assert.equal((resent?.metadata as Record<string, unknown>)?.adminId, admin.id);
 });
 
+test("link pendente do dono antigo vira 'substituido' (generico), nao 'ja utilizado'", async (t) => {
+  const game = mockGame(t);
+  const sent = captureEmails(t);
+  const admin = await createAdmin();
+  const { user } = await createPlayer("oldlink", game);
+  await authService.sendPasswordResetLink({ id: user.id, email: user.email }, requestInfo);
+  const oldOwnerToken = new URL(sent.resets[0]!.link).searchParams.get("token")!;
+
+  await adminAccountTransferService.transfer(body(user.id, `oldlink-${randomUUID()}@example.com`), admin.id, requestInfo);
+
+  await expectAppError(authService.resetPassword({ token: oldOwnerToken, password: "Vendedor2026" }, requestInfo), "INVALID_OR_EXPIRED_TOKEN");
+  const failure = await prisma.securityEvent.findFirst({
+    where: { userId: user.id, eventType: "PASSWORD_RESET_FAILED" },
+    orderBy: { createdAt: "desc" }
+  });
+  assert.equal((failure?.metadata as Record<string, unknown>)?.reasonCode, "SUPERSEDED");
+});
+
 test.after(async () => {
   await prisma.securityEvent.deleteMany({ where: { userId: { in: createdUserIds } } });
   await prisma.adminAuditLog.deleteMany({ where: { adminId: { in: createdUserIds } } });

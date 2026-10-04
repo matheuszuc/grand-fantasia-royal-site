@@ -3,7 +3,7 @@ export const formMessages = {
   invalidEmail: 'Digite um e-mail válido.',
   requiredPassword: 'Senha obrigatória.',
   passwordStrength:
-    'A senha deve ter entre 10 e 20 caracteres, com letra maiúscula, letra minúscula e número. Os únicos símbolos aceitos são @ e !.',
+    'A senha deve ter entre 8 e 20 caracteres, com pelo menos uma letra e um número. Símbolo é opcional (apenas @ ou !).',
   passwordInvalidSymbol: 'Os únicos símbolos aceitos são @ e !',
   passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
   username:

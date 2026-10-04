@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { formMessages } from '../../../utils/formMessages'
 
-// Simbolo e opcional; quando usado, so @ e ! sao aceitos (mesma regra do backend).
-export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d@!]{10,20}$/
+// Mirrors backend/src/modules/security/password-policy.ts (backend is the source of truth).
+export const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@!]{8,20}$/
 
 export function hasInvalidPasswordSymbol(value: string) {
   return /[^A-Za-z\d@!]/.test(value)
@@ -10,14 +10,14 @@ export function hasInvalidPasswordSymbol(value: string) {
 
 export function getPasswordRuleStatus(value: string) {
   return {
-    minLength: value.length >= 10 && value.length <= 20,
-    uppercase: /[A-Z]/.test(value),
-    lowercase: /[a-z]/.test(value),
+    minLength: value.length >= 8 && value.length <= 20,
+    letter: /[A-Za-z]/.test(value),
     number: /\d/.test(value),
     invalidSymbol: hasInvalidPasswordSymbol(value),
   }
 }
 
+// Simbolo diferente de @ e ! ganha mensagem propria; o resto usa a mensagem geral.
 export const passwordFieldSchema = z
   .string()
   .min(1, formMessages.requiredPassword)

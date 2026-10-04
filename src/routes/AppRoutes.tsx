@@ -30,6 +30,7 @@ const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
 const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
 const UserDailyLogin = lazy(() => import('../pages/UserDailyLogin'))
 const UserIntegrations = lazy(() => import('../pages/UserIntegrations'))
+const UserAlchemy = lazy(() => import('../pages/UserAlchemy'))
 const UserInvitations = lazy(() => import('../pages/UserInvitations'))
 const UserDashboard = lazy(() => import('../pages/UserDashboard'))
 const UserRewardScale = lazy(() => import('../pages/UserRewardScale'))
@@ -83,6 +84,7 @@ export default function AppRoutes() {
         <Route path="/painel/login-diario" element={<ProtectedRoute><UserDailyLogin /></ProtectedRoute>} />
         <Route path="/painel/integracoes" element={<ProtectedRoute><UserIntegrations /></ProtectedRoute>} />
         <Route path="/painel/convites" element={<ProtectedRoute><UserInvitations /></ProtectedRoute>} />
+        <Route path="/painel/alquimia" element={<ProtectedRoute><UserAlchemy /></ProtectedRoute>} />
         <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
         <Route path="/painel/cobrancas" element={<ProtectedRoute><UserCharges /></ProtectedRoute>} />
