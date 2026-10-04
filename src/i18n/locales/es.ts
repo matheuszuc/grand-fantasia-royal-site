@@ -76,7 +76,7 @@ const es: Translations = {
     passwordRuleUpper: 'Al menos una letra mayúscula (A-Z)',
     passwordRuleLower: 'Al menos una letra minúscula (a-z)',
     passwordRuleNumber: 'Al menos un número (0-9)',
-    passwordRuleSpecial: 'Al menos un carácter especial (@ o !); no se permiten otros símbolos',
+    passwordInvalidSymbol: 'Los únicos símbolos aceptados son @ y !',
   },
 
   login: {
@@ -740,7 +740,7 @@ const es: Translations = {
     emailRequired: 'El correo electrónico es obligatorio.',
     emailInvalid: 'Ingresa un correo electrónico válido.',
     passwordRequired: 'La contraseña es obligatoria.',
-    passwordStrength: 'La contraseña debe tener entre 10 y 20 caracteres e incluir una mayúscula, una minúscula, un número y @ o !. No se permiten otros símbolos.',
+    passwordStrength: 'La contraseña debe tener entre 10 y 20 caracteres e incluir una mayúscula, una minúscula y un número. Los únicos símbolos aceptados son @ y !.',
     passwordConfirmation: 'La confirmación de contraseña debe coincidir con la contraseña.',
     username: 'El nombre de usuario debe tener entre 3 y 20 caracteres y contener solo letras sin acento y números.',
   },

@@ -76,7 +76,7 @@ const enUS: Translations = {
     passwordRuleUpper: 'At least one uppercase letter (A-Z)',
     passwordRuleLower: 'At least one lowercase letter (a-z)',
     passwordRuleNumber: 'At least one number (0-9)',
-    passwordRuleSpecial: 'At least one special character (@ or !); no other symbols are allowed',
+    passwordInvalidSymbol: 'The only accepted symbols are @ and !',
   },
 
   login: {
@@ -786,7 +786,7 @@ const enUS: Translations = {
     emailRequired: 'Email is required.',
     emailInvalid: 'Enter a valid email.',
     passwordRequired: 'Password is required.',
-    passwordStrength: 'Password must be between 10 and 20 characters long and include an uppercase letter, a lowercase letter, a number, and @ or !. No other symbols are allowed.',
+    passwordStrength: 'Password must be between 10 and 20 characters long and include an uppercase letter, a lowercase letter, and a number. The only accepted symbols are @ and !.',
     passwordConfirmation: 'Password confirmation must match the password.',
     username: 'Username must be 3-20 characters and contain only unaccented letters and numbers.',
   },

@@ -25,7 +25,7 @@ export type Translations = {
     confirmNewPasswordPlaceholder: string
     recaptchaRequired: string; recaptchaLoadFailed: string; recaptchaRetry: string
     passwordRequirements: string; passwordRuleMin: string; passwordRuleUpper: string
-    passwordRuleLower: string; passwordRuleNumber: string; passwordRuleSpecial: string
+    passwordRuleLower: string; passwordRuleNumber: string; passwordInvalidSymbol: string
   }
   login: {
     title: string; subtitle: string; forgotPassword: string
@@ -335,7 +335,7 @@ const ptBR: Translations = {
     passwordRuleUpper: 'Pelo menos uma letra maiúscula (A-Z)',
     passwordRuleLower: 'Pelo menos uma letra minúscula (a-z)',
     passwordRuleNumber: 'Pelo menos um número (0-9)',
-    passwordRuleSpecial: 'Pelo menos um caractere especial (@ ou !); outros símbolos não são permitidos',
+    passwordInvalidSymbol: 'Os únicos símbolos aceitos são @ e !',
   },
 
   login: {
@@ -984,7 +984,7 @@ const ptBR: Translations = {
     emailRequired: 'E-mail obrigatório.',
     emailInvalid: 'Digite um e-mail válido.',
     passwordRequired: 'Senha obrigatória.',
-    passwordStrength: 'A senha deve ter entre 10 e 20 caracteres, com letra maiúscula, letra minúscula, número e @ ou !. Outros símbolos não são permitidos.',
+    passwordStrength: 'A senha deve ter entre 10 e 20 caracteres, com letra maiúscula, letra minúscula e número. Os únicos símbolos aceitos são @ e !.',
     passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
     username: 'Nome de usuário deve ter de 3 a 20 caracteres e conter apenas letras sem acento e números.',
   },

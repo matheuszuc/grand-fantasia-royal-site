@@ -49,7 +49,6 @@ export default function ResetPassword() {
     { label: t.auth.passwordRuleUpper, met: passwordStatus.uppercase },
     { label: t.auth.passwordRuleLower, met: passwordStatus.lowercase },
     { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
-    { label: t.auth.passwordRuleSpecial, met: passwordStatus.special },
   ]
 
   async function onSubmit(values: ResetPasswordFormValues) {
@@ -96,7 +95,7 @@ export default function ResetPassword() {
                 {...register('password')}
               />
               <FormError id="password-error" message={errors.password?.message} />
-              <PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} />
+              <PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} invalidSymbolMessage={passwordStatus.invalidSymbol ? t.auth.passwordInvalidSymbol : undefined} />
             </div>
 
             <div>
