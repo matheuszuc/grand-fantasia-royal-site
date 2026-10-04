@@ -206,6 +206,86 @@ test("troca completa e redefinicao pelo novo dono invalidam a senha antiga no si
   assert.equal(game.get(gameAccountId), createGamePasswordHash(NEW_PASSWORD));
 });
 
+// Simula a corrida: outra conta pega o e-mail depois que o jogo ja foi alterado, entao
+// a transacao do site falha e o jogo precisa ser restaurado.
+function stealEmailDuringGameWrite(t: test.TestContext, game: Map<string, string>, email: string, restoreFails: boolean) {
+  t.mock.method(gameAccountService, "updatePasswordHash", async (snapshot: GamePasswordSnapshot, newHash: string) => {
+    game.set(snapshot.gameAccountId, newHash);
+    const thief = await prisma.user.create({
+      data: { name: `th${Date.now()}`.slice(0, 20), email, emailNormalized: email, passwordHash: "x", status: "active" }
+    });
+    createdUserIds.push(thief.id);
+  });
+  t.mock.method(gameAccountService, "restorePasswordHashes", async (snapshot: GamePasswordSnapshot) => {
+    if (restoreFails) throw new Error("gf database offline");
+    game.set(snapshot.gameAccountId, snapshot.accountPasswordHash!);
+  });
+}
+
+test("falha no site depois do jogo alterado: restaura a senha do jogo e nada muda", async (t) => {
+  const game = mockGame(t);
+  const sent = captureEmails(t);
+  const admin = await createAdmin();
+  const { user, gameAccountId } = await createPlayer("rollok", game);
+  const newEmail = `race-${randomUUID()}@example.com`;
+  stealEmailDuringGameWrite(t, game, newEmail, false);
+
+  await expectAppError(adminAccountTransferService.transfer(body(user.id, newEmail), admin.id, requestInfo), "EMAIL_ALREADY_EXISTS");
+  await assertUntouched(user.id, user, game, gameAccountId);
+  assert.equal(sent.resets.length + sent.notices.length, 0);
+});
+
+test("restauracao do jogo falhou: evento critico e erro de acao manual", async (t) => {
+  const game = mockGame(t);
+  const sent = captureEmails(t);
+  const admin = await createAdmin();
+  const { user, gameLogin } = await createPlayer("rollfail", game);
+  const newEmail = `race-${randomUUID()}@example.com`;
+  stealEmailDuringGameWrite(t, game, newEmail, true);
+  t.mock.method(console, "error", () => {});
+
+  await assert.rejects(
+    adminAccountTransferService.transfer(body(user.id, newEmail), admin.id, requestInfo),
+    (error) => error instanceof AppError && error.code === "PASSWORD_ROLLBACK_FAILED" && /ação manual/.test(error.message)
+  );
+
+  const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+  assert.equal(unchanged.email, user.email);
+  assert.equal(await prisma.accountOwnershipTransfer.count({ where: { userId: user.id } }), 0);
+  assert.equal(sent.resets.length + sent.notices.length, 0);
+
+  const critical = await prisma.securityEvent.findFirst({ where: { userId: user.id, eventType: "ADMIN_EMAIL_CHANGE_ROLLBACK_FAILED" } });
+  const metadata = critical?.metadata as Record<string, unknown> | undefined;
+  assert.equal(metadata?.severity, "critical");
+  assert.equal(metadata?.adminId, admin.id);
+  assert.equal(metadata?.gameLogin, gameLogin);
+});
+
+test("reenviar link: so para conta transferida, invalida o anterior e registra", async (t) => {
+  const game = mockGame(t);
+  const sent = captureEmails(t);
+  const admin = await createAdmin();
+  const { user } = await createPlayer("resend", game);
+
+  await expectAppError(adminAccountTransferService.resendPasswordResetLink({ userId: user.id }, admin.id, requestInfo), "CONFLICT");
+
+  const newEmail = `resend-${randomUUID()}@example.com`;
+  await adminAccountTransferService.transfer(body(user.id, newEmail), admin.id, requestInfo);
+  const firstToken = new URL(sent.resets[0]!.link).searchParams.get("token")!;
+
+  const result = await adminAccountTransferService.resendPasswordResetLink({ userId: user.id }, admin.id, requestInfo);
+  assert.equal(result.email, newEmail);
+  assert.equal(sent.resets.length, 2);
+  assert.equal(sent.resets[1]!.email, newEmail);
+
+  await expectAppError(authService.resetPassword({ token: firstToken, password: "NovoDono2026!" }, requestInfo), "INVALID_OR_EXPIRED_TOKEN");
+  const secondToken = new URL(sent.resets[1]!.link).searchParams.get("token")!;
+  await authService.resetPassword({ token: secondToken, password: "NovoDono2026!" }, requestInfo);
+
+  const resent = await prisma.securityEvent.findFirst({ where: { userId: user.id, eventType: "ADMIN_PASSWORD_RESET_LINK_RESENT" } });
+  assert.equal((resent?.metadata as Record<string, unknown>)?.adminId, admin.id);
+});
+
 test.after(async () => {
   await prisma.securityEvent.deleteMany({ where: { userId: { in: createdUserIds } } });
   await prisma.adminAuditLog.deleteMany({ where: { adminId: { in: createdUserIds } } });

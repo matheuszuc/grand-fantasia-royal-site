@@ -37,6 +37,8 @@ export const accountTransferBodySchema = z.object({
   confirmed: z.literal(true)
 }).strict();
 
+export const resendResetLinkSchema = z.object({ userId: z.uuid() }).strict();
+
 // Senha aleatoria que ninguem conhece: invalida a senha do dono antigo no site e no
 // jogo ate o novo dono definir a dele pelo link de redefinicao.
 function generateThrowawayPassword() {
@@ -160,6 +162,16 @@ export class AdminAccountTransferService {
         }
       });
     } catch (error) {
+      if (error instanceof AppError && error.code === "PASSWORD_ROLLBACK_FAILED") {
+        await this.recordRollbackFailure(body.userId, adminId, target.email, newEmail, body.ticket, requestInfo);
+        throw new AppError(
+          500,
+          "PASSWORD_ROLLBACK_FAILED",
+          "A troca de e-mail NÃO foi aplicada, mas a senha do jogo desta conta foi alterada e não pôde ser restaurada. " +
+            "A conta precisa de ação manual: o jogador não consegue entrar no jogo até a senha ser corrigida. " +
+            "O incidente foi registrado como crítico."
+        );
+      }
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         await recordFailure("EMAIL_IN_USE", { oldEmail: target.email });
         throw emailInUseError();
@@ -205,6 +217,92 @@ export class AdminAccountTransferService {
       oldEmailNotified,
       message: "E-mail da conta alterado."
     };
+  }
+
+  // Reenvio pela equipe: cria um novo token (o anterior e invalidado em
+  // createPasswordResetToken) e manda ao e-mail atual da conta transferida.
+  async resendPasswordResetLink(input: unknown, adminId: string, requestInfo: RequestInfo) {
+    const { userId } = resendResetLinkSchema.parse(input);
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
+    if (!user) throw new AppError(404, "NOT_FOUND", "Jogador nao encontrado.");
+    if (!(await prisma.accountOwnershipTransfer.findFirst({ where: { userId }, select: { id: true } }))) {
+      throw new AppError(409, "CONFLICT", "Esta conta não tem transferência registrada.");
+    }
+
+    const metadata = { adminId, email: user.email };
+    try {
+      await authService.sendPasswordResetLink(user, requestInfo);
+    } catch (error) {
+      await securityEventsService.record({
+        userId,
+        ip: requestInfo.ip,
+        userAgent: requestInfo.userAgent,
+        eventType: "ADMIN_EMAIL_CHANGE_NOTIFY_FAILED",
+        metadata: { ...metadata, kind: "RESET_LINK_RESEND", error: error instanceof Error ? error.message.slice(0, 200) : "unknown" }
+      });
+      throw error;
+    }
+    await securityEventsService.record({
+      userId,
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      eventType: "ADMIN_PASSWORD_RESET_LINK_RESENT",
+      metadata
+    });
+    await prisma.adminAuditLog.create({
+      data: {
+        adminId,
+        action: "ACCOUNT_PASSWORD_RESET_LINK_RESENT",
+        targetType: "user",
+        targetId: userId,
+        metadata,
+        ip: requestInfo.ip ?? null,
+        userAgent: requestInfo.userAgent ?? null
+      }
+    });
+    return { success: true, email: user.email, message: "Novo link de redefinição enviado. O link anterior deixou de valer." };
+  }
+
+  private async recordRollbackFailure(
+    userId: string,
+    adminId: string,
+    oldEmail: string,
+    newEmail: string,
+    ticket: string,
+    requestInfo: RequestInfo
+  ) {
+    const gameAccount = await prisma.gameAccount.findFirst({
+      where: { userId, status: "linked" },
+      select: { gameLogin: true, gameAccountId: true }
+    });
+    const metadata = {
+      severity: "critical",
+      adminId,
+      oldEmail,
+      newEmail,
+      ticket,
+      gameLogin: gameAccount?.gameLogin ?? null,
+      gameAccountId: gameAccount?.gameAccountId ?? null,
+      action: "Site revertido; senha do jogo ficou alterada. Corrigir manualmente a senha no jogo."
+    };
+    await securityEventsService.record({
+      userId,
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      eventType: "ADMIN_EMAIL_CHANGE_ROLLBACK_FAILED",
+      metadata
+    });
+    await prisma.adminAuditLog.create({
+      data: {
+        adminId,
+        action: "ACCOUNT_EMAIL_TRANSFER_ROLLBACK_FAILED",
+        targetType: "user",
+        targetId: userId,
+        metadata,
+        ip: requestInfo.ip ?? null,
+        userAgent: requestInfo.userAgent ?? null
+      }
+    });
   }
 
   private async trySend(kind: string, userId: string, metadata: Record<string, unknown>, send: () => Promise<unknown>) {

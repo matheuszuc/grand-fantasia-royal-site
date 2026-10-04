@@ -18,6 +18,11 @@ async function postTransfer(request: FastifyRequest, reply: FastifyReply) {
   reply.send(await adminAccountTransferService.transfer(request.body, request.adminUserId!, requestInfo));
 }
 
+async function postResendResetLink(request: FastifyRequest, reply: FastifyReply) {
+  const requestInfo = { requestId: request.id, ip: request.ip, userAgent: request.headers["user-agent"] };
+  reply.send(await adminAccountTransferService.resendPasswordResetLink(request.body, request.adminUserId!, requestInfo));
+}
+
 // Troca de e-mail da conta (transferencia de titularidade) pelo painel admin do site.
 // Mesmo controle das demais telas admin do site: sessao ADMIN + origem + CSRF na escrita.
 export async function adminAccountTransferRoutes(app: FastifyInstance) {
@@ -25,4 +30,5 @@ export async function adminAccountTransferRoutes(app: FastifyInstance) {
   const write = [requireAllowedOrigin, requireAdmin, adminWriteRateLimit, requireJsonContentType, requireCsrf];
   app.get("/account", { preHandler: read }, getAccount);
   app.post("/", { preHandler: write }, postTransfer);
+  app.post("/resend-reset-link", { preHandler: write }, postResendResetLink);
 }

@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { apiRequest, getApiErrorMessage } from '../services/api'
+import { ApiError, apiRequest, getApiErrorMessage } from '../services/api'
 
 type Transfer = {
   id: string
@@ -50,6 +50,8 @@ export default function AdminAccountTransfer() {
   const [reviewing, setReviewing] = useState(false)
   const [result, setResult] = useState<TransferResult | null>(null)
   const [error, setError] = useState('')
+  const [criticalError, setCriticalError] = useState('')
+  const [resendMessage, setResendMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
 
@@ -65,7 +67,7 @@ export default function AdminAccountTransfer() {
     event.preventDefault()
     if (inFlight.current) return
     inFlight.current = true
-    setBusy(true); setError(''); setFound(null); setResult(null); resetForm()
+    setBusy(true); setError(''); setCriticalError(''); setResendMessage(''); setFound(null); setResult(null); resetForm()
     try { await loadAccount(search.trim()) } catch (cause) { setError(getApiErrorMessage(cause)) }
     finally { inFlight.current = false; setBusy(false) }
   }
@@ -106,8 +108,24 @@ export default function AdminAccountTransfer() {
       resetForm()
       await loadAccount(response.email)
     } catch (cause) {
-      setError(getApiErrorMessage(cause)); setReviewing(false)
+      if (cause instanceof ApiError && cause.code === 'PASSWORD_ROLLBACK_FAILED') setCriticalError(cause.message)
+      else setError(getApiErrorMessage(cause))
+      setReviewing(false)
     } finally { inFlight.current = false; setBusy(false) }
+  }
+
+  async function resendResetLink() {
+    if (inFlight.current || !found) return
+    if (!window.confirm(`Enviar um novo link de redefinição de senha para ${found.email}?\n\nO link anterior deixa de valer.`)) return
+    inFlight.current = true
+    setBusy(true); setError(''); setResendMessage('')
+    try {
+      const response = await apiRequest<{ message: string; email: string }>('/admin/account-transfer/resend-reset-link', {
+        method: 'POST', csrf: true, timeoutMs: 60_000, body: { userId: found.userId },
+      })
+      setResendMessage(`${response.message} Enviado para ${response.email}.`)
+    } catch (cause) { setError(getApiErrorMessage(cause)) }
+    finally { inFlight.current = false; setBusy(false) }
   }
 
   const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
@@ -157,6 +175,12 @@ export default function AdminAccountTransfer() {
               <div><p className="text-slate-400">Status</p><p className="mt-1 font-medium text-white">{found.status}</p></div>
             </div>
 
+            {found.transferred && <div className="mb-6 flex flex-col gap-3 rounded-xl border border-sky-300/30 bg-sky-300/5 p-4 text-sm text-sky-100 sm:flex-row sm:items-center sm:justify-between">
+              <p>O novo dono não recebeu ou perdeu o link? Gere um novo para o e-mail atual.</p>
+              <button className="shrink-0 rounded-lg border border-sky-300/50 px-4 py-2 font-semibold text-sky-100 hover:bg-sky-300/10 disabled:opacity-60" disabled={busy} onClick={resendResetLink} type="button">Reenviar link de redefinição de senha</button>
+            </div>}
+            {resendMessage && <p className="mb-6 rounded-xl border border-emerald-400/30 bg-emerald-950/40 p-4 text-sm text-emerald-100" role="status">{resendMessage}</p>}
+
             {found.recentTransferWarning && <p className="mb-6 rounded-xl border-2 border-amber-400/60 bg-amber-400/10 p-4 text-sm font-semibold text-amber-100" role="alert">
               Atenção: esta conta já foi transferida nos últimos 7 dias. Confirme com cuidado antes de trocar de novo.
             </p>}
@@ -188,6 +212,12 @@ export default function AdminAccountTransfer() {
               </div>
             </div>}
           </section>}
+
+          {criticalError && <div className="rounded-2xl border-2 border-red-500 bg-red-950/80 p-5 text-red-50 sm:p-7" role="alert">
+            <p className="mb-2 text-lg font-bold uppercase tracking-wide text-red-200">⚠ Ação manual necessária</p>
+            <p className="text-sm leading-6">{criticalError}</p>
+            {found && <p className="mt-3 text-sm">Conta afetada: <strong className="break-all">{found.email}</strong>{found.gameLogin ? <> · login do jogo <strong>{found.gameLogin}</strong></> : null}</p>}
+          </div>}
 
           {error && <p className="rounded-xl border border-red-400/30 bg-red-950/50 p-4 text-sm text-red-100" role="alert">{error}</p>}
 

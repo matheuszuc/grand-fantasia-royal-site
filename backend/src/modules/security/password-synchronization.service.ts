@@ -410,7 +410,23 @@ export class PasswordSynchronizationService {
             // A lost COMMIT acknowledgement must not revert a committed site password.
             const persisted = await lockTx.user.findUnique({ where: { id: input.userId } });
             if (persisted?.passwordHash === newSiteHash && committedResult) return committedResult;
-            await gameAccountService.restorePasswordHashes(changedSnapshot, newGameHash);
+            try {
+              await gameAccountService.restorePasswordHashes(changedSnapshot, newGameHash);
+            } catch (restoreError) {
+              // Site revertido, jogo nao: a senha do jogo ficou com o hash novo e ninguem a
+              // conhece. Erro proprio para o chamador tratar como incidente critico.
+              console.error("[password-sync] game password rollback failed", {
+                userId: input.userId,
+                source: input.source,
+                siteError: error instanceof Error ? error.message : "unknown",
+                restoreError: restoreError instanceof Error ? restoreError.message : "unknown"
+              });
+              throw new AppError(
+                500,
+                "PASSWORD_ROLLBACK_FAILED",
+                "A senha do jogo foi alterada e nao pode ser restaurada. A conta precisa de acao manual."
+              );
+            }
           }
           throw error;
         }

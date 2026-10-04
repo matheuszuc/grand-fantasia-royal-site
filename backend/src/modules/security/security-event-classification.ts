@@ -47,7 +47,13 @@ const DEFINITIONS: Record<string, SecurityEventClassification> = {
   PASSWORD_RESET_SUCCESS: { group: "Senha", category: "normal", label: "Senha redefinida", severity: "low" },
   SESSIONS_REVOKED_PASSWORD_RESET: { group: "Senha", category: "normal", label: "Sessões revogadas após redefinição", severity: "low" },
   PASSWORD_SYNC_SUCCEEDED: { group: "Senha", category: "normal", label: "Senha sincronizada", severity: "low" },
-  PASSWORD_SYNC_FAILED: { group: "Senha", category: "incident", label: "Sincronização de senha falhou", severity: "medium" }
+  PASSWORD_SYNC_FAILED: { group: "Senha", category: "incident", label: "Sincronização de senha falhou", severity: "medium" },
+  ADMIN_EMAIL_CHANGED: { group: "Transferência de conta", category: "normal", label: "E-mail trocado pelo admin", severity: "medium" },
+  ADMIN_EMAIL_CHANGE_FAILED: { group: "Transferência de conta", category: "incident", label: "Troca de e-mail pelo admin falhou", severity: "medium" },
+  ADMIN_EMAIL_CHANGE_NOTIFY_FAILED: { group: "Transferência de conta", category: "incident", label: "Aviso da troca de e-mail não enviado", severity: "high" },
+  ADMIN_EMAIL_CHANGE_ROLLBACK_FAILED: { group: "Transferência de conta", category: "incident", label: "Troca de e-mail: senha do jogo não restaurada (ação manual)", severity: "critical" },
+  ADMIN_PASSWORD_RESET_LINK_RESENT: { group: "Transferência de conta", category: "normal", label: "Link de redefinição reenviado pelo admin", severity: "low" },
+  DISCORD_UNLINKED_BY_EMAIL_CHANGE: { group: "Transferência de conta", category: "normal", label: "Discord desvinculado pela troca de e-mail", severity: "low" }
 };
 
 export const SECURITY_GROUP_ORDER = [
@@ -58,6 +64,7 @@ export const SECURITY_GROUP_ORDER = [
   "CSRF / Origem",
   "Registro & e-mail",
   "Senha",
+  "Transferência de conta",
   "Outros"
 ] as const;
 
