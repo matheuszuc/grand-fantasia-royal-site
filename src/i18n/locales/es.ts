@@ -75,7 +75,7 @@ const es: Translations = {
     passwordRuleMin: 'Entre 8 y 20 caracteres',
     passwordRuleLetter: 'Al menos una letra (a-z o A-Z)',
     passwordRuleNumber: 'Al menos un número (0-9)',
-    passwordRuleSpecial: 'Símbolo opcional: si lo usas, solo @ o !',
+    passwordInvalidSymbol: 'Los únicos símbolos aceptados son @ y !',
   },
 
   login: {

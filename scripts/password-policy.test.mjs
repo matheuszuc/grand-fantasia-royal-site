@@ -21,12 +21,17 @@ test('frontend password regex mirrors the backend policy', async () => {
   for (const bad of ['abcdefgh', '12345678', 'abc123', 'a1'.repeat(10) + 'x']) assert.ok(!regex.test(bad), bad)
 })
 
-test('password requirements say symbols are optional in all locales', async () => {
+test('password requirements have no fixed symbol hint; invalid symbols get a warning', async () => {
   for (const locale of ['pt-BR', 'en-US', 'es', 'fr']) {
     const source = await read(`src/i18n/locales/${locale}.ts`)
     assert.match(source, /passwordRuleMin: '[^']*8[^']*20/, locale)
     assert.match(source, /passwordRuleLetter: '/, locale)
-    assert.match(source, /passwordRuleSpecial: '[^']*(opcional|optional|facultatif)/i, locale)
-    assert.doesNotMatch(source, /passwordRuleUpper|passwordRuleLower/, locale)
+    assert.match(source, /passwordInvalidSymbol: '[^']*@[^']*!/, locale)
+    assert.doesNotMatch(source, /passwordRuleSpecial|passwordRuleUpper|passwordRuleLower/, locale)
+  }
+  for (const page of ['src/pages/Register.tsx', 'src/pages/ResetPassword.tsx']) {
+    const source = await read(page)
+    assert.doesNotMatch(source, /passwordRuleSpecial/, page)
+    assert.match(source, /invalidSymbolMessage=\{passwordStatus\.invalidSymbol \? t\.auth\.passwordInvalidSymbol : undefined\}/, page)
   }
 })

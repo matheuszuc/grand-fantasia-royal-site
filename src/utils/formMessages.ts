@@ -4,6 +4,7 @@ export const formMessages = {
   requiredPassword: 'Senha obrigatória.',
   passwordStrength:
     'A senha deve ter entre 8 e 20 caracteres, com pelo menos uma letra e um número. Símbolo é opcional (apenas @ ou !).',
+  passwordInvalidSymbol: 'Os únicos símbolos aceitos são @ e !',
   passwordConfirmation: 'A confirmação de senha deve ser igual à senha.',
   username:
     'Nome de usuário deve ter de 3 a 20 caracteres e usar apenas letras minúsculas (a-z) e números.',

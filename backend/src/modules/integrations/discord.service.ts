@@ -26,6 +26,16 @@ export type DiscordIntegrationRepository = {
   disconnect(userId: string): Promise<DiscordLinkRecord>;
 };
 
+// Campos zerados ao desvincular o Discord. Reusado pela troca de e-mail, que desvincula
+// na mesma transacao em que troca o endereco.
+export const DISCORD_UNLINK_DATA = {
+  discordUserId: null,
+  discordUsername: null,
+  discordGlobalName: null,
+  discordAvatar: null,
+  discordLinkedAt: null
+} as const;
+
 const prismaDiscordIntegrationRepository: DiscordIntegrationRepository = {
   findByUserId(userId) {
     return prisma.user.findUnique({
@@ -66,13 +76,7 @@ const prismaDiscordIntegrationRepository: DiscordIntegrationRepository = {
   disconnect(userId) {
     return prisma.user.update({
       where: { id: userId },
-      data: {
-        discordUserId: null,
-        discordUsername: null,
-        discordGlobalName: null,
-        discordAvatar: null,
-        discordLinkedAt: null
-      },
+      data: DISCORD_UNLINK_DATA,
       select: {
         id: true,
         discordUserId: true,

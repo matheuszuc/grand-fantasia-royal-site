@@ -15,6 +15,7 @@ const AdminOrders = lazy(() => import('../pages/AdminOrders'))
 const AdminRankingChampions = lazy(() => import('../pages/AdminRankingChampions'))
 const AdminUsers = lazy(() => import('../pages/AdminUsers'))
 const AdminManualRewardPurchase = lazy(() => import('../pages/AdminManualRewardPurchase'))
+const AdminAccountTransfer = lazy(() => import('../pages/AdminAccountTransfer'))
 const ForgotPassword = lazy(() => import('../pages/ForgotPassword'))
 const LandingPage = lazy(() => import('../pages/LandingPage'))
 const Download = lazy(() => import('../pages/Download'))
@@ -72,6 +73,7 @@ export default function AppRoutes() {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/gestao/recarga-manual" element={<AdminRoute><AdminManualRewardPurchase /></AdminRoute>} />
+        <Route path="/gestao/trocar-email" element={<AdminRoute><AdminAccountTransfer /></AdminRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
         <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
         <Route path="/admin/game-deliveries" element={<AdminRoute><AdminGameDeliveries /></AdminRoute>} />

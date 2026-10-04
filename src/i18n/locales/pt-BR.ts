@@ -25,7 +25,7 @@ export type Translations = {
     confirmNewPasswordPlaceholder: string
     recaptchaRequired: string; recaptchaLoadFailed: string; recaptchaRetry: string
     passwordRequirements: string; passwordRuleMin: string; passwordRuleLetter: string
-    passwordRuleNumber: string; passwordRuleSpecial: string
+    passwordRuleNumber: string; passwordInvalidSymbol: string
   }
   login: {
     title: string; subtitle: string; forgotPassword: string
@@ -337,7 +337,7 @@ const ptBR: Translations = {
     passwordRuleMin: 'Entre 8 e 20 caracteres',
     passwordRuleLetter: 'Pelo menos uma letra (a-z ou A-Z)',
     passwordRuleNumber: 'Pelo menos um número (0-9)',
-    passwordRuleSpecial: 'Símbolo opcional: se usar, apenas @ ou !',
+    passwordInvalidSymbol: 'Os únicos símbolos aceitos são @ e !',
   },
 
   login: {

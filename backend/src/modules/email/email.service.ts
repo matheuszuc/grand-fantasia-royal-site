@@ -301,6 +301,28 @@ function handleResendError(error: unknown): never {
   );
 }
 
+function buildEmailChangedNoticeEmail(input: { discordDisconnected: boolean }) {
+  const subject = "O e-mail da sua conta foi alterado — Grand Fantasia Royal";
+  const discordLine = input.discordDisconnected
+    ? "O Discord vinculado à conta também foi desconectado."
+    : "";
+  const text = [
+    "Olá!",
+    "",
+    "O e-mail da sua conta foi alterado. Se não foi você, entre em contato com o suporte.",
+    ...(discordLine ? ["", discordLine] : [])
+  ].join("\n");
+  const html = `
+    <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+      <h1 style="margin: 0 0 16px;">O e-mail da sua conta foi alterado</h1>
+      <p>O e-mail da sua conta foi alterado. Se não foi você, entre em contato com o suporte.</p>
+      ${discordLine ? `<p>${discordLine}</p>` : ""}
+    </div>
+  `;
+
+  return { subject, text, html };
+}
+
 export class EmailService {
   private getResendClient() {
     if (!env.RESEND_API_KEY) {
@@ -417,6 +439,34 @@ export class EmailService {
       const result = await this.getResendClient().emails.send({
         from: env.EMAIL_FROM,
         to: email,
+        subject: message.subject,
+        html: message.html,
+        text: message.text
+      });
+
+      if (result.error) {
+        handleResendError(result.error);
+      }
+    } catch (error) {
+      handleResendError(error);
+    }
+  }
+  async sendEmailChangedNotice(input: { email: string; discordDisconnected: boolean }) {
+    assertEmailProviderAllowed();
+
+    if (env.EMAIL_PROVIDER === "console") {
+      console.info("[dev-email] Email changed notice", { to: input.email, discordDisconnected: input.discordDisconnected });
+      return;
+    }
+
+    await this.sendMessage(input.email, buildEmailChangedNoticeEmail(input));
+  }
+
+  private async sendMessage(to: string, message: { subject: string; text: string; html: string }) {
+    try {
+      const result = await this.getResendClient().emails.send({
+        from: env.EMAIL_FROM,
+        to,
         subject: message.subject,
         html: message.html,
         text: message.text

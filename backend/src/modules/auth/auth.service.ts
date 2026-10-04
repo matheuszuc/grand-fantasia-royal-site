@@ -1316,33 +1316,55 @@ export class AuthService {
     };
   }
 
-  private async createPasswordResetToken(userId: string, requestInfo: RequestInfo) {
-    const now = new Date();
+  // Link de "esqueci minha senha" disparado pela equipe (transferencia de conta): mesmo
+  // token/e-mail do fluxo publico; a redefinicao sincroniza a senha com o jogo.
+  async sendPasswordResetLink(
+    user: { id: string; email: string },
+    requestInfo: RequestInfo,
+    existingToken?: string
+  ) {
+    const resetToken = existingToken ?? await this.createPasswordResetToken(user.id, requestInfo);
+    await emailService.sendPasswordResetEmail(user.email, buildFrontendLink("/reset-password", resetToken));
+    await securityEventsService.record({
+      userId: user.id,
+      eventType: "PASSWORD_RESET_REQUESTED",
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      metadata: { source: "ADMIN_TRANSFER" }
+    });
+  }
+
+  // Invalida os links pendentes e cria um novo com createdAt === usedAt dos antigos, para
+  // que um link antigo seja classificado como "substituido" (resposta generica), nao
+  // "ja utilizado". Aceita a transacao do chamador (troca de e-mail admin).
+  async issuePasswordResetToken(db: Prisma.TransactionClient, userId: string, requestInfo: RequestInfo, now = new Date()) {
     const token = tokenService.generateSecureToken();
     const tokenHash = tokenService.hashToken(token);
 
-    await prisma.$transaction([
-      prisma.passwordResetToken.updateMany({
-        where: {
-          userId,
-          usedAt: null
-        },
-        data: {
-          usedAt: now
-        }
-      }),
-      prisma.passwordResetToken.create({
-        data: {
-          userId,
-          tokenHash,
-          requestedIpHash: tokenService.hashOptionalValue(requestInfo.ip),
-          createdAt: now,
-          expiresAt: addMinutes(now, env.PASSWORD_RESET_TOKEN_TTL_MINUTES)
-        }
-      })
-    ]);
+    await db.passwordResetToken.updateMany({
+      where: {
+        userId,
+        usedAt: null
+      },
+      data: {
+        usedAt: now
+      }
+    });
+    await db.passwordResetToken.create({
+      data: {
+        userId,
+        tokenHash,
+        requestedIpHash: tokenService.hashOptionalValue(requestInfo.ip),
+        createdAt: now,
+        expiresAt: addMinutes(now, env.PASSWORD_RESET_TOKEN_TTL_MINUTES)
+      }
+    });
 
     return token;
+  }
+
+  private createPasswordResetToken(userId: string, requestInfo: RequestInfo) {
+    return prisma.$transaction((tx) => this.issuePasswordResetToken(tx, userId, requestInfo));
   }
 }
 

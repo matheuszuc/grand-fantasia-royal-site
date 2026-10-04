@@ -75,7 +75,7 @@ const enUS: Translations = {
     passwordRuleMin: 'Between 8 and 20 characters',
     passwordRuleLetter: 'At least one letter (a-z or A-Z)',
     passwordRuleNumber: 'At least one number (0-9)',
-    passwordRuleSpecial: 'Symbol optional: if used, only @ or !',
+    passwordInvalidSymbol: 'The only accepted symbols are @ and !',
   },
 
   login: {

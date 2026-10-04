@@ -154,7 +154,6 @@ export default function Register() {
     { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
     { label: t.auth.passwordRuleLetter, met: passwordStatus.letter },
     { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
-    { label: t.auth.passwordRuleSpecial, met: passwordStatus.allowedSymbols },
   ]
 
   return (
@@ -214,7 +213,7 @@ export default function Register() {
               label={t.auth.password}
               maxLength={20}
               placeholder={t.auth.passwordPlaceholder}
-              hint={<PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} />}
+              hint={<PasswordRequirements ariaLabel={t.auth.passwordRequirements} rules={passwordRules} invalidSymbolMessage={passwordStatus.invalidSymbol ? t.auth.passwordInvalidSymbol : undefined} />}
               {...register('password')}
             />
 
