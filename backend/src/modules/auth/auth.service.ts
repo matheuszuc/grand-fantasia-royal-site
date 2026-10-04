@@ -1229,6 +1229,20 @@ export class AuthService {
     };
   }
 
+  // Link de "esqueci minha senha" disparado pela equipe (transferencia de conta): mesmo
+  // token/e-mail do fluxo publico; a redefinicao sincroniza a senha com o jogo.
+  async sendPasswordResetLink(user: { id: string; email: string }, requestInfo: RequestInfo) {
+    const resetToken = await this.createPasswordResetToken(user.id, requestInfo);
+    await emailService.sendPasswordResetEmail(user.email, buildFrontendLink("/reset-password", resetToken));
+    await securityEventsService.record({
+      userId: user.id,
+      eventType: "PASSWORD_RESET_REQUESTED",
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      metadata: { source: "ADMIN_TRANSFER" }
+    });
+  }
+
   private async createPasswordResetToken(userId: string, requestInfo: RequestInfo) {
     const now = new Date();
     const token = tokenService.generateSecureToken();
