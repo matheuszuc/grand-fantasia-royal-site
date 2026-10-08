@@ -2,9 +2,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { env } from "../../config/env.js";
 import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
-import { careerCounts, computeSeasonEntries } from "./ranking-season.js";
-import { expectedSnapshotDate, toRankingCalendarDate } from "./ranking-season-calendar.js";
-import { isSameDay } from "date-fns";
+import { careerCounts, computeSeasonEntries, observeCharacter, type ObservedSeasonState } from "./ranking-season.js";
 import type { Prisma } from "@prisma/client";
 import { getClassName } from "./class-map.js";
 
@@ -34,8 +32,8 @@ export class RankingSeasonService {
   private readonly publicCache = new Map<string, { expiresAt: number; value: Promise<SeasonRankingEntry[]> }>();
   private publicReads = 0;
 
-  async getRanking(search: string | undefined, options: { allowReanchor?: boolean; database?: RankingDatabase } = {}): Promise<SeasonRankingEntry[]> {
-    if (options.database || options.allowReanchor) return this.readRanking(search, options);
+  async getRanking(search: string | undefined, options: { database?: RankingDatabase } = {}): Promise<SeasonRankingEntry[]> {
+    if (options.database) return this.readRanking(search, options);
     const key = search?.trim() ?? "";
     const now = Date.now();
     for (const [cachedKey, entry] of this.publicCache) {
@@ -55,9 +53,11 @@ export class RankingSeasonService {
     return entry.value;
   }
 
+  // Leitura pura: nunca escreve. O acumulo entre zeramentos e persistido somente pela
+  // leitura periodica (observeArenaCounters); aqui a mesma formula e aplicada em memoria.
   private async readRanking(
     search: string | undefined,
-    { allowReanchor = false, database = prisma }: { allowReanchor?: boolean; database?: RankingDatabase } = {}
+    { database = prisma }: { database?: RankingDatabase } = {}
   ): Promise<SeasonRankingEntry[]> {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return [];
     const normalized = typeof search === "string" && search.trim() ? search.trim() : null;
@@ -65,22 +65,44 @@ export class RankingSeasonService {
     const baselines = await database.rankingSeasonBaseline.findMany({
       where: { characterId: { in: characters.map(row => row.character_id) } }, take: 5_000
     });
-    const calculated = computeSeasonEntries(characters, baselines);
-    const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+    return computeSeasonEntries(characters, baselines).entries;
+  }
 
-    if (allowReanchor && calculated.reanchorCharacterIds.length) {
-      await Promise.all(calculated.reanchorCharacterIds.map((characterId) => {
-        const character = characters.find((row) => row.character_id === characterId)!;
-        const values = careerCounts(character);
-        const seasonStartedAt = baselineByCharacter.get(characterId)!.seasonStartedAt;
-        return database.rankingSeasonBaseline.upsert({
-        where: { characterId },
-        create: { characterId, ...values, seasonStartedAt },
-        update: { ...values }
-        });
-      }));
-    }
-    return calculated.entries;
+  // Leitura periodica (somente SELECT no GF DB). Registra os ultimos totais vistos e,
+  // quando algum contador cai (zeramento da arena), move os pontos da season para
+  // carried. Na primeira execucao apos o deploy apenas preenche lastSeen: a pontuacao
+  // exibida permanece identica. Personagens novos ganham linha com base zero.
+  async observeArenaCounters(input: { now?: Date } = {}) {
+    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return null;
+    const now = input.now ?? new Date();
+    const result = await prisma.$transaction(async (tx) => {
+      await this.acquireOperationLock(tx);
+      const characters = await gfDatabaseService.getActiveRankingCharacters(null);
+      const baselines = await tx.rankingSeasonBaseline.findMany();
+      const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+      const seasonStartedAt = baselines.reduce<Date | null>((latest, row) => !latest || row.seasonStartedAt > latest ? row.seasonStartedAt : latest, null) ?? now;
+      let created = 0; let resets = 0; let initialized = 0; let updated = 0;
+      for (const character of characters) {
+        const baseline = byCharacter.get(character.character_id);
+        const state = observeCharacter(character, baseline);
+        if (!baseline) {
+          created++;
+          await tx.rankingSeasonBaseline.create({ data: { characterId: character.character_id, seasonStartedAt, lastSeenAt: now, ...stateColumns(state) } });
+          continue;
+        }
+        if (baseline.lastSeenWinCount == null) initialized++;
+        if (state.resetDetected) resets++;
+        const unchanged = !state.resetDetected && baseline.lastSeenWinCount === state.lastSeen.winCount &&
+          baseline.lastSeenLoseCount === state.lastSeen.loseCount && baseline.lastSeenMvpCount === state.lastSeen.mvpCount &&
+          baseline.lastSeenQuitCount === state.lastSeen.quitCount;
+        if (unchanged) continue;
+        updated++;
+        await tx.rankingSeasonBaseline.update({ where: { characterId: character.character_id }, data: { ...stateColumns(state), lastSeenAt: now } });
+      }
+      return { characters: characters.length, created, updated, initialized, resets };
+    }, { maxWait: 5_000, timeout: 120_000 });
+    if (result.created || result.resets) this.publicCache.clear();
+    return result;
   }
 
   async resetRankingSeason(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
@@ -105,8 +127,8 @@ export class RankingSeasonService {
     return result;
   }
 
-  // Fecha somente a classificacao. O cron chama no domingo anterior ao reset do GF;
-  // o botao manual reaproveita a mesma etapa imediatamente antes do reset de baseline.
+  // Foto historica da classificacao (cron de domingo). Nunca altera baselines nem
+  // pontos guardados; o reset manual reaproveita a mesma etapa antes de zerar.
   async captureRankingSeasonSnapshot(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
       throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o snapshot do ranking.");
@@ -148,7 +170,7 @@ export class RankingSeasonService {
         throw new AppError(409, "CONFLICT", "Limite de 500 fotografias administrativas atingido.");
       }
       const [ranking, baseline] = await Promise.all([
-        this.getRanking(undefined, { allowReanchor: false, database: tx }),
+        this.getRanking(undefined, { database: tx }),
         tx.rankingSeasonBaseline.findFirst({ orderBy: { seasonStartedAt: "desc" }, select: { seasonStartedAt: true } })
       ]);
       // Persiste exatamente a representacao exibida pelo ranking publico, sem
@@ -194,54 +216,6 @@ export class RankingSeasonService {
     return snapshot;
   }
 
-  // Atualiza somente os baselines, mas nunca sem a fotografia final esperada.
-  async resetRankingBaseline(input: {
-    source: ResetSource;
-    initiatedBy?: string;
-    now?: Date;
-    requiredSnapshotAt?: Date;
-  }) {
-    if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) {
-      throw new AppError(503, "SERVICE_UNAVAILABLE", "Banco GF nao configurado para o reset do ranking.");
-    }
-    const now = input.now ?? new Date();
-    return prisma.$transaction(async (tx) => {
-      await this.acquireOperationLock(tx);
-
-      const latestBaseline = await tx.rankingSeasonBaseline.findFirst({
-        orderBy: { seasonStartedAt: "desc" },
-        select: { seasonStartedAt: true }
-      });
-      if (latestBaseline && now.getTime() - latestBaseline.seasonStartedAt.getTime() < RESET_COOLDOWN_MS) {
-        throw new AppError(409, "CONFLICT", "O ranking foi resetado ha menos de cinco minutos.");
-      }
-
-      const latest = await tx.rankingSeasonHistory.findFirst({
-        orderBy: { savedAt: "desc" },
-        select: { savedAt: true }
-      });
-      const snapshotValid = input.requiredSnapshotAt
-        ? Boolean(latest && latest.savedAt.getTime() === input.requiredSnapshotAt.getTime())
-        : Boolean(
-            latest &&
-              isSameDay(
-                toRankingCalendarDate(latest.savedAt),
-                expectedSnapshotDate(toRankingCalendarDate(now))
-              )
-          );
-      if (!snapshotValid) {
-        console.error("ranking season reset blocked: expected snapshot is missing or stale");
-        throw new AppError(
-          409,
-          "CONFLICT",
-          "Snapshot final da temporada ausente ou desatualizado. Execute o snapshot antes do reset."
-        );
-      }
-
-      return this.updateRankingBaselines(tx, now);
-    }, { maxWait: 5_000, timeout: 60_000 });
-  }
-
   async getHistory() {
     return prisma.rankingSeasonHistory.findMany({ orderBy: { savedAt: "desc" } });
   }
@@ -263,9 +237,11 @@ export class RankingSeasonService {
       orderBy: { seasonStartedAt: "desc" },
       select: { seasonStartedAt: true }
     });
-    const ranking = characters
-      ? computeSeasonEntries(characters, await tx.rankingSeasonBaseline.findMany()).entries
-      : await this.getRanking(undefined, { allowReanchor: true, database: tx });
+    // Somente leitura: o fechamento nunca altera baselines nem pontos guardados.
+    const ranking = computeSeasonEntries(
+      characters ?? await gfDatabaseService.getActiveRankingCharacters(null),
+      await tx.rankingSeasonBaseline.findMany()
+    ).entries;
     const snapshot = ranking.slice(0, 50).map((entry, index) => ({ position: index + 1, ...entry }));
     const history = await tx.rankingSeasonHistory.create({
       data: { periodStart: previousBaseline?.seasonStartedAt ?? defaultPeriodStart(now), periodEnd: now, snapshot, source: input.source, initiatedBy: input.initiatedBy }
@@ -273,21 +249,58 @@ export class RankingSeasonService {
     return { historyEntries: snapshot.length, savedAt: history.savedAt };
   }
 
+  // Reset manual da season: nova base = totais atuais e zera tambem os pontos guardados,
+  // inclusive de personagens que nao aparecem mais (excluidos) no GF DB.
   private async updateRankingBaselines(
     tx: Prisma.TransactionClient,
     startedAt: Date,
     currentCharacters?: ActiveRankingCharacterRow[]
   ) {
     const characters = currentCharacters ?? await gfDatabaseService.getActiveRankingCharacters(null);
+    await tx.rankingSeasonBaseline.updateMany({
+      data: { carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0 }
+    });
+    // Personagens fora da leitura (excluidos): a nova base e o ultimo total visto, para
+    // que uma restauracao nao traga de volta pontos da season encerrada.
+    const activeIds = new Set(characters.map((character) => character.character_id));
+    const missing = (await tx.rankingSeasonBaseline.findMany()).filter((row) => !activeIds.has(row.characterId));
+    for (const row of missing) {
+      await tx.rankingSeasonBaseline.update({
+        where: { characterId: row.characterId },
+        data: {
+          winCount: row.lastSeenWinCount ?? row.winCount, loseCount: row.lastSeenLoseCount ?? row.loseCount,
+          mvpCount: row.lastSeenMvpCount ?? row.mvpCount, quitCount: row.lastSeenQuitCount ?? row.quitCount,
+          seasonStartedAt: startedAt
+        }
+      });
+    }
     for (const character of characters) {
+      const counts = careerCounts(character);
+      const columns = {
+        ...counts,
+        carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
+        lastSeenWinCount: counts.winCount, lastSeenLoseCount: counts.loseCount,
+        lastSeenMvpCount: counts.mvpCount, lastSeenQuitCount: counts.quitCount,
+        lastSeenAt: startedAt, seasonStartedAt: startedAt
+      };
       await tx.rankingSeasonBaseline.upsert({
         where: { characterId: character.character_id },
-        create: { characterId: character.character_id, ...careerCounts(character), seasonStartedAt: startedAt },
-        update: { ...careerCounts(character), seasonStartedAt: startedAt }
+        create: { characterId: character.character_id, ...columns },
+        update: columns
       });
     }
     return { seasonStartedAt: startedAt, players: characters.length };
   }
+}
+
+function stateColumns(state: ObservedSeasonState) {
+  return {
+    ...state.base,
+    carriedWinCount: state.carried.winCount, carriedLoseCount: state.carried.loseCount,
+    carriedMvpCount: state.carried.mvpCount, carriedQuitCount: state.carried.quitCount,
+    lastSeenWinCount: state.lastSeen.winCount, lastSeenLoseCount: state.lastSeen.loseCount,
+    lastSeenMvpCount: state.lastSeen.mvpCount, lastSeenQuitCount: state.lastSeen.quitCount
+  };
 }
 
 export const rankingSeasonService = new RankingSeasonService();

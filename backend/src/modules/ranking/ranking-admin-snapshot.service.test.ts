@@ -17,7 +17,7 @@ test("fotografia administrativa e persistida em modelo separado e sem reanchor",
   const source = methodSource("captureAdminSnapshot", "listAdminSnapshots");
   assert.match(schemaSource, /model RankingAdminSnapshot/);
   assert.match(schemaSource, /@@map\("ranking_admin_snapshots"\)/);
-  assert.match(source, /allowReanchor: false/);
+  assert.doesNotMatch(source, /allowReanchor/);
   assert.match(source, /rankingAdminSnapshot\.create/);
   assert.doesNotMatch(source, /rankingSeasonHistory\.(create|update|delete)/);
   assert.doesNotMatch(source, /rankingSeasonBaseline\.(create|update|upsert|delete)/);

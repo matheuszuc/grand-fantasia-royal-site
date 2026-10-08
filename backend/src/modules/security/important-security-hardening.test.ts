@@ -89,20 +89,8 @@ test("relatorio diario percorre paginas sem carregar o dia inteiro", async () =>
   } finally { env.SECURITY_REPORT_PAGE_SIZE = previousSize; mock.restoreAll(); }
 });
 
-test("reset automatico falha fechado quando snapshot esperado nao existe", async () => {
-  const previousEnabled = env.GAME_DELIVERY_ENABLED;
-  env.GAME_DELIVERY_ENABLED = true;
-  mock.method(gfDatabaseService, "isConfigured", () => true);
-  const characters = mock.method(gfDatabaseService, "getActiveRankingCharacters", async () => []);
-  const originalFind = prisma.rankingSeasonHistory.findFirst;
-  prisma.rankingSeasonHistory.findFirst = (async () => null) as typeof prisma.rankingSeasonHistory.findFirst;
-  try {
-    await assert.rejects(
-      () => rankingSeasonService.resetRankingBaseline({ source: "automatic", now: new Date("2026-08-03T03:05:00Z") }),
-      /Snapshot final/
-    );
-    assert.equal(characters.mock.callCount(), 0);
-  } finally { env.GAME_DELIVERY_ENABLED = previousEnabled; prisma.rankingSeasonHistory.findFirst = originalFind; mock.restoreAll(); }
+test("nao existe reset automatico do ranking: o servico nao expoe reset de baseline sem arquivo", () => {
+  assert.equal("resetRankingBaseline" in rankingSeasonService, false);
 });
 
 test("API keys novas expiram, legadas sem expiracao continuam validas e podem ser renovadas", async () => {
