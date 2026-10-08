@@ -1302,12 +1302,16 @@ model RankingSeasonBaseline {
   loseCount       Int      @default(0) @map("lose_count")
   mvpCount        Int      @default(0) @map("mvp_count")
   quitCount       Int      @default(0) @map("quit_count")
+  // Contador bruto do jogo; quit_count e so derivado (join - win - lose).
+  joinCount       Int      @default(0) @map("join_count")
   // Pontos da season guardados antes de um zeramento da arena do jogo.
+  carriedJoinCount  Int @default(0) @map("carried_join_count")
   carriedWinCount   Int @default(0) @map("carried_win_count")
   carriedLoseCount  Int @default(0) @map("carried_lose_count")
   carriedMvpCount   Int @default(0) @map("carried_mvp_count")
   carriedQuitCount  Int @default(0) @map("carried_quit_count")
   // Ultimos totais de carreira observados no GF DB (null ate a primeira leitura).
+  lastSeenJoinCount Int?      @map("last_seen_join_count")
   lastSeenWinCount  Int?      @map("last_seen_win_count")
   lastSeenLoseCount Int?      @map("last_seen_lose_count")
   lastSeenMvpCount  Int?      @map("last_seen_mvp_count")
