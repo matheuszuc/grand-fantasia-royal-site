@@ -24,7 +24,7 @@ function setup(initialRows: Row[] = []) {
   mock.method(gfDatabaseService, "isConfigured", () => true);
   mock.method(gfDatabaseService, "getActiveRankingCharacters", async () => gf.map((row) => ({ ...row })));
   const defaults = {
-    winCount: 0, loseCount: 0, mvpCount: 0, quitCount: 0,
+    winCount: 0, loseCount: 0, mvpCount: 0, quitCount: 0, joinCount: 0, carriedJoinCount: 0, lastSeenJoinCount: null,
     carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
     lastSeenWinCount: null, lastSeenLoseCount: null, lastSeenMvpCount: null, lastSeenQuitCount: null
   };
@@ -67,6 +67,9 @@ function setup(initialRows: Row[] = []) {
     async points() {
       const ranking = await rankingSeasonService.getRanking(undefined, { database: tx as never });
       return Object.fromEntries(ranking.map((entry) => [entry.playerName, entry.points]));
+    },
+    async entry(name: string) {
+      return (await rankingSeasonService.getRanking(undefined, { database: tx as never })).find((entry) => entry.playerName === name);
     },
     restore() {
       env.GAME_DELIVERY_ENABLED = previousEnabled;
@@ -184,6 +187,67 @@ test("formula de acumulo pura: zeramento sem observacao anterior equivale ao mod
   ]);
   assert.equal(entries[0]!.points, 6);
   assert.deepEqual(reanchorCharacterIds, [1]);
+});
+
+test("arena em andamento (join+1 sem win/lose) seguida de vitoria nao dispara reset", async () => {
+  const db = setup([legacy(1, 10)]);
+  try {
+    db.setGf([char(1, "Alpha", 13, 1, 0, 14)]);
+    await rankingSeasonService.observeArenaCounters();
+    db.setGf([char(1, "Alpha", 13, 1, 0, 15)]); // entrou na arena: quit derivado sobe 1
+    assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    db.setGf([char(1, "Alpha", 14, 1, 0, 15)]); // venceu: quit derivado volta
+    assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    assert.equal((await db.points()).Alpha, 4 * 2 - 3);
+    const row = db.rows.get(1)!;
+    assert.deepEqual([row.carriedJoinCount, row.carriedWinCount, row.carriedQuitCount], [0, 0, 0]);
+    assert.equal(row.winCount, 10, "base nao pode ser zerada");
+  } finally { db.restore(); }
+});
+
+test("reset real (join/win/lose caem) dispara e preserva os pontos", async () => {
+  const db = setup([legacy(1, 10)]);
+  try {
+    db.setGf([char(1, "Alpha", 14, 1, 2, 16)]); // season: 4V 1D 2MVP 1 quit = 8-3+2-3
+    await rankingSeasonService.observeArenaCounters();
+    db.setGf([char(1, "Alpha", 0, 0, 0, 0)]);
+    assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 1);
+    assert.equal((await db.points()).Alpha, 4);
+    db.setGf([char(1, "Alpha", 1, 0, 0, 2)]); // 1V e 1 quit depois do zeramento
+    await rankingSeasonService.observeArenaCounters();
+    assert.equal((await db.entry("Alpha"))?.quitCount, 2);
+    assert.equal((await db.points()).Alpha, 4 + 2 - 3);
+  } finally { db.restore(); }
+});
+
+test("caso 200000113: base zerada, arenas em andamento nao geram carried falso", async () => {
+  const id = 200000113;
+  const db = setup([{ ...legacy(id, 0), lastSeenWinCount: 0, lastSeenLoseCount: 0, lastSeenMvpCount: 0, lastSeenQuitCount: 0 }]);
+  try {
+    let win = 0; let lose = 0; let mvp = 0;
+    for (let match = 1; match <= 27; match++) {
+      db.setGf([char(id, "oMaisBala", win, lose, mvp, match)]); // arena em andamento
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+      if (match === 5) lose++; else win++;
+      if (mvp < 20 && match % 4 !== 0) mvp++;
+      db.setGf([char(id, "oMaisBala", win, lose, mvp, match)]);
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    }
+    assert.deepEqual([win, lose, mvp], [26, 1, 20]);
+    const entry = await db.entry("oMaisBala");
+    assert.deepEqual([entry?.winCount, entry?.loseCount, entry?.mvpCount, entry?.quitCount], [26, 1, 20, 0]);
+    assert.equal(entry?.points, 26 * 2 - 3 + 20);
+    const row = db.rows.get(id)!;
+    assert.deepEqual([row.carriedWinCount, row.carriedQuitCount, row.carriedJoinCount], [0, 0, 0]);
+  } finally { db.restore(); }
+});
+
+test("leitura publica tambem ignora a queda de quit derivado", () => {
+  const baseline = { characterId: 1, winCount: 0, loseCount: 0, mvpCount: 0, quitCount: 0, joinCount: 0,
+    lastSeenJoinCount: 1, lastSeenWinCount: 0, lastSeenLoseCount: 0, lastSeenMvpCount: 0, lastSeenQuitCount: 1 };
+  const { entries, reanchorCharacterIds } = computeSeasonEntries([char(1, "Alpha", 1, 0, 0, 1)], [baseline]);
+  assert.deepEqual(reanchorCharacterIds, []);
+  assert.equal(entries[0]!.points, 2);
 });
 
 test("cron nao registra reset automatico, apenas foto de domingo e leitura periodica", () => {

@@ -2,7 +2,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { env } from "../../config/env.js";
 import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
-import { careerCounts, computeSeasonEntries, observeCharacter, type ObservedSeasonState } from "./ranking-season.js";
+import { computeSeasonEntries, derivedQuits, observeCharacter, rawCounts, type ObservedSeasonState, type RawCounts } from "./ranking-season.js";
 import type { Prisma } from "@prisma/client";
 import { getClassName } from "./class-map.js";
 
@@ -92,9 +92,9 @@ export class RankingSeasonService {
         }
         if (baseline.lastSeenWinCount == null) initialized++;
         if (state.resetDetected) resets++;
-        const unchanged = !state.resetDetected && baseline.lastSeenWinCount === state.lastSeen.winCount &&
-          baseline.lastSeenLoseCount === state.lastSeen.loseCount && baseline.lastSeenMvpCount === state.lastSeen.mvpCount &&
-          baseline.lastSeenQuitCount === state.lastSeen.quitCount;
+        const unchanged = !state.resetDetected && baseline.lastSeenJoinCount === state.lastSeen.joinCount &&
+          baseline.lastSeenWinCount === state.lastSeen.winCount && baseline.lastSeenLoseCount === state.lastSeen.loseCount &&
+          baseline.lastSeenMvpCount === state.lastSeen.mvpCount;
         if (unchanged) continue;
         updated++;
         await tx.rankingSeasonBaseline.update({ where: { characterId: character.character_id }, data: { ...stateColumns(state), lastSeenAt: now } });
@@ -258,7 +258,7 @@ export class RankingSeasonService {
   ) {
     const characters = currentCharacters ?? await gfDatabaseService.getActiveRankingCharacters(null);
     await tx.rankingSeasonBaseline.updateMany({
-      data: { carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0 }
+      data: { carriedJoinCount: 0, carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0 }
     });
     // Personagens fora da leitura (excluidos): a nova base e o ultimo total visto, para
     // que uma restauracao nao traga de volta pontos da season encerrada.
@@ -270,17 +270,14 @@ export class RankingSeasonService {
         data: {
           winCount: row.lastSeenWinCount ?? row.winCount, loseCount: row.lastSeenLoseCount ?? row.loseCount,
           mvpCount: row.lastSeenMvpCount ?? row.mvpCount, quitCount: row.lastSeenQuitCount ?? row.quitCount,
-          seasonStartedAt: startedAt
+          joinCount: row.lastSeenJoinCount ?? row.joinCount, seasonStartedAt: startedAt
         }
       });
     }
     for (const character of characters) {
-      const counts = careerCounts(character);
+      const current = rawCounts(character);
       const columns = {
-        ...counts,
-        carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
-        lastSeenWinCount: counts.winCount, lastSeenLoseCount: counts.loseCount,
-        lastSeenMvpCount: counts.mvpCount, lastSeenQuitCount: counts.quitCount,
+        ...stateColumns({ characterId: character.character_id, base: current, carried: ZERO_RAW, lastSeen: current, resetDetected: false }),
         lastSeenAt: startedAt, seasonStartedAt: startedAt
       };
       await tx.rankingSeasonBaseline.upsert({
@@ -293,13 +290,18 @@ export class RankingSeasonService {
   }
 }
 
+const ZERO_RAW: RawCounts = { joinCount: 0, winCount: 0, loseCount: 0, mvpCount: 0 };
+
+// Persiste os contadores brutos (join incluso). As colunas *_quit_count sao apenas o valor
+// derivado, mantido para leitura humana/compatibilidade; nenhuma logica depende delas.
 function stateColumns(state: ObservedSeasonState) {
   return {
-    ...state.base,
-    carriedWinCount: state.carried.winCount, carriedLoseCount: state.carried.loseCount,
-    carriedMvpCount: state.carried.mvpCount, carriedQuitCount: state.carried.quitCount,
-    lastSeenWinCount: state.lastSeen.winCount, lastSeenLoseCount: state.lastSeen.loseCount,
-    lastSeenMvpCount: state.lastSeen.mvpCount, lastSeenQuitCount: state.lastSeen.quitCount
+    joinCount: state.base.joinCount, winCount: state.base.winCount, loseCount: state.base.loseCount,
+    mvpCount: state.base.mvpCount, quitCount: derivedQuits(state.base),
+    carriedJoinCount: state.carried.joinCount, carriedWinCount: state.carried.winCount, carriedLoseCount: state.carried.loseCount,
+    carriedMvpCount: state.carried.mvpCount, carriedQuitCount: derivedQuits(state.carried),
+    lastSeenJoinCount: state.lastSeen.joinCount, lastSeenWinCount: state.lastSeen.winCount, lastSeenLoseCount: state.lastSeen.loseCount,
+    lastSeenMvpCount: state.lastSeen.mvpCount, lastSeenQuitCount: derivedQuits(state.lastSeen)
   };
 }
 
