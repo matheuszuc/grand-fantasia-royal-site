@@ -52,7 +52,8 @@ function wire(t: TestContext, options: { manualCredit?: boolean; payment?: boole
   stub(t, prisma.payment, "update", async () => ({}));
   stub(t, prisma.order, "findUnique", async () => ({ id: ORDER_ID, userId: USER_ID, createdAt: new Date("2026-09-25T20:00:00Z"), rewardAmount: 1000, rewardType: "ROYAL_COIN" }));
   stub(t, prisma.gameAccount, "findFirst", async () => ({ gameLogin: "haya" }));
-  stub(t, prisma.paymentAuditLog, "findMany", async () => options.manualCredit
+  // Consulta SQL da trava de credito manual (conta filtrada no banco).
+  stub(t, prisma, "$queryRaw", async () => options.manualCredit
     ? [{ id: "00000000-0000-4000-8000-00000000d001", metadata: { accountName: "haya", apAmount: 1000 }, createdAt: new Date("2026-09-25T23:53:40Z") }]
     : []);
   const audits = stub(t, prisma.paymentAuditLog, "create", async ({ data }: { data: unknown }) => data);

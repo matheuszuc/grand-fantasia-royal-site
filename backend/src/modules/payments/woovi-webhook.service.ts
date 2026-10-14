@@ -7,12 +7,12 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { hashRequest } from "../idempotency/idempotency.utils.js";
-import { findBlockingManualCredits, MANUAL_CREDIT_BLOCK_REASON } from "../orders/manual-credit-guard.js";
+import { findBlockingManualCredits, MANUAL_CREDIT_BLOCK_REASON, ManualCreditBlockedError } from "../orders/manual-credit-guard.js";
 import { ordersService } from "../orders/orders.service.js";
 import { recordPaymentAudit } from "./audit.service.js";
 import { recordWebhookOutcome, recordWebhookReceived, type WebhookOutcome } from "./woovi-webhook-telemetry.js";
 
-const webhookEnvelopeSchema = z.object({
+export const webhookEnvelopeSchema = z.object({
   event: z.string().min(1),
   charge: z.object({
     correlationID: z.string().uuid(),
@@ -20,25 +20,25 @@ const webhookEnvelopeSchema = z.object({
     endToEndId: z.string().min(1).max(200).optional(),
     status: z.string().min(1).max(80),
     value: z.number().int().positive()
-  }).passthrough().optional(),
+  }).strip().optional(),
   refundTransaction: z.object({
     endToEndId: z.string().min(1).max(200),
     status: z.string().min(1).max(80),
     value: z.number().int().positive(),
     partial: z.boolean().optional()
-  }).passthrough().optional(),
+  }).strip().optional(),
   originalTransaction: z.object({
     transactionID: z.string().min(1).max(200).optional(),
     endToEndId: z.string().min(1).max(200).optional(),
     correlationID: z.string().uuid().optional()
-  }).passthrough().optional(),
+  }).strip().optional(),
   dispute: z.object({
     status: z.string().min(1).max(80),
     endToEndId: z.string().min(1).max(200),
     transactionID: z.string().min(1).max(200).optional(),
     value: z.number().int().positive()
-  }).passthrough().optional()
-}).passthrough();
+  }).strip().optional()
+}).strip();
 
 type WooviChargeCompleted = NonNullable<z.infer<typeof webhookEnvelopeSchema>["charge"]>;
 type WooviEnvelope = z.infer<typeof webhookEnvelopeSchema>;
@@ -236,6 +236,8 @@ export class WooviWebhookService {
         return response;
       }
 
+      // A checagem acima e so a resposta rapida; a definitiva roda dentro da transacao
+      // de aprovacao, sob o lock da conta GF (ManualCreditBlockedError, ja auditado).
       const result = await ordersService.approvePaymentFromVerifiedWebhook({
         paymentId: payment.id,
         providerPaymentId: charge.correlationID,
@@ -260,6 +262,11 @@ export class WooviWebhookService {
       await this.finish(key, response);
       return response;
     } catch (error) {
+      if (error instanceof ManualCreditBlockedError) {
+        const response = { accepted: true, approved: false, reason: MANUAL_CREDIT_BLOCK_REASON };
+        await this.finish(key, response);
+        return response;
+      }
       await prisma.idempotencyKey.updateMany({
         where: { scope: "payment_webhook", key, status: "processing" },
         data: { status: "failed", lockedUntil: null, responseStatus: null, responseBody: Prisma.JsonNull }
@@ -292,20 +299,28 @@ export class WooviWebhookService {
     if (!acquired) return { accepted: true, duplicate: true };
 
     try {
-      const payment = await prisma.payment.findFirst({
-        where: {
-          provider: "woovi",
-          OR: [
-            ...referenceIds.map((value) => ({ providerTxid: value })),
-            ...referenceIds.map((value) => ({ providerEventId: value })),
-            ...(original?.correlationID ? [{ orderId: original.correlationID }] : [])
-          ]
-        }
-      });
-      if (!payment) {
+      const lookup = await this.findReversedPayment(referenceIds, original?.transactionID, original?.correlationID);
+      if (lookup.kind === "ambiguous") {
+        // Fail closed: mais de um pagamento casa com os identificadores do estorno.
+        // Nada e alterado; o evento fica registrado para conciliacao manual.
+        await recordPaymentAudit(prisma, {
+          actorType: "webhook",
+          eventType: "PAYMENT_REVERSAL_AMBIGUOUS_MATCH",
+          entityType: "payment",
+          requestInfo: { requestId },
+          success: false,
+          reason: "ambiguous_payment_match",
+          metadata: { event: envelope.event, eventId, referenceIds, candidatePaymentIds: lookup.paymentIds, source: "rsa_verified_webhook" }
+        });
+        const response = { accepted: true, ignored: true, reason: "ambiguous_payment_match" };
+        await this.finish(key, response);
+        return response;
+      }
+      if (lookup.kind === "not_found") {
         await this.finish(key, { accepted: true, ignored: true, reason: "payment_not_found" });
         return { accepted: true, ignored: true, reason: "payment_not_found" };
       }
+      const payment = lookup.payment;
 
       const result = await ordersService.reversePaymentFromVerifiedWebhook({
         paymentId: payment.id,
@@ -334,6 +349,26 @@ export class WooviWebhookService {
       });
       throw error;
     }
+  }
+
+  // Localiza o pagamento estornado exigindo correspondencia UNICA. Prioridade:
+  // 1) transactionID original (providerTxid); 2) correlationID original (orderId);
+  // 3) demais identificadores (endToEndId etc.) em providerTxid/providerEventId.
+  // O primeiro nivel que casar decide; dois ou mais pagamentos nele => ambiguo.
+  private async findReversedPayment(referenceIds: string[], originalTransactionId?: string, originalCorrelationId?: string) {
+    const tiers: Prisma.PaymentWhereInput[] = [
+      ...(originalTransactionId ? [{ providerTxid: originalTransactionId }] : []),
+      ...(originalCorrelationId ? [{ orderId: originalCorrelationId }] : []),
+      ...(referenceIds.length > 0
+        ? [{ OR: [...referenceIds.map((value) => ({ providerTxid: value })), ...referenceIds.map((value) => ({ providerEventId: value }))] }]
+        : [])
+    ];
+    for (const where of tiers) {
+      const found = await prisma.payment.findMany({ where: { provider: "woovi", ...where }, orderBy: { id: "asc" }, take: 2 });
+      if (found.length > 1) return { kind: "ambiguous" as const, paymentIds: found.map((payment) => payment.id) };
+      if (found.length === 1) return { kind: "found" as const, payment: found[0]! };
+    }
+    return { kind: "not_found" as const };
   }
 
   private async acquire(key: string, correlationID: string, eventId: string) {

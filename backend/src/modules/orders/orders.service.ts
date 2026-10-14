@@ -22,6 +22,12 @@ import {
 import { lockBattlePassPremiumPurchaseTx } from "../battle-pass/battle-pass-premium-lock.js";
 import { normalizeFinanceRevenueSource } from "../dashboard/finance.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
+import {
+  findBlockingManualCredits,
+  lockManualCreditAccount,
+  MANUAL_CREDIT_BLOCK_REASON,
+  ManualCreditBlockedError
+} from "./manual-credit-guard.js";
 import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
@@ -97,6 +103,8 @@ type ApprovePaymentInput = {
   providerPayloadHash?: string | null;
   requestId?: string | null;
   metadata?: Prisma.InputJsonValue;
+  // Auditorias de credito manual que o operador declarou nao se referirem ao pedido.
+  acknowledgedManualCreditAuditIds?: string[];
 };
 
 type ReversePaymentInput = {
@@ -1113,6 +1121,34 @@ export class OrdersService {
   }
 
   async approvePaymentFromVerifiedWebhook(input: ApprovePaymentInput) {
+    try {
+      return await this.approvePaymentInTransaction(input);
+    } catch (error) {
+      if (error instanceof ManualCreditBlockedError) {
+        const payment = await prisma.payment.findUnique({ where: { id: input.paymentId }, select: { userId: true, orderId: true } });
+        await recordPaymentAudit(prisma, {
+          actorType: "webhook",
+          eventType: "PAYMENT_AUTO_APPROVE_BLOCKED_MANUAL_CREDIT",
+          entityType: "payment",
+          entityId: input.paymentId,
+          userId: payment?.userId ?? null,
+          orderId: payment?.orderId ?? null,
+          paymentId: input.paymentId,
+          requestInfo: { requestId: input.requestId ?? undefined },
+          success: false,
+          reason: MANUAL_CREDIT_BLOCK_REASON,
+          metadata: {
+            ...(input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata) ? input.metadata : {}),
+            candidateAuditIds: error.auditIds,
+            checkedInsideTransaction: true
+          }
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async approvePaymentInTransaction(input: ApprovePaymentInput) {
     const approval = await prisma.$transaction(async (tx) => {
       const now = new Date();
 
@@ -1213,6 +1249,20 @@ export class OrdersService {
           metadata: input.metadata
         });
         throw new AppError(409, "CONFLICT", "Pagamento nao pode ser aprovado nesse status.");
+      }
+
+      // Trava contra AP em dobro DENTRO da transacao, depois do FOR UPDATE e sob o lock
+      // por conta GF compartilhado com POST /admin/game/credit-ap. A checagem feita pelos
+      // chamadores antes da transacao continua (resposta rapida), mas so esta e
+      // definitiva: um credito manual concluido no meio do caminho e visto aqui.
+      if (payment.order.rewardType !== BATTLE_PASS_PREMIUM_REWARD_TYPE) {
+        const link = await tx.gameAccount.findFirst({
+          where: { userId: payment.userId, status: "linked" },
+          select: { gameLogin: true }
+        });
+        if (link) await lockManualCreditAccount(tx, link.gameLogin);
+        const blocking = await findBlockingManualCredits(payment.order, input.acknowledgedManualCreditAuditIds ?? [], tx);
+        if (blocking.length > 0) throw new ManualCreditBlockedError(blocking);
       }
 
       // Verify user is still active before delivering rewards

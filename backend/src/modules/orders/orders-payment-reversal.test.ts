@@ -90,6 +90,8 @@ test("pagamento aprovado de usuario bloqueado fica retido sem criar entrega", as
     },
     order: { update: async (args: any) => { orderUpdates.push(args); return args.data; } },
     user: { findUnique: async () => ({ id: "33333333-3333-4333-8333-333333333333", status: "suspended", emailVerifiedAt: new Date() }) },
+    // Trava de credito manual dentro da transacao: sem conta vinculada, sem candidatos.
+    gameAccount: { findFirst: async () => null },
     paymentAuditLog: { create: async (args: any) => { audits.push(args); return {}; } }
   };
   const restore = replaceMethod(prisma as unknown as Record<string, unknown>, "$transaction", async (callback: any) => callback(tx));
