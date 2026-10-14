@@ -11,6 +11,7 @@ import { securityEventsService } from "../security/security-events.service.js";
 import { sessionsService } from "../sessions/sessions.service.js";
 import { manualRewardPurchaseService } from "./manual-reward-purchase.service.js";
 import { manualPurchaseBodySchema } from "./manual-reward-purchase.routes.js";
+import { adminApiKeyService } from "../admin/admin-api-key.service.js";
 
 test("somente ADMIN entra nas rotas da recarga manual; USER recebe 403", async () => {
   const app = await buildApp();
@@ -143,6 +144,121 @@ test("POST exige role, CSRF, origem e codigo; rejeicao audita sem executar compr
     session.mock.restore(); current.mock.restore();
     env.ADMIN_RESET_CONFIRMATION_CODE = previousCode;
     env.NODE_ENV = previousEnv;
+    await app.close();
+  }
+});
+
+// A suite roda com NODE_ENV=development (bypass de origem); estes testes forcam
+// producao para exercitar a checagem de Origin de verdade.
+async function buildProductionApp() {
+  const app = await buildApp();
+  const previous = env.NODE_ENV;
+  env.NODE_ENV = "production";
+  const record = mock.method(securityEventsService, "record", async () => undefined as never);
+  app.addHook("onClose", async () => { env.NODE_ENV = previous; record.mock.restore(); });
+  return app;
+}
+
+function mockApiKey(scope: string) {
+  return mock.method(adminApiKeyService, "findActiveBySecret", async (secret: string) => secret === "suk_valid" ? ({
+    id: "key-audit", userId: "00000000-0000-4000-8000-0000000000aa", scope,
+    user: { id: "00000000-0000-4000-8000-0000000000aa", role: "ADMIN", status: "active" }
+  }) as never : null);
+}
+
+test("GET /audit aceita X-Admin-Api-Key valida (orders_read) sem Origin nem cookie", async () => {
+  const app = await buildProductionApp();
+  const findKey = mockApiKey("orders_read");
+  mock.method(adminApiKeyService, "touchLastUsed", async () => undefined as never);
+  const originalTransaction = prisma.$transaction;
+  let transactionCalls = 0;
+  prisma.$transaction = (async () => {
+    transactionCalls += 1;
+    return [1, [{ id: "a1", gameLogin: "player1", email: "p@x.com", rcBefore: 0, rcAdded: 100, rcAfter: 100,
+      externalReference: "REF", status: "delivered", performedBy: "admin", deliveredAt: null,
+      createdAt: new Date(0), updatedAt: new Date(0) }]];
+  }) as unknown as typeof prisma.$transaction;
+  try {
+    const response = await app.inject({
+      method: "GET", url: "/admin/manual-reward-purchase/audit?page=1&limit=100&search=player",
+      headers: { "x-admin-api-key": "suk_valid" }
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    const body = response.json();
+    assert.deepEqual(body.pagination, { page: 1, limit: 100, total: 1, totalPages: 1 });
+    assert.deepEqual(Object.keys(body.audits[0]).sort(), ["createdAt", "deliveredAt", "email", "externalReference",
+      "gameLogin", "id", "performedBy", "rcAdded", "rcAfter", "rcBefore", "status", "updatedAt"]);
+    assert.equal(transactionCalls, 1);
+    // limit acima do maximo (100) continua rejeitado.
+    const tooBig = await app.inject({
+      method: "GET", url: "/admin/manual-reward-purchase/audit?limit=101", headers: { "x-admin-api-key": "suk_valid" }
+    });
+    assert.equal(tooBig.statusCode, 400);
+  } finally {
+    prisma.$transaction = originalTransaction;
+    findKey.mock.restore();
+    mock.restoreAll();
+    await app.close();
+  }
+});
+
+test("GET /audit rejeita key invalida ou de outro escopo, sem cair no fluxo de cookie", async () => {
+  const app = await buildProductionApp();
+  let findKey = mockApiKey("orders_read");
+  const current = mock.method(authService, "getCurrentUser", async () => ({
+    id: "00000000-0000-4000-8000-000000000001", role: "ADMIN", status: "active", emailVerified: true
+  }) as never);
+  try {
+    const url = "/admin/manual-reward-purchase/audit";
+    const invalid = await app.inject({ method: "GET", url,
+      headers: { "x-admin-api-key": "suk_wrong", origin: "http://localhost:5173" } });
+    assert.equal(invalid.statusCode, 401);
+    findKey.mock.restore();
+    findKey = mockApiKey("battle_pass");
+    const wrongScope = await app.inject({ method: "GET", url, headers: { "x-admin-api-key": "suk_valid" } });
+    assert.equal(wrongScope.statusCode, 403);
+    assert.equal(current.mock.callCount(), 0);
+  } finally {
+    findKey.mock.restore();
+    current.mock.restore();
+    await app.close();
+  }
+});
+
+test("GET /audit sem key e com origem estranha continua bloqueado", async () => {
+  const app = await buildProductionApp();
+  const current = mock.method(authService, "getCurrentUser", async () => ({
+    id: "00000000-0000-4000-8000-000000000001", role: "ADMIN", status: "active", emailVerified: true
+  }) as never);
+  try {
+    const response = await app.inject({ method: "GET", url: "/admin/manual-reward-purchase/audit",
+      headers: { origin: "https://evil.example" } });
+    assert.equal(response.statusCode, 403);
+    assert.equal(current.mock.callCount(), 0);
+  } finally {
+    current.mock.restore();
+    await app.close();
+  }
+});
+
+test("rotas de escrita e demais leituras da recarga manual nao aceitam so a API key", async () => {
+  const app = await buildProductionApp();
+  const findKey = mockApiKey("*");
+  try {
+    const headers = { "x-admin-api-key": "suk_valid" };
+    for (const url of ["/admin/manual-reward-purchase/me", "/admin/manual-reward-purchase/user?search=player"]) {
+      assert.equal((await app.inject({ method: "GET", url, headers })).statusCode, 403, url);
+    }
+    const post = await app.inject({
+      method: "POST", url: "/admin/manual-reward-purchase",
+      headers: { ...headers, "content-type": "application/json" },
+      payload: { userId: "00000000-0000-4000-8000-000000000001", amount: 100, externalReference: "PAYPAL-XYZ123",
+        confirmationText: "player123", confirmationCode: "x" }
+    });
+    assert.equal(post.statusCode, 403);
+    assert.equal(findKey.mock.callCount(), 0);
+  } finally {
+    findKey.mock.restore();
     await app.close();
   }
 });
