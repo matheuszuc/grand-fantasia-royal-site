@@ -160,6 +160,15 @@ export class AdminGameIdempotencyService {
     });
   }
 
+  // Falha ANTES de qualquer escrita externa (ex.: espera do lock da conta cancelada):
+  // nada aconteceu no GF, entao a reserva e removida e a mesma chave pode ser reusada.
+  // So remove se ainda estiver "processing"; nunca toca em resultado desconhecido.
+  releaseUndispatched(id: string) {
+    return prisma.idempotencyKey.deleteMany({
+      where: { id, scope: ADMIN_GAME_ACTION_SCOPE, status: "processing" }
+    });
+  }
+
   markUnknownExternalOutcome(id: string, reason: string) {
     return prisma.idempotencyKey.updateMany({
       where: { id, status: "processing" },

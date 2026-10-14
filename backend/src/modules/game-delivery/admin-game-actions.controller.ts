@@ -117,6 +117,9 @@ export async function postAdminCreditApController(
       await adminGameIdempotencyService
         .markUnknownExternalOutcome(claimedIdempotencyId, "Falha apos iniciar escrita de AP no GF.")
         .catch(() => undefined);
+    } else if (claimedIdempotencyId) {
+      // Falhou antes de escrever no GF (ex.: esperando o lock da conta): falha limpa.
+      await adminGameIdempotencyService.releaseUndispatched(claimedIdempotencyId).catch(() => undefined);
     }
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
