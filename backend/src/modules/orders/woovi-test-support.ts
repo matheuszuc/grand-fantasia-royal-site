@@ -62,7 +62,17 @@ export function matches(row: Row, where: Row = {}): boolean {
 export function installDb(t: TestContext, db: Db) {
   const withPayment = (order: Row | undefined) => order && { ...order, payment: db.payments.find((p) => p.orderId === order.id) ?? null };
   const client: Row = {
-    $queryRaw: async () => [],
+    // Consulta SQL da trava de credito manual (manual-credit-guard): conta filtrada por
+    // lower(btrim(accountName)), sem limite. Locks/FOR UPDATE retornam vazio.
+    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (!strings.join("?").includes("payment_audit_logs")) return [];
+      const [eventType, createdAt, login] = values as [string, Date, string];
+      return db.audits
+        .filter((a) => a.eventType === eventType && a.success === true && a.createdAt >= createdAt
+          && String(a.metadata?.accountName ?? "").trim().toLowerCase() === login)
+        .sort((x, y) => x.createdAt - y.createdAt || String(x.id).localeCompare(String(y.id)))
+        .map((a) => ({ id: a.id, metadata: a.metadata, createdAt: a.createdAt }));
+    },
     $executeRaw: async () => 0,
     order: {
       // Consulta do cron: status, rewardType != premium, janela de idade e pagamento Woovi reconciliavel.

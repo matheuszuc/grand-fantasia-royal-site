@@ -6,7 +6,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { buildApp } from "../../app.js";
 import { ordersService } from "../orders/orders.service.js";
-import { WooviWebhookService } from "./woovi-webhook.service.js";
+import { WooviWebhookService, webhookEnvelopeSchema } from "./woovi-webhook.service.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PUBLIC_KEY_PEM = publicKey.export({ type: "spki", format: "pem" }).toString();
@@ -182,9 +182,9 @@ test("refund confirmado e disputa aceita usam os nomes oficiais e bloqueiam a en
     replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "create", async () => ({})),
     replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "update", async () => ({})),
     replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
-    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findFirst", async () => ({
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findMany", async () => [{
       id: "22222222-2222-4222-8222-222222222222"
-    }))
+    }])
   ];
   const reverse = mock.method(ordersService, "reversePaymentFromVerifiedWebhook", async (input: { kind: "refund" | "chargeback" }) => ({
     alreadyReversed: false,
@@ -252,4 +252,82 @@ test("rota aceita ping de cadastro sem assinatura ou com assinatura invalida", a
     env.WOOVI_WEBHOOK_PUBLIC_KEY = originalPublicKey;
     mock.restoreAll();
   }
+});
+
+test("estorno que casa com mais de um pagamento nao altera nada e registra evento (fail closed)", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const lookups: unknown[] = [];
+  const audits: Array<Record<string, unknown>> = [];
+  const restores = [
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "create", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "update", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findMany", async (args: unknown) => {
+      lookups.push(args);
+      return [{ id: "22222222-2222-4222-8222-222222222222" }, { id: "33333333-3333-4333-8333-333333333333" }];
+    }),
+    replaceMethod(prisma.paymentAuditLog as unknown as Record<string, unknown>, "create", async ({ data }: { data: Record<string, unknown> }) => {
+      audits.push(data);
+      return data;
+    })
+  ];
+  const reverse = mock.method(ordersService, "reversePaymentFromVerifiedWebhook", async () => ({}));
+
+  try {
+    const refund = refundPayload();
+    const result = await service.handle(refund, signPayload(refund));
+    assert.deepEqual(result, { accepted: true, ignored: true, reason: "ambiguous_payment_match" });
+    assert.equal(reverse.mock.callCount(), 0);
+    assert.equal(audits.length, 1);
+    assert.equal(audits[0]?.eventType, "PAYMENT_REVERSAL_AMBIGUOUS_MATCH");
+    // Primeiro nivel consultado: transactionID original da transacao.
+    const first = lookups[0] as { where: Record<string, unknown> };
+    assert.equal(first.where.providerTxid, JSON.parse(refund).originalTransaction.transactionID);
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    mock.restoreAll();
+  }
+});
+
+test("estorno prioriza o transactionID original: um unico pagamento nele decide, sem consultar o OR amplo", async () => {
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const lookups: Array<{ where: Record<string, unknown> }> = [];
+  const restores = [
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "create", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "update", async () => ({})),
+    replaceMethod(prisma.idempotencyKey as unknown as Record<string, unknown>, "updateMany", async () => ({ count: 0 })),
+    replaceMethod(prisma.payment as unknown as Record<string, unknown>, "findMany", async (args: { where: Record<string, unknown> }) => {
+      lookups.push(args);
+      return [{ id: "22222222-2222-4222-8222-222222222222" }];
+    })
+  ];
+  const reverse = mock.method(ordersService, "reversePaymentFromVerifiedWebhook", async () => ({}));
+
+  try {
+    const refund = refundPayload();
+    await service.handle(refund, signPayload(refund));
+    assert.equal(lookups.length, 1);
+    assert.equal(lookups[0]?.where.OR, undefined);
+    assert.equal(reverse.mock.calls[0]?.arguments[0]?.paymentId, "22222222-2222-4222-8222-222222222222");
+  } finally {
+    for (const restore of restores.reverse()) restore();
+    mock.restoreAll();
+  }
+});
+
+test("schema do webhook descarta campos desconhecidos (.strip) e a assinatura segue sobre o corpo bruto", async () => {
+  const parsed = webhookEnvelopeSchema.parse({
+    event: "OPENPIX:CHARGE_COMPLETED",
+    extra: "x",
+    charge: { correlationID: CORRELATION_ID, transactionID: TRANSACTION_ID, status: "COMPLETED", value: 5000, userId: "injetado" }
+  });
+  assert.equal("extra" in parsed, false);
+  assert.equal("userId" in (parsed.charge ?? {}), false);
+
+  // Campo extra assinado: aceito (assinatura confere com o corpo bruto). O mesmo corpo
+  // com o campo extra alterado depois da assinatura: rejeitado, mesmo sendo descartado.
+  const service = new WooviWebhookService(() => PUBLIC_KEY_PEM);
+  const signed = JSON.stringify({ event: "OPENPIX:CHARGE_COMPLETED", charge: { correlationID: CORRELATION_ID, transactionID: TRANSACTION_ID, status: "COMPLETED", value: 5000, note: "a" } });
+  const tampered = signed.replace('"note":"a"', '"note":"b"');
+  await assert.rejects(service.handle(tampered, signPayload(signed)), (error: any) => error.statusCode === 401);
 });

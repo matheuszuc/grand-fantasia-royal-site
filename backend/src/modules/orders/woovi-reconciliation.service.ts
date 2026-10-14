@@ -203,7 +203,8 @@ export class WooviReconciliationService {
       rawProviderStatus: verified.charge.statusDetail ?? verified.charge.status,
       providerPayloadHash: hashRequest({ correlationID: verified.charge.providerPaymentId, transactionID: verified.transactionId, value: verified.charge.amountCents }),
       requestId: input.requestInfo.requestId,
-      metadata: this.safeMetadata(order, verified, { source: "admin_woovi_reconciliation", deliveryMode: "normal" })
+      metadata: this.safeMetadata(order, verified, { source: "admin_woovi_reconciliation", deliveryMode: "normal" }),
+      acknowledgedManualCreditAuditIds: input.acknowledgedManualCreditAuditIds ?? []
     });
 
     const held = "held" in result && result.held === true;

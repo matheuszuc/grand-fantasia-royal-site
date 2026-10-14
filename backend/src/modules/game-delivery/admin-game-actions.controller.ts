@@ -19,6 +19,7 @@ import {
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { getHeaderValue } from "../idempotency/idempotency.utils.js";
 import { adminGameIdempotencyService } from "./admin-game-idempotency.service.js";
+import { lockManualCreditAccount } from "../orders/manual-credit-guard.js";
 import { gfDatabaseService } from "./gf-database.service.js";
 import { PRESTIGE_CATALOG, getPrestigeName } from "./prestige-catalog.js";
 
@@ -81,12 +82,6 @@ export async function postAdminCreditApController(
     }
 
     claimedIdempotencyId = idempotency.id;
-    externalWriteDispatched = true;
-    await gfDatabaseService.creditAp({
-      accountName: body.accountName,
-      apAmount: body.apAmount
-    });
-
     const responseBody = {
       ok: true,
       accountName: body.accountName,
@@ -94,16 +89,27 @@ export async function postAdminCreditApController(
       idempotencyKey: idempotency.key
     };
 
-    await recordPaymentAudit(prisma, {
-      actorType: "admin_future",
-      actorId,
-      eventType: "ADMIN_GAME_CREDIT_AP",
-      entityType: "game_account",
-      idempotencyKey: idempotency.key,
-      requestInfo,
-      success: true,
-      metadata
-    });
+    // Escrita no GF + auditoria de sucesso sob o lock da conta compartilhado com a
+    // aprovacao de pedidos (manual-credit-guard): uma aprovacao concorrente espera e
+    // entao enxerga esta auditoria, em vez de entregar um segundo CREDIT_AP.
+    await prisma.$transaction(async (tx) => {
+      await lockManualCreditAccount(tx, body.accountName);
+      externalWriteDispatched = true;
+      await gfDatabaseService.creditAp({
+        accountName: body.accountName,
+        apAmount: body.apAmount
+      });
+      await recordPaymentAudit(tx, {
+        actorType: "admin_future",
+        actorId,
+        eventType: "ADMIN_GAME_CREDIT_AP",
+        entityType: "game_account",
+        idempotencyKey: idempotency.key,
+        requestInfo,
+        success: true,
+        metadata
+      });
+    }, { maxWait: 10_000, timeout: 60_000 });
     await adminGameIdempotencyService.complete(idempotency.id, 200, responseBody);
     reply.send(responseBody);
   } catch (error) {
@@ -111,6 +117,9 @@ export async function postAdminCreditApController(
       await adminGameIdempotencyService
         .markUnknownExternalOutcome(claimedIdempotencyId, "Falha apos iniciar escrita de AP no GF.")
         .catch(() => undefined);
+    } else if (claimedIdempotencyId) {
+      // Falhou antes de escrever no GF (ex.: esperando o lock da conta): falha limpa.
+      await adminGameIdempotencyService.releaseUndispatched(claimedIdempotencyId).catch(() => undefined);
     }
     await recordPaymentAudit(prisma, {
       actorType: "admin_future",
