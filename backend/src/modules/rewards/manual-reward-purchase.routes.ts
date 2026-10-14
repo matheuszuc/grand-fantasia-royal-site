@@ -7,6 +7,7 @@ import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
 import { requireAdmin } from "../../middlewares/require-admin.js";
+import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import { recordPaymentAudit } from "../payments/audit.service.js";
 import { adminReadRateLimit, adminWriteRateLimit } from "../security/rate-limit.js";
@@ -124,11 +125,26 @@ async function getAudit(request: FastifyRequest, reply: FastifyReply) {
   reply.send({ audits, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
 }
 
+// GET /audit e o UNICO endpoint desta rota acessivel tambem pela ferramenta externa
+// (Royal Team) via X-Admin-Api-Key, com o mesmo scope de leitura de pedidos usado em
+// GET /admin/orders/purchase-totals ("orders_read"). Com o header presente, vale SO a
+// key (sem fallback para cookie e sem checagem de Origin); sem o header, segue o
+// fluxo do painel web: origem permitida + sessao de ADMIN. Escritas nao mudam.
+const requireAuditApiKey = requireAdminToolAuth("orders_read");
+async function requireAuditReadAuth(request: FastifyRequest, reply: FastifyReply) {
+  if (request.headers["x-admin-api-key"] !== undefined) {
+    await requireAuditApiKey(request);
+    return;
+  }
+  await requireAllowedOrigin(request, reply);
+  await requireAdmin(request);
+}
+
 export async function manualRewardPurchaseRoutes(app: FastifyInstance) {
   const read = [requireAllowedOrigin, requireAdmin, adminReadRateLimit];
   const write = [requireAllowedOrigin, requireAdmin, adminWriteRateLimit, requireJsonContentType, requireCsrf];
   app.get("/me", { preHandler: read }, getMe);
   app.get("/user", { preHandler: read }, getUser);
-  app.get("/audit", { preHandler: read }, getAudit);
+  app.get("/audit", { preHandler: [requireAuditReadAuth, adminReadRateLimit] }, getAudit);
   app.post("/", { preHandler: write }, postPurchase);
 }
