@@ -92,6 +92,15 @@ export function observeCharacter(character: ActiveRankingCharacterRow, baseline:
   return { characterId: character.character_id, base: { ...ZERO_RAW }, carried: nextCarried, lastSeen: current, resetDetected };
 }
 
+function observeWithoutReset(character: ActiveRankingCharacterRow, baseline: SeasonBaselineCounts): ObservedSeasonState {
+  const base = baseOf(baseline);
+  const lastSeen = lastSeenOf(baseline, base);
+  const current = rawCounts(character);
+  const safe = { ...lastSeen };
+  for (const key of RAW_KEYS) safe[key] = Math.max(lastSeen[key], current[key]);
+  return { characterId: character.character_id, base, carried: carriedOf(baseline), lastSeen: safe, resetDetected: false };
+}
+
 // Quits da season saem dos deltas brutos acumulados, nunca de quits armazenados.
 export function seasonRawCounts(state: ObservedSeasonState): RawCounts {
   const result = { ...ZERO_RAW };
@@ -103,11 +112,36 @@ export function seasonCounts(state: ObservedSeasonState): Counts {
   return toCounts(seasonRawCounts(state));
 }
 
-export function computeSeasonEntries(characters: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]) {
+// Protecao extra: o join com battlefield_career e por id e nunca deveria repetir um
+// personagem, mas se repetir a leitura e ambigua. Fica uma linha por character_id
+// (a de maiores contadores, para exibicao) e os ids repetidos sao devolvidos para que
+// o chamador nao detecte zeramento a partir dessa leitura.
+export function dedupeCharacterRows(rows: ActiveRankingCharacterRow[]) {
+  const byId = new Map<number, ActiveRankingCharacterRow>();
+  const duplicatedCharacterIds = new Set<number>();
+  for (const row of rows) {
+    const existing = byId.get(row.character_id);
+    if (!existing) { byId.set(row.character_id, row); continue; }
+    duplicatedCharacterIds.add(row.character_id);
+    const total = (r: ActiveRankingCharacterRow) => r.join_count + r.win_count + r.lose_count + r.mvp_count;
+    if (total(row) > total(existing)) byId.set(row.character_id, row);
+  }
+  return { characters: [...byId.values()], duplicatedCharacterIds };
+}
+
+export function computeSeasonEntries(rows: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]) {
+  const { characters, duplicatedCharacterIds } = dedupeCharacterRows(rows);
+  if (duplicatedCharacterIds.size > 0) {
+    console.warn("ranking: mais de uma linha de arena para o mesmo personagem; reset ignorado", { characterIds: [...duplicatedCharacterIds] });
+  }
   const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
   const reanchorCharacterIds: number[] = [];
   const entries: ComputedSeasonEntry[] = characters.map((character) => {
-    const state = observeCharacter(character, baselineByCharacter.get(character.character_id));
+    const baseline = baselineByCharacter.get(character.character_id);
+    // Leitura ambigua: mostra o estado ja persistido, sem aplicar zeramento.
+    const state = baseline && duplicatedCharacterIds.has(character.character_id)
+      ? observeWithoutReset(character, baseline)
+      : observeCharacter(character, baseline);
     if (state.resetDetected) reanchorCharacterIds.push(character.character_id);
     const counts = seasonCounts(state);
     return { characterId: character.character_id, playerName: character.player_name, playerClass: Number(character.player_class), points: seasonPoints(counts), ...counts };

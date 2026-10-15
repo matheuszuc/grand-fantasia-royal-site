@@ -255,3 +255,63 @@ test("cron nao registra reset automatico, apenas foto de domingo e leitura perio
   assert.doesNotMatch(source, /resetRankingSeason|resetRankingBaseline|RESET_CRON/);
   assert.match(source, /observeArenaCounters/);
 });
+
+test("join do Ranking Royal com battlefield_career e por id, nunca por nome", () => {
+  const source = readFileSync(new URL("../game-delivery/gf-database.service.ts", import.meta.url), "utf8");
+  assert.match(source, /LEFT JOIN battlefield_career bc ON bc\.player_id = pc\.id/);
+  assert.doesNotMatch(source, /bc\.player_name\s*=\s*pc\.given_name/);
+});
+
+test("dois personagens com o mesmo nome mantem cada um o proprio historico, sem reset falso", async () => {
+  const db = setup();
+  try {
+    for (let read = 0; read < 6; read++) {
+      db.setGf([char(500, "Gemeo", 10, 2, 3), char(501, "Gemeo", 1)]);
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    }
+    assert.deepEqual([db.rows.get(500)!.lastSeenWinCount, db.rows.get(500)!.carriedWinCount], [10, 0]);
+    assert.deepEqual([db.rows.get(501)!.lastSeenWinCount, db.rows.get(501)!.carriedWinCount], [1, 0]);
+    const ranking = await rankingSeasonService.getRanking(undefined, { database: { rankingSeasonBaseline: { findMany: async () => [...db.rows.values()] } } as never });
+    const byId = Object.fromEntries(ranking.map((entry) => [entry.characterId, entry]));
+    assert.deepEqual([byId[500]!.winCount, byId[500]!.points], [10, 10 * 2 - 2 * 3 + 3]);
+    assert.deepEqual([byId[501]!.winCount, byId[501]!.points], [1, 2]);
+  } finally { db.restore(); }
+});
+
+test("caso ShieldHero 200000070 (0 arenas) e 200000235 (1 vitoria): leituras repetidas nao inflam", async () => {
+  const db = setup();
+  try {
+    for (let read = 0; read < 10; read++) {
+      db.setGf([char(200000070, "ShieldHero", 0), char(200000235, "ShieldHero", 1)]);
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    }
+    const ranking = await rankingSeasonService.getRanking(undefined, { database: { rankingSeasonBaseline: { findMany: async () => [...db.rows.values()] } } as never });
+    const byId = Object.fromEntries(ranking.map((entry) => [entry.characterId, entry]));
+    assert.deepEqual([byId[200000070]!.winCount, byId[200000070]!.points], [0, 0]);
+    assert.deepEqual([byId[200000235]!.winCount, byId[200000235]!.points], [1, 2]);
+    assert.equal(db.rows.get(200000235)!.carriedWinCount, 0);
+  } finally { db.restore(); }
+});
+
+test("duas linhas de arena para o mesmo character_id na mesma leitura: sem reset e com aviso", async (t) => {
+  const db = setup();
+  const warn = t.mock.method(console, "warn", () => {});
+  try {
+    db.setGf([char(200000235, "ShieldHero", 1)]);
+    await rankingSeasonService.observeArenaCounters();
+    // Formato do bug antigo: o join por nome trazia a linha do 200000070 (0 arenas) junto.
+    for (let read = 0; read < 5; read++) {
+      db.setGf([char(200000235, "ShieldHero", 0), char(200000235, "ShieldHero", 1)]);
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+      db.setGf([char(200000235, "ShieldHero", 1), char(200000235, "ShieldHero", 0)]);
+      assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
+    }
+    const row = db.rows.get(200000235)!;
+    assert.deepEqual([row.carriedWinCount, row.lastSeenWinCount], [0, 1]);
+    assert.ok(warn.mock.calls.some((call) => String(call.arguments[0]).includes("mesmo personagem")));
+    const { entries, reanchorCharacterIds } = computeSeasonEntries([char(200000235, "ShieldHero", 0), char(200000235, "ShieldHero", 1)], [row as never]);
+    assert.deepEqual(reanchorCharacterIds, []);
+    assert.equal(entries.length, 1);
+    assert.deepEqual([entries[0]!.winCount, entries[0]!.points], [1, 2]);
+  } finally { db.restore(); }
+});

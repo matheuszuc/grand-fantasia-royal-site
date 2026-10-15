@@ -11,6 +11,7 @@ const USER_A = "00000000-0000-0000-0000-000000000001";
 const LOGIN_A = "playerA";
 const CHAR_A1 = "PlayerAChar1";
 const CHAR_A2 = "PlayerAChar2";
+const CHAR_IDS: Record<string, number> = { [CHAR_A1]: 200000101, [CHAR_A2]: 200000102 };
 
 // Prisma Client v6 model delegates (prisma.arenaWinBaseline, prisma.gameAccount, etc.)
 // are lazily-bound Proxies, not plain data properties: node:test's mock.method()
@@ -98,21 +99,22 @@ function baselineStore() {
 // Stub padrao: uma conta linkada, dois personagens no gf_gs. Returns restore fns
 // for every stubbed method (Prisma delegate methods use stubPrismaMethod;
 // gfDatabaseService methods are plain class methods so mock.method works on them).
-function stubGameData(charWins: Record<string, number>) {
+// extraCareerRows: linhas de battlefield_career de personagens de OUTRAS contas (ex.:
+// linha com nome desatualizado de um personagem renomeado/deletado).
+function stubGameData(charWins: Record<string, number>, extraCareerRows: Array<{ player_id: number; player_name: string; win_count: number }> = []) {
   const restoreIsConfigured = stubPrismaLikeMethod(gfDatabaseService, "isConfigured", () => true);
   const restoreFindMany = stubPrismaMethod(prisma.gameAccount, "findMany", (async () => [
     { userId: USER_A, gameLogin: LOGIN_A }
   ]) as typeof prisma.gameAccount.findMany);
-  const restoreCharacters = stubPrismaLikeMethod(gfDatabaseService, "getCharactersByAccountLogins", async () => [
-    { account_name: LOGIN_A, given_name: CHAR_A1 },
-    { account_name: LOGIN_A, given_name: CHAR_A2 }
+  const restoreCharacters = stubPrismaLikeMethod(gfDatabaseService, "getCharacterIdsByAccountLogins", async () => [
+    { id: CHAR_IDS[CHAR_A1]!, account_name: LOGIN_A, given_name: CHAR_A1 },
+    { id: CHAR_IDS[CHAR_A2]!, account_name: LOGIN_A, given_name: CHAR_A2 }
   ]);
   const restoreCareer = stubPrismaLikeMethod(gfDatabaseService, "getAllBattlefieldCareer", async () =>
-    Object.entries(charWins).map(([player_name, win_count]) => ({
-      player_name,
+    [...Object.entries(charWins).map(([player_name, win_count]) => ({ player_id: CHAR_IDS[player_name]!, player_name, win_count })), ...extraCareerRows].map((row) => ({
+      ...row,
       player_class: 0,
       join_count: 0,
-      win_count,
       lose_count: 0,
       mvp_count: 0
     }))
@@ -242,3 +244,20 @@ test("arena wins: win_count < baseline nao gera negativo nem erro", async () => 
   }
 });
 
+
+test("arena wins: soma vitorias por player_id e ignora linha de outro personagem com o mesmo nome", async () => {
+  const { rows, restoreUpsert, restoreUpdate } = baselineStore();
+  // Linha de battlefield_career com nome desatualizado (personagem renomeado/deletado
+  // de outra conta) com o MESMO nome de CHAR_A1. Pelo nome, sobrescreveria as 7 vitorias.
+  const restoreGameData = stubGameData({ [CHAR_A1]: 7, [CHAR_A2]: 3 }, [{ player_id: 200000999, player_name: CHAR_A1, win_count: 500 }]);
+  const grant = stubBattlePassGrant();
+  try {
+    await arenaWinsService.runCheck(new Date("2026-07-15T12:00:00Z"));
+    assert.equal(rows[0]!.baselineWinCount, 10);
+  } finally {
+    restoreGameData();
+    grant.restore();
+    restoreUpsert();
+    restoreUpdate();
+  }
+});

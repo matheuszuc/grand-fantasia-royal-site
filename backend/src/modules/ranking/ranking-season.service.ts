@@ -2,7 +2,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { env } from "../../config/env.js";
 import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
-import { computeSeasonEntries, derivedQuits, observeCharacter, rawCounts, type ObservedSeasonState, type RawCounts } from "./ranking-season.js";
+import { computeSeasonEntries, dedupeCharacterRows, derivedQuits, observeCharacter, rawCounts, type ObservedSeasonState, type RawCounts } from "./ranking-season.js";
 import type { Prisma } from "@prisma/client";
 import { getClassName } from "./class-map.js";
 
@@ -77,13 +77,18 @@ export class RankingSeasonService {
     const now = input.now ?? new Date();
     const result = await prisma.$transaction(async (tx) => {
       await this.acquireOperationLock(tx);
-      const characters = await gfDatabaseService.getActiveRankingCharacters(null);
+      const { characters, duplicatedCharacterIds } = dedupeCharacterRows(await gfDatabaseService.getActiveRankingCharacters(null));
+      if (duplicatedCharacterIds.size > 0) {
+        console.warn("ranking observe: mais de uma linha de arena para o mesmo personagem; reset nao sera detectado nessa leitura", { characterIds: [...duplicatedCharacterIds] });
+      }
       const baselines = await tx.rankingSeasonBaseline.findMany();
       const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
       const seasonStartedAt = baselines.reduce<Date | null>((latest, row) => !latest || row.seasonStartedAt > latest ? row.seasonStartedAt : latest, null) ?? now;
       let created = 0; let resets = 0; let initialized = 0; let updated = 0;
       for (const character of characters) {
         const baseline = byCharacter.get(character.character_id);
+        // Leitura ambigua: nao detecta zeramento nem altera o baseline existente.
+        if (baseline && duplicatedCharacterIds.has(character.character_id)) continue;
         const state = observeCharacter(character, baseline);
         if (!baseline) {
           created++;
@@ -256,7 +261,7 @@ export class RankingSeasonService {
     startedAt: Date,
     currentCharacters?: ActiveRankingCharacterRow[]
   ) {
-    const characters = currentCharacters ?? await gfDatabaseService.getActiveRankingCharacters(null);
+    const { characters } = dedupeCharacterRows(currentCharacters ?? await gfDatabaseService.getActiveRankingCharacters(null));
     await tx.rankingSeasonBaseline.updateMany({
       data: { carriedJoinCount: 0, carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0 }
     });

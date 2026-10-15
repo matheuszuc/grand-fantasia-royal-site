@@ -62,21 +62,22 @@ export class ArenaWinsService {
     }
 
     const allLogins = linkedAccounts.map((account) => account.gameLogin);
-    const characters = await gfDatabaseService.getCharactersByAccountLogins(allLogins);
+    const characters = await gfDatabaseService.getCharacterIdsByAccountLogins(allLogins);
 
-    // login -> [given_name...]
-    const charactersByLogin = new Map<string, string[]>();
+    // login -> [player_id...]. Nunca por nome: battlefield_career.player_name fica
+    // desatualizado em renomeacoes/delecoes e nomes podem se repetir.
+    const charactersByLogin = new Map<string, number[]>();
     for (const character of characters) {
       const list = charactersByLogin.get(character.account_name) ?? [];
-      list.push(character.given_name);
+      list.push(Number(character.id));
       charactersByLogin.set(character.account_name, list);
     }
 
-    // Snapshot completo de battlefield_career para lookup por nome de personagem.
+    // Snapshot completo de battlefield_career para lookup por id do personagem.
     const careerRows = await gfDatabaseService.getAllBattlefieldCareer();
-    const winCountByCharacter = new Map<string, number>();
+    const winCountByCharacter = new Map<number, number>();
     for (const row of careerRows) {
-      winCountByCharacter.set(row.player_name, row.win_count);
+      winCountByCharacter.set(Number(row.player_id), row.win_count);
     }
 
     for (const [userId, logins] of loginsByUser.entries()) {
@@ -91,8 +92,8 @@ export class ArenaWinsService {
 
       // win_count total do usuario = soma de todos os seus personagens.
       let currentTotalWins = 0;
-      for (const characterName of userCharacters) {
-        currentTotalWins += winCountByCharacter.get(characterName) ?? 0;
+      for (const characterId of userCharacters) {
+        currentTotalWins += winCountByCharacter.get(characterId) ?? 0;
       }
 
       try {
