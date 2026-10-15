@@ -4,7 +4,7 @@ import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireAdmin } from "../../middlewares/require-admin.js";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAdminToolAuth } from "../../middlewares/require-admin-tool-auth.js";
-import { adminWriteRateLimit, rankingRateLimit } from "../security/rate-limit.js";
+import { adminReadRateLimit, adminWriteRateLimit, rankingRateLimit } from "../security/rate-limit.js";
 import {
   getAdminChampionsController,
   getAdminRankingSnapshotController,
@@ -42,7 +42,7 @@ export async function adminRankingRoutes(app: FastifyInstance) {
   app.get(
     "/champions",
     {
-      preHandler: [requireAllowedOrigin, requireAdmin]
+      preHandler: [requireAllowedOrigin, requireAdmin, adminReadRateLimit]
     },
     getAdminChampionsController
   );
@@ -64,7 +64,7 @@ export async function adminRankingRoutes(app: FastifyInstance) {
 
   app.get(
     "/history",
-    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    { preHandler: [requireAdminToolAuth("ranking_reset"), adminReadRateLimit] },
     getAdminRankingHistoryController
   );
 
@@ -84,13 +84,13 @@ export async function adminRankingRoutes(app: FastifyInstance) {
 
   app.get(
     "/admin-snapshots",
-    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    { preHandler: [requireAdminToolAuth("ranking_reset"), adminReadRateLimit] },
     getAdminRankingSnapshotsController
   );
 
   app.get(
     "/admin-snapshots/:id",
-    { preHandler: [requireAdminToolAuth("ranking_reset")] },
+    { preHandler: [requireAdminToolAuth("ranking_reset"), adminReadRateLimit] },
     getAdminRankingSnapshotController
   );
 }

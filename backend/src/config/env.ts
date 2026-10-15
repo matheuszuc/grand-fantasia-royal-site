@@ -204,7 +204,7 @@ const envSchema = z.object({
   ADMIN_WRITE_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   // Rate limit das rotas admin de LEITURA (consulta ao inventario do jogo via
   // ferramenta externa). Mais permissivo que o de escrita. Chave por IP + apiKeyId.
-  ADMIN_READ_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
+  ADMIN_READ_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   ADMIN_READ_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
   // Limiares do relatorio diario de seguranca (GET /admin/security/daily-report). Definem
   // quando um IP/conta e destacado como suspeito. Somente heuristica de leitura: nao

@@ -261,6 +261,11 @@ function addSeconds(date: Date, seconds: number) {
   return new Date(date.getTime() + seconds * 1000);
 }
 
+// Limite TOTAL de codigos errados por usuario na janela, somando reenvios. O link do
+// e-mail (token longo) continua valendo mesmo apos esgotar as tentativas de codigo.
+const EMAIL_CODE_MAX_ATTEMPTS = 5;
+const EMAIL_CODE_ATTEMPT_WINDOW_MINUTES = 24 * 60;
+
 function generateVerificationCode(length: number) {
   const min = 10 ** (length - 1);
   const max = 10 ** length;
@@ -414,7 +419,7 @@ export class AuthService {
         userId: user.id,
         usedAt: null,
         expiresAt: { gt: new Date() },
-        codeAttemptCount: { lt: 5 }
+        codeAttemptCount: { lt: EMAIL_CODE_MAX_ATTEMPTS }
       },
       select: { id: true }
     }));
@@ -703,7 +708,7 @@ export class AuthService {
         id: verificationToken.id,
         usedAt: null,
         expiresAt: { gt: now },
-        codeAttemptCount: { lt: 5 }
+        codeAttemptCount: { lt: EMAIL_CODE_MAX_ATTEMPTS }
       },
       data: { codeAttemptCount: { increment: 1 } }
     });
@@ -1302,8 +1307,19 @@ export class AuthService {
     await tx.emailVerificationToken.updateMany({
       where: { userId: user.id, usedAt: null }, data: { usedAt: now }
     });
+    // Falhas de codigo sao por usuario, nao por token: o novo codigo herda as tentativas
+    // ja gastas na janela, senao cada reenvio zeraria o contador. Le apos invalidar os
+    // anteriores, entao nenhuma tentativa concorrente nesses tokens fica de fora.
+    const recentTokens = await tx.emailVerificationToken.findMany({
+      where: { userId: user.id, createdAt: { gte: addMinutes(now, -EMAIL_CODE_ATTEMPT_WINDOW_MINUTES) } },
+      select: { codeAttemptCount: true }
+    });
+    const inheritedAttempts = Math.min(
+      EMAIL_CODE_MAX_ATTEMPTS,
+      Math.max(0, ...recentTokens.map((recent) => recent.codeAttemptCount ?? 0))
+    );
     const verificationToken = await tx.emailVerificationToken.create({
-      data: { userId: user.id, tokenHash, codeHash, sentToEmail: user.email,
+      data: { userId: user.id, tokenHash, codeHash, sentToEmail: user.email, codeAttemptCount: inheritedAttempts,
         requestIpHash: tokenService.hashOptionalValue(requestInfo.ip),
         userAgentHash: tokenService.hashOptionalValue(requestInfo.userAgent),
         expiresAt: addMinutes(now, env.EMAIL_VERIFICATION_EXPIRES_MINUTES) }

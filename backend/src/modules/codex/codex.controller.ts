@@ -11,6 +11,8 @@ const MAX_LIMIT = 120;
 const MAX_PAGE = 1_000;
 // Mesmo raciocinio para o IN (...): o numero de ItemTypes reais e pequeno.
 const MAX_ITEM_TYPES = 32;
+// Termo de busca publico: nomes de item sao curtos; termos enormes so custam ILIKE.
+export const MAX_SEARCH_LENGTH = 100;
 
 function getStringQueryParam(query: unknown, key: string) {
   if (!query || typeof query !== "object" || !(key in query)) {
@@ -76,6 +78,11 @@ export async function listCodexItemsController(request: FastifyRequest, reply: F
   const page = Math.min(getIntQueryParam(request.query, "page", 1), MAX_PAGE);
   const limit = Math.min(getIntQueryParam(request.query, "limit", DEFAULT_LIMIT), MAX_LIMIT);
   const search = getStringQueryParam(request.query, "search");
+
+  if (search && search.length > MAX_SEARCH_LENGTH) {
+    throw new AppError(400, "BAD_REQUEST", "Termo de busca muito longo.");
+  }
+
   const source = getSourceParam(request.query);
   const itemTypes = getItemTypesParam(request.query);
   const result = await codexService.listItems({ page, limit, search, source, itemTypes });

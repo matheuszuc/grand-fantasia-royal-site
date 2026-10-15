@@ -15,7 +15,7 @@ import {
 // Rotas de LEITURA de pedidos acessadas pela ferramenta externa via API key
 // (X-Admin-Api-Key, scope "orders_read"), sem cookie/CSRF/Origin.
 export async function adminOrdersRoutes(app: FastifyInstance) {
-  const readPreHandler = [requireAdminToolAuth("orders_read")];
+  const readPreHandler = [requireAdminToolAuth("orders_read"), adminReadRateLimit];
 
   app.get("/purchase-totals", { preHandler: readPreHandler }, getAdminOrdersPurchaseTotalsController);
 

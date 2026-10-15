@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../../database/prisma.js";
+import { escapeLike } from "../../utils/escape-like.js";
 import {
   decodeRestrictClasses,
   getItemQualityMeta,
@@ -183,7 +184,7 @@ function buildWhereClause(search?: string, source?: CodexItemSource, itemTypes?:
   const normalizedSearch = search?.trim();
 
   if (normalizedSearch) {
-    const likeSearch = `%${normalizedSearch}%`;
+    const likeSearch = `%${escapeLike(normalizedSearch)}%`;
     const numericId = /^\d+$/.test(normalizedSearch) ? Number.parseInt(normalizedSearch, 10) : null;
 
     if (numericId !== null && Number.isSafeInteger(numericId)) {
