@@ -14,6 +14,13 @@ function char(id: number, name: string, win: number, lose = 0, mvp = 0, join = w
   return { character_id: id, player_name: name, player_class: 1, join_count: join, win_count: win, lose_count: lose, mvp_count: mvp };
 }
 
+// Personagem renomeado: a linha de battlefield_career ainda tem o nome antigo.
+function renamed(row: ActiveRankingCharacterRow): ActiveRankingCharacterRow {
+  return { ...row, arena_name_mismatch: true };
+}
+
+const REANCHOR_KEY = "ranking-battlefield-id-join-reanchor";
+
 // Banco do site em memoria. O GF DB e mockado apenas com leitura.
 function setup(initialRows: Row[] = []) {
   const rows = new Map<number, Row>(initialRows.map((row) => [row.characterId, { ...row }]));
@@ -28,8 +35,16 @@ function setup(initialRows: Row[] = []) {
     carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
     lastSeenWinCount: null, lastSeenLoseCount: null, lastSeenMvpCount: null, lastSeenQuitCount: null
   };
+  const markers = new Map<string, unknown>();
   const tx = {
     $queryRaw: async () => [{ acquired: true }],
+    dataMigrationMarker: {
+      findUnique: async ({ where }: { where: { key: string } }) => markers.has(where.key) ? { key: where.key, details: markers.get(where.key) } : null,
+      create: async ({ data }: { data: { key: string; details: unknown } }) => {
+        if (markers.has(data.key)) throw new Error("unique violation");
+        markers.set(data.key, data.details); return data;
+      }
+    },
     rankingSeasonBaseline: {
       findMany: async (args?: { where?: { characterId?: { in: number[] } } }) => {
         const ids = args?.where?.characterId?.in;
@@ -62,7 +77,8 @@ function setup(initialRows: Row[] = []) {
   (prisma as unknown as { $transaction: unknown }).$transaction = async (fn: (client: unknown) => unknown) => fn(tx);
   Object.defineProperty(prisma, "rankingSeasonBaseline", { value: tx.rankingSeasonBaseline, configurable: true });
   return {
-    rows, history,
+    rows, history, markers,
+    async ranking() { return rankingSeasonService.getRanking(undefined, { database: tx as never }); },
     setGf(next: ActiveRankingCharacterRow[]) { gf = next; },
     async points() {
       const ranking = await rankingSeasonService.getRanking(undefined, { database: tx as never });
@@ -271,7 +287,7 @@ test("dois personagens com o mesmo nome mantem cada um o proprio historico, sem 
     }
     assert.deepEqual([db.rows.get(500)!.lastSeenWinCount, db.rows.get(500)!.carriedWinCount], [10, 0]);
     assert.deepEqual([db.rows.get(501)!.lastSeenWinCount, db.rows.get(501)!.carriedWinCount], [1, 0]);
-    const ranking = await rankingSeasonService.getRanking(undefined, { database: { rankingSeasonBaseline: { findMany: async () => [...db.rows.values()] } } as never });
+    const ranking = await db.ranking();
     const byId = Object.fromEntries(ranking.map((entry) => [entry.characterId, entry]));
     assert.deepEqual([byId[500]!.winCount, byId[500]!.points], [10, 10 * 2 - 2 * 3 + 3]);
     assert.deepEqual([byId[501]!.winCount, byId[501]!.points], [1, 2]);
@@ -285,7 +301,7 @@ test("caso ShieldHero 200000070 (0 arenas) e 200000235 (1 vitoria): leituras rep
       db.setGf([char(200000070, "ShieldHero", 0), char(200000235, "ShieldHero", 1)]);
       assert.equal((await rankingSeasonService.observeArenaCounters())?.resets, 0);
     }
-    const ranking = await rankingSeasonService.getRanking(undefined, { database: { rankingSeasonBaseline: { findMany: async () => [...db.rows.values()] } } as never });
+    const ranking = await db.ranking();
     const byId = Object.fromEntries(ranking.map((entry) => [entry.characterId, entry]));
     assert.deepEqual([byId[200000070]!.winCount, byId[200000070]!.points], [0, 0]);
     assert.deepEqual([byId[200000235]!.winCount, byId[200000235]!.points], [1, 2]);
@@ -313,5 +329,71 @@ test("duas linhas de arena para o mesmo character_id na mesma leitura: sem reset
     assert.deepEqual(reanchorCharacterIds, []);
     assert.equal(entries.length, 1);
     assert.deepEqual([entries[0]!.winCount, entries[0]!.points], [1, 2]);
+  } finally { db.restore(); }
+});
+
+test("reancoragem unica: renomeado com carreira > 0 entra com 0 pontos; quem ja casava nao muda", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const seasonStartedAt = new Date("2026-10-01T03:00:00Z");
+  // Estado antes do deploy (join por nome): o renomeado so foi visto com zeros; Alpha casava.
+  const zeroSeen = { winCount: 0, loseCount: 0, mvpCount: 0, quitCount: 0, joinCount: 0, lastSeenJoinCount: 0, lastSeenWinCount: 0, lastSeenLoseCount: 0, lastSeenMvpCount: 0, lastSeenQuitCount: 0 };
+  const db = setup([
+    { characterId: 200000091, seasonStartedAt, ...zeroSeen },
+    { characterId: 1, seasonStartedAt, winCount: 10, loseCount: 0, mvpCount: 0, quitCount: 0, joinCount: 10, lastSeenJoinCount: 14, lastSeenWinCount: 14, lastSeenLoseCount: 0, lastSeenMvpCount: 0, lastSeenQuitCount: 0, carriedWinCount: 3, carriedJoinCount: 3 }
+  ]);
+  try {
+    const gf = [renamed(char(200000091, "[GS]BigTasty", 120, 30, 40, 160)), char(1, "Alpha", 14), renamed(char(200000500, "SemArena", 0))];
+    db.setGf(gf);
+    // Leitura publica antes do primeiro ciclo: ja exibe o renomeado com 0.
+    const before = Object.fromEntries((await db.ranking()).map((entry) => [entry.characterId, entry.points]));
+    assert.equal(before[200000091], 0);
+    assert.equal(before[1], (4 + 3) * 2);
+    const alphaBefore = { ...db.rows.get(1)! };
+
+    const first = await rankingSeasonService.observeArenaCounters();
+    assert.equal(first?.reanchored, 1);
+    assert.equal(first?.resets, 0);
+    const bigTasty = db.rows.get(200000091)!;
+    assert.deepEqual([bigTasty.winCount, bigTasty.loseCount, bigTasty.mvpCount, bigTasty.joinCount], [120, 30, 40, 160]);
+    assert.deepEqual([bigTasty.carriedWinCount, bigTasty.lastSeenWinCount], [0, 120]);
+    assert.deepEqual(
+      { ...db.rows.get(1)!, lastSeenAt: undefined, updatedAt: undefined },
+      { ...alphaBefore, lastSeenAt: undefined, updatedAt: undefined }
+    );
+    assert.deepEqual((db.markers.get(REANCHOR_KEY) as Array<{ characterId: number; playerName: string }>).map((entry) => [entry.characterId, entry.playerName]), [[200000091, "[GS]BigTasty"]]);
+    assert.ok(warn.mock.calls.some((call) => String(call.arguments[0]).includes("reancoragem")));
+    const after = Object.fromEntries((await db.ranking()).map((entry) => [entry.characterId, entry.points]));
+    assert.deepEqual([after[200000091], after[1]], [0, (4 + 3) * 2]);
+
+    // Idempotente: segunda leitura nao muda nada.
+    const snapshot = JSON.stringify([...db.rows.entries()]);
+    const second = await rankingSeasonService.observeArenaCounters();
+    assert.equal(second?.reanchored, 0);
+    assert.equal(JSON.stringify([...db.rows.entries()]), snapshot);
+
+    // Depois da reancoragem, o renomeado pontua normalmente a partir do deploy, e um
+    // renomeado que comeca a jogar agora (SemArena) nao e reancorado.
+    db.setGf([renamed(char(200000091, "[GS]BigTasty", 121, 30, 40, 161)), char(1, "Alpha", 14), renamed(char(200000500, "SemArena", 2))]);
+    assert.equal((await rankingSeasonService.observeArenaCounters())?.reanchored, 0);
+    const later = Object.fromEntries((await db.ranking()).map((entry) => [entry.characterId, entry.points]));
+    assert.deepEqual([later[200000091], later[200000500]], [2, 4]);
+  } finally { db.restore(); }
+});
+
+test("reancoragem nao toca o ShieldHero 200000235 (nome casa; carried sera zerado manualmente)", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const seasonStartedAt = new Date("2026-10-01T03:00:00Z");
+  const db = setup([{ characterId: 200000235, seasonStartedAt, winCount: 0, loseCount: 0, mvpCount: 0, quitCount: 0, joinCount: 0,
+    lastSeenJoinCount: 0, lastSeenWinCount: 0, lastSeenLoseCount: 0, lastSeenMvpCount: 0, lastSeenQuitCount: 0, carriedWinCount: 106, carriedJoinCount: 106 }]);
+  try {
+    const before = { ...db.rows.get(200000235)! };
+    db.setGf([char(200000235, "ShieldHero", 1)]);
+    const result = await rankingSeasonService.observeArenaCounters();
+    assert.equal(result?.reanchored, 0);
+    const row = db.rows.get(200000235)!;
+    assert.deepEqual([row.winCount, row.carriedWinCount], [before.winCount, before.carriedWinCount]);
+    // Mesmo se o flag de renomeado viesse true, carried > 0 indica observacao real.
+    const { findRenamedCharactersToReanchor } = await import("./ranking-season.js");
+    assert.deepEqual(findRenamedCharactersToReanchor([renamed(char(200000235, "ShieldHero", 1))], [before as never]), []);
   } finally { db.restore(); }
 });

@@ -2,7 +2,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { env } from "../../config/env.js";
 import { gfDatabaseService, type ActiveRankingCharacterRow } from "../game-delivery/gf-database.service.js";
-import { computeSeasonEntries, dedupeCharacterRows, derivedQuits, observeCharacter, rawCounts, type ObservedSeasonState, type RawCounts } from "./ranking-season.js";
+import { computeSeasonEntries, dedupeCharacterRows, findRenamedCharactersToReanchor, RANKING_ID_JOIN_REANCHOR_KEY, reanchoredBaseline, derivedQuits, observeCharacter, rawCounts, type ObservedSeasonState, type RawCounts } from "./ranking-season.js";
 import type { Prisma } from "@prisma/client";
 import { getClassName } from "./class-map.js";
 
@@ -62,9 +62,17 @@ export class RankingSeasonService {
     if (!env.GAME_DELIVERY_ENABLED || !gfDatabaseService.isConfigured()) return [];
     const normalized = typeof search === "string" && search.trim() ? search.trim() : null;
     const characters = await gfDatabaseService.getActiveRankingCharacters(normalized, 5_000);
-    const baselines = await database.rankingSeasonBaseline.findMany({
+    let baselines = await database.rankingSeasonBaseline.findMany({
       where: { characterId: { in: characters.map(row => row.character_id) } }, take: 5_000
     });
+    // Ate a reancoragem persistida rodar (primeiro ciclo apos o deploy), aplica a mesma
+    // regra em memoria para nao exibir a carreira de renomeados como ganho da season.
+    if (!(await database.dataMigrationMarker.findUnique({ where: { key: RANKING_ID_JOIN_REANCHOR_KEY } }))) {
+      const reanchored = new Map(findRenamedCharactersToReanchor(characters, baselines).map((entry) => [entry.characterId, reanchoredBaseline(entry)]));
+      if (reanchored.size > 0) {
+        baselines = [...baselines.filter((row) => !reanchored.has(row.characterId)), ...reanchored.values()] as typeof baselines;
+      }
+    }
     return computeSeasonEntries(characters, baselines).entries;
   }
 
@@ -81,9 +89,11 @@ export class RankingSeasonService {
       if (duplicatedCharacterIds.size > 0) {
         console.warn("ranking observe: mais de uma linha de arena para o mesmo personagem; reset nao sera detectado nessa leitura", { characterIds: [...duplicatedCharacterIds] });
       }
-      const baselines = await tx.rankingSeasonBaseline.findMany();
-      const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+      let baselines = await tx.rankingSeasonBaseline.findMany();
       const seasonStartedAt = baselines.reduce<Date | null>((latest, row) => !latest || row.seasonStartedAt > latest ? row.seasonStartedAt : latest, null) ?? now;
+      const reanchored = await this.reanchorRenamedCharacters(tx, characters, baselines, seasonStartedAt, now);
+      if (reanchored > 0) baselines = await tx.rankingSeasonBaseline.findMany();
+      const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
       let created = 0; let resets = 0; let initialized = 0; let updated = 0;
       for (const character of characters) {
         const baseline = byCharacter.get(character.character_id);
@@ -104,10 +114,36 @@ export class RankingSeasonService {
         updated++;
         await tx.rankingSeasonBaseline.update({ where: { characterId: character.character_id }, data: { ...stateColumns(state), lastSeenAt: now } });
       }
-      return { characters: characters.length, created, updated, initialized, resets };
+      return { characters: characters.length, created, updated, initialized, resets, reanchored };
     }, { maxWait: 5_000, timeout: 120_000 });
-    if (result.created || result.resets) this.publicCache.clear();
+    if (result.created || result.resets || result.reanchored) this.publicCache.clear();
     return result;
+  }
+
+  // Reancoragem unica (ver findRenamedCharactersToReanchor). Roda dentro da transacao
+  // e do lock da leitura periodica; o marcador garante que nunca roda de novo.
+  private async reanchorRenamedCharacters(
+    tx: Prisma.TransactionClient,
+    characters: ActiveRankingCharacterRow[],
+    baselines: Parameters<typeof findRenamedCharactersToReanchor>[1],
+    seasonStartedAt: Date,
+    now: Date
+  ) {
+    if (await tx.dataMigrationMarker.findUnique({ where: { key: RANKING_ID_JOIN_REANCHOR_KEY } })) return 0;
+    const targets = findRenamedCharactersToReanchor(characters, baselines);
+    const existing = new Set(baselines.map((row) => row.characterId));
+    for (const target of targets) {
+      const columns = { ...stateColumns({ characterId: target.characterId, base: target.counts, carried: ZERO_RAW, lastSeen: target.counts, resetDetected: false }), lastSeenAt: now };
+      if (existing.has(target.characterId)) {
+        await tx.rankingSeasonBaseline.update({ where: { characterId: target.characterId }, data: columns });
+      } else {
+        await tx.rankingSeasonBaseline.create({ data: { characterId: target.characterId, seasonStartedAt, ...columns } });
+      }
+    }
+    const details = targets.map((target) => ({ characterId: target.characterId, playerName: target.playerName, ...target.counts }));
+    await tx.dataMigrationMarker.create({ data: { key: RANKING_ID_JOIN_REANCHOR_KEY, details } });
+    console.warn("ranking: reancoragem unica de personagens renomeados (join por id)", { reanchored: details });
+    return targets.length;
   }
 
   async resetRankingSeason(input: { source: ResetSource; initiatedBy?: string; now?: Date }) {

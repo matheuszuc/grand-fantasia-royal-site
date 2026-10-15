@@ -61,6 +61,9 @@ export type ActiveRankingCharacterRow = {
   win_count: number;
   lose_count: number;
   mvp_count: number;
+  // true quando existe linha de arena mas o nome dela difere do given_name atual
+  // (personagem renomeado). Esses nunca casavam no antigo join por nome.
+  arena_name_mismatch?: boolean;
 };
 
 export type GameCharacterIdRow = {
@@ -164,7 +167,8 @@ export class GfDatabaseService {
           COALESCE(bc.join_count, 0) AS join_count,
           COALESCE(bc.win_count, 0) AS win_count,
           COALESCE(bc.lose_count, 0) AS lose_count,
-          COALESCE(bc.mvp_count, 0) AS mvp_count
+          COALESCE(bc.mvp_count, 0) AS mvp_count,
+          (bc.player_id IS NOT NULL AND bc.player_name IS DISTINCT FROM pc.given_name) AS arena_name_mismatch
         FROM player_characters pc
         LEFT JOIN battlefield_career bc ON bc.player_id = pc.id
         WHERE pc.deleted_time = 0

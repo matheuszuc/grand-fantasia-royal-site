@@ -148,3 +148,49 @@ export function computeSeasonEntries(rows: ActiveRankingCharacterRow[], baseline
   });
   return { entries: entries.sort((a, b) => b.points - a.points || a.playerName.localeCompare(b.playerName, "pt-BR")), reanchorCharacterIds };
 }
+
+// Reancoragem unica apos a troca do join com battlefield_career de nome para id.
+// Personagens renomeados (arena_name_mismatch) nunca casavam pelo nome: o site so
+// viu zeros. Ao passar a ler pelo id, a carreira inteira apareceria como ganho da
+// season. Para esses, e somente se o baseline nunca teve observacao real (base,
+// carried e lastSeen todos zerados/nulos), a nova base passa a ser o total atual.
+// Quem ja casava (inclusive com carried) nunca e tocado.
+export const RANKING_ID_JOIN_REANCHOR_KEY = "ranking-battlefield-id-join-reanchor";
+export type ReanchoredCharacter = { characterId: number; playerName: string; counts: RawCounts };
+
+function isZeroOrNull(values: Array<number | null | undefined>) {
+  return values.every((value) => value == null || value === 0);
+}
+
+function neverObserved(baseline: SeasonBaselineCounts) {
+  return isZeroOrNull([baseline.joinCount, baseline.winCount, baseline.loseCount, baseline.mvpCount, baseline.quitCount]) &&
+    isZeroOrNull([baseline.carriedJoinCount, baseline.carriedWinCount, baseline.carriedLoseCount, baseline.carriedMvpCount, baseline.carriedQuitCount]) &&
+    isZeroOrNull([baseline.lastSeenJoinCount, baseline.lastSeenWinCount, baseline.lastSeenLoseCount, baseline.lastSeenMvpCount, baseline.lastSeenQuitCount]);
+}
+
+export function findRenamedCharactersToReanchor(characters: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]): ReanchoredCharacter[] {
+  const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+  const result: ReanchoredCharacter[] = [];
+  for (const character of characters) {
+    if (character.arena_name_mismatch !== true) continue;
+    const counts = rawCounts(character);
+    if (RAW_KEYS.every((key) => counts[key] === 0)) continue;
+    const baseline = byCharacter.get(character.character_id);
+    if (baseline && !neverObserved(baseline)) continue;
+    result.push({ characterId: character.character_id, playerName: character.player_name, counts });
+  }
+  return result;
+}
+
+// Baseline equivalente a reancoragem (base = lastSeen = atual, carried = 0), usado na
+// leitura publica enquanto a reancoragem persistida ainda nao rodou.
+export function reanchoredBaseline(entry: ReanchoredCharacter): SeasonBaselineCounts {
+  const { counts } = entry;
+  return {
+    characterId: entry.characterId, joinCount: counts.joinCount, winCount: counts.winCount, loseCount: counts.loseCount,
+    mvpCount: counts.mvpCount, quitCount: derivedQuits(counts),
+    carriedJoinCount: 0, carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
+    lastSeenJoinCount: counts.joinCount, lastSeenWinCount: counts.winCount, lastSeenLoseCount: counts.loseCount,
+    lastSeenMvpCount: counts.mvpCount, lastSeenQuitCount: derivedQuits(counts)
+  };
+}
