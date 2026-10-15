@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../../database/prisma.js";
+import { escapeLike } from "../../utils/escape-like.js";
 
 export const ALCHEMY_SEARCH_LIMIT = 20;
 
@@ -11,11 +12,6 @@ type ItemRow = { id: number; name: string; icon_name: string | null };
 // Mesmo formato de icone usado por Passe de Batalha e Login Diario.
 function itemIconUrl(iconName: string | null | undefined) {
   return iconName ? `/icons/${iconName}.png` : null;
-}
-
-// Curingas do ILIKE digitados pelo jogador sao tratados como texto literal.
-function escapeLike(value: string) {
-  return value.replace(/[\%_]/g, (char) => `\${char}`);
 }
 
 export const alchemyService = {
