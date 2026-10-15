@@ -1353,3 +1353,13 @@ model RankingAdminSnapshot {
   @@index([capturedAt])
   @@map("ranking_admin_snapshots")
 }
+
+// Marcadores de correcoes de dados que devem rodar uma unica vez (ex.: reancoragem
+// dos personagens renomeados quando o join com battlefield_career passou a ser por id).
+model DataMigrationMarker {
+  key       String   @id
+  appliedAt DateTime @default(now()) @map("applied_at")
+  details   Json?
+
+  @@map("data_migration_markers")
+}

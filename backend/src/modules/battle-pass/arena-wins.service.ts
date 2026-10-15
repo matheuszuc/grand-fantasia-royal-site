@@ -8,6 +8,9 @@ import { ARENA_WIN_BLOCK_XP, getSaoPauloYearMonth } from "./battle-pass.logic.js
 // Sumario da execucao de uma checagem de vitorias de Arena. Retornado principalmente
 // para observabilidade em testes/cron logs — a rotina em si nao lanca em cenarios
 // esperados (usuario sem conta linkada, GF fora do ar, etc).
+// Reancoragem unica apos o join com battlefield_career passar de nome para id.
+export const ARENA_WINS_ID_JOIN_REANCHOR_KEY = "arena-wins-battlefield-id-join-reanchor";
+
 export type ArenaWinsCheckSummary = {
   usersChecked: number;
   usersWithoutCharacters: number;
@@ -62,22 +65,29 @@ export class ArenaWinsService {
     }
 
     const allLogins = linkedAccounts.map((account) => account.gameLogin);
-    const characters = await gfDatabaseService.getCharactersByAccountLogins(allLogins);
+    const characters = await gfDatabaseService.getCharacterIdsByAccountLogins(allLogins);
 
-    // login -> [given_name...]
-    const charactersByLogin = new Map<string, string[]>();
+    // login -> [player_id...]. Nunca por nome: battlefield_career.player_name fica
+    // desatualizado em renomeacoes/delecoes e nomes podem se repetir.
+    const charactersByLogin = new Map<string, number[]>();
     for (const character of characters) {
       const list = charactersByLogin.get(character.account_name) ?? [];
-      list.push(character.given_name);
+      list.push(Number(character.id));
       charactersByLogin.set(character.account_name, list);
     }
 
-    // Snapshot completo de battlefield_career para lookup por nome de personagem.
+    // Snapshot completo de battlefield_career para lookup por id do personagem.
     const careerRows = await gfDatabaseService.getAllBattlefieldCareer();
-    const winCountByCharacter = new Map<string, number>();
+    const winCountByCharacter = new Map<number, number>();
+    const careerNameByCharacter = new Map<number, string>();
     for (const row of careerRows) {
-      winCountByCharacter.set(row.player_name, row.win_count);
+      winCountByCharacter.set(Number(row.player_id), row.win_count);
+      careerNameByCharacter.set(Number(row.player_id), row.player_name);
     }
+
+    await this.reanchorRenamedCharacters({
+      year, month, loginsByUser, characters, winCountByCharacter, careerNameByCharacter
+    });
 
     for (const [userId, logins] of loginsByUser.entries()) {
       summary.usersChecked += 1;
@@ -91,8 +101,8 @@ export class ArenaWinsService {
 
       // win_count total do usuario = soma de todos os seus personagens.
       let currentTotalWins = 0;
-      for (const characterName of userCharacters) {
-        currentTotalWins += winCountByCharacter.get(characterName) ?? 0;
+      for (const characterId of userCharacters) {
+        currentTotalWins += winCountByCharacter.get(characterId) ?? 0;
       }
 
       try {
@@ -113,6 +123,52 @@ export class ArenaWinsService {
     }
 
     return summary;
+  }
+
+  // Personagens renomeados (nome em battlefield_career != given_name) nunca casavam no
+  // antigo lookup por nome, entao o baseline do mes nao inclui as vitorias deles. Ao
+  // somar por id, essas vitorias apareceriam como novas e gerariam blocos retroativos.
+  // Uma unica vez, soma essas vitorias ao baseline do mes corrente (sem conceder
+  // nada). Baselines criados depois ja nascem com a soma por id. O marcador e criado
+  // na mesma transacao, entao rodar de novo nao altera nada.
+  private async reanchorRenamedCharacters(input: {
+    year: number;
+    month: number;
+    loginsByUser: Map<string, string[]>;
+    characters: Array<{ id: number; account_name: string; given_name: string }>;
+    winCountByCharacter: Map<number, number>;
+    careerNameByCharacter: Map<number, string>;
+  }) {
+    if (await prisma.dataMigrationMarker.findUnique({ where: { key: ARENA_WINS_ID_JOIN_REANCHOR_KEY } })) return;
+    const renamedByLogin = new Map<string, Array<{ characterId: number; playerName: string; wins: number }>>();
+    for (const character of input.characters) {
+      const characterId = Number(character.id);
+      const careerName = input.careerNameByCharacter.get(characterId);
+      const wins = input.winCountByCharacter.get(characterId) ?? 0;
+      if (careerName === undefined || careerName === character.given_name || wins <= 0) continue;
+      const list = renamedByLogin.get(character.account_name) ?? [];
+      list.push({ characterId, playerName: character.given_name, wins });
+      renamedByLogin.set(character.account_name, list);
+    }
+    const details: Array<{ userId: string; addedWins: number; characters: Array<{ characterId: number; playerName: string; wins: number }> }> = [];
+    await prisma.$transaction(async (tx) => {
+      for (const [userId, logins] of input.loginsByUser.entries()) {
+        const renamed = logins.flatMap((login) => renamedByLogin.get(login) ?? []);
+        if (renamed.length === 0) continue;
+        const baseline = await tx.arenaWinBaseline.findUnique({
+          where: { userId_year_month: { userId, year: input.year, month: input.month } }
+        });
+        if (!baseline) continue;
+        const addedWins = renamed.reduce((sum, entry) => sum + entry.wins, 0);
+        await tx.arenaWinBaseline.update({
+          where: { id: baseline.id },
+          data: { baselineWinCount: baseline.baselineWinCount + addedWins }
+        });
+        details.push({ userId, addedWins, characters: renamed });
+      }
+      await tx.dataMigrationMarker.create({ data: { key: ARENA_WINS_ID_JOIN_REANCHOR_KEY, details } });
+    });
+    console.warn("arena wins cron: reancoragem unica de personagens renomeados (join por id)", { year: input.year, month: input.month, reanchored: details });
   }
 
   // Reconcilia um usuario: cria baseline se nao existir, calcula blocos esperados

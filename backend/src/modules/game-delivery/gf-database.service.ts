@@ -44,6 +44,7 @@ export type BattlefieldCareerRow = {
 };
 
 export type BattlefieldCareerSnapshotRow = {
+  player_id: number;
   player_name: string;
   player_class: number;
   join_count: number;
@@ -60,6 +61,9 @@ export type ActiveRankingCharacterRow = {
   win_count: number;
   lose_count: number;
   mvp_count: number;
+  // true quando existe linha de arena mas o nome dela difere do given_name atual
+  // (personagem renomeado). Esses nunca casavam no antigo join por nome.
+  arena_name_mismatch?: boolean;
 };
 
 export type GameCharacterIdRow = {
@@ -133,6 +137,7 @@ export class GfDatabaseService {
     const result = await this.getStatsPool().query<BattlefieldCareerSnapshotRow>(
       `
         SELECT
+          player_id,
           player_name,
           player_class,
           join_count,
@@ -149,6 +154,9 @@ export class GfDatabaseService {
   // Fonte primaria do Ranking Royal: todo personagem ativo do jogo. battlefield_career
   // e opcional porque o personagem pode nunca ter entrado na arena. O join fica no
   // proprio gf_gs; o baseline mora no banco do site e e combinado no servico de ranking.
+  // O join e SEMPRE por id (bc.player_id = pc.id): battlefield_career.player_name fica
+  // desatualizado quando o personagem e renomeado ou deletado, e nomes se repetem.
+  // given_name serve apenas para exibicao e busca.
   async getActiveRankingCharacters(search: string | null, limit: number | null = null) {
     const result = await this.getStatsPool().query<ActiveRankingCharacterRow>(
       `
@@ -159,9 +167,10 @@ export class GfDatabaseService {
           COALESCE(bc.join_count, 0) AS join_count,
           COALESCE(bc.win_count, 0) AS win_count,
           COALESCE(bc.lose_count, 0) AS lose_count,
-          COALESCE(bc.mvp_count, 0) AS mvp_count
+          COALESCE(bc.mvp_count, 0) AS mvp_count,
+          (bc.player_id IS NOT NULL AND bc.player_name IS DISTINCT FROM pc.given_name) AS arena_name_mismatch
         FROM player_characters pc
-        LEFT JOIN battlefield_career bc ON bc.player_name = pc.given_name
+        LEFT JOIN battlefield_career bc ON bc.player_id = pc.id
         WHERE pc.deleted_time = 0
           AND ($1::text IS NULL OR pc.given_name ILIKE '%' || $1 || '%')
         ORDER BY COALESCE(bc.win_count, 0) DESC, pc.id ASC

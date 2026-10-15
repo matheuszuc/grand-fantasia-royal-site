@@ -92,6 +92,15 @@ export function observeCharacter(character: ActiveRankingCharacterRow, baseline:
   return { characterId: character.character_id, base: { ...ZERO_RAW }, carried: nextCarried, lastSeen: current, resetDetected };
 }
 
+function observeWithoutReset(character: ActiveRankingCharacterRow, baseline: SeasonBaselineCounts): ObservedSeasonState {
+  const base = baseOf(baseline);
+  const lastSeen = lastSeenOf(baseline, base);
+  const current = rawCounts(character);
+  const safe = { ...lastSeen };
+  for (const key of RAW_KEYS) safe[key] = Math.max(lastSeen[key], current[key]);
+  return { characterId: character.character_id, base, carried: carriedOf(baseline), lastSeen: safe, resetDetected: false };
+}
+
 // Quits da season saem dos deltas brutos acumulados, nunca de quits armazenados.
 export function seasonRawCounts(state: ObservedSeasonState): RawCounts {
   const result = { ...ZERO_RAW };
@@ -103,14 +112,85 @@ export function seasonCounts(state: ObservedSeasonState): Counts {
   return toCounts(seasonRawCounts(state));
 }
 
-export function computeSeasonEntries(characters: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]) {
+// Protecao extra: o join com battlefield_career e por id e nunca deveria repetir um
+// personagem, mas se repetir a leitura e ambigua. Fica uma linha por character_id
+// (a de maiores contadores, para exibicao) e os ids repetidos sao devolvidos para que
+// o chamador nao detecte zeramento a partir dessa leitura.
+export function dedupeCharacterRows(rows: ActiveRankingCharacterRow[]) {
+  const byId = new Map<number, ActiveRankingCharacterRow>();
+  const duplicatedCharacterIds = new Set<number>();
+  for (const row of rows) {
+    const existing = byId.get(row.character_id);
+    if (!existing) { byId.set(row.character_id, row); continue; }
+    duplicatedCharacterIds.add(row.character_id);
+    const total = (r: ActiveRankingCharacterRow) => r.join_count + r.win_count + r.lose_count + r.mvp_count;
+    if (total(row) > total(existing)) byId.set(row.character_id, row);
+  }
+  return { characters: [...byId.values()], duplicatedCharacterIds };
+}
+
+export function computeSeasonEntries(rows: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]) {
+  const { characters, duplicatedCharacterIds } = dedupeCharacterRows(rows);
+  if (duplicatedCharacterIds.size > 0) {
+    console.warn("ranking: mais de uma linha de arena para o mesmo personagem; reset ignorado", { characterIds: [...duplicatedCharacterIds] });
+  }
   const baselineByCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
   const reanchorCharacterIds: number[] = [];
   const entries: ComputedSeasonEntry[] = characters.map((character) => {
-    const state = observeCharacter(character, baselineByCharacter.get(character.character_id));
+    const baseline = baselineByCharacter.get(character.character_id);
+    // Leitura ambigua: mostra o estado ja persistido, sem aplicar zeramento.
+    const state = baseline && duplicatedCharacterIds.has(character.character_id)
+      ? observeWithoutReset(character, baseline)
+      : observeCharacter(character, baseline);
     if (state.resetDetected) reanchorCharacterIds.push(character.character_id);
     const counts = seasonCounts(state);
     return { characterId: character.character_id, playerName: character.player_name, playerClass: Number(character.player_class), points: seasonPoints(counts), ...counts };
   });
   return { entries: entries.sort((a, b) => b.points - a.points || a.playerName.localeCompare(b.playerName, "pt-BR")), reanchorCharacterIds };
+}
+
+// Reancoragem unica apos a troca do join com battlefield_career de nome para id.
+// Personagens renomeados (arena_name_mismatch) nunca casavam pelo nome: o site so
+// viu zeros. Ao passar a ler pelo id, a carreira inteira apareceria como ganho da
+// season. Para esses, e somente se o baseline nunca teve observacao real (base,
+// carried e lastSeen todos zerados/nulos), a nova base passa a ser o total atual.
+// Quem ja casava (inclusive com carried) nunca e tocado.
+export const RANKING_ID_JOIN_REANCHOR_KEY = "ranking-battlefield-id-join-reanchor";
+export type ReanchoredCharacter = { characterId: number; playerName: string; counts: RawCounts };
+
+function isZeroOrNull(values: Array<number | null | undefined>) {
+  return values.every((value) => value == null || value === 0);
+}
+
+function neverObserved(baseline: SeasonBaselineCounts) {
+  return isZeroOrNull([baseline.joinCount, baseline.winCount, baseline.loseCount, baseline.mvpCount, baseline.quitCount]) &&
+    isZeroOrNull([baseline.carriedJoinCount, baseline.carriedWinCount, baseline.carriedLoseCount, baseline.carriedMvpCount, baseline.carriedQuitCount]) &&
+    isZeroOrNull([baseline.lastSeenJoinCount, baseline.lastSeenWinCount, baseline.lastSeenLoseCount, baseline.lastSeenMvpCount, baseline.lastSeenQuitCount]);
+}
+
+export function findRenamedCharactersToReanchor(characters: ActiveRankingCharacterRow[], baselines: SeasonBaselineCounts[]): ReanchoredCharacter[] {
+  const byCharacter = new Map(baselines.map((baseline) => [baseline.characterId, baseline]));
+  const result: ReanchoredCharacter[] = [];
+  for (const character of characters) {
+    if (character.arena_name_mismatch !== true) continue;
+    const counts = rawCounts(character);
+    if (RAW_KEYS.every((key) => counts[key] === 0)) continue;
+    const baseline = byCharacter.get(character.character_id);
+    if (baseline && !neverObserved(baseline)) continue;
+    result.push({ characterId: character.character_id, playerName: character.player_name, counts });
+  }
+  return result;
+}
+
+// Baseline equivalente a reancoragem (base = lastSeen = atual, carried = 0), usado na
+// leitura publica enquanto a reancoragem persistida ainda nao rodou.
+export function reanchoredBaseline(entry: ReanchoredCharacter): SeasonBaselineCounts {
+  const { counts } = entry;
+  return {
+    characterId: entry.characterId, joinCount: counts.joinCount, winCount: counts.winCount, loseCount: counts.loseCount,
+    mvpCount: counts.mvpCount, quitCount: derivedQuits(counts),
+    carriedJoinCount: 0, carriedWinCount: 0, carriedLoseCount: 0, carriedMvpCount: 0, carriedQuitCount: 0,
+    lastSeenJoinCount: counts.joinCount, lastSeenWinCount: counts.winCount, lastSeenLoseCount: counts.loseCount,
+    lastSeenMvpCount: counts.mvpCount, lastSeenQuitCount: derivedQuits(counts)
+  };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { gfDatabaseService } from "../game-delivery/gf-database.service.js";
 import { arenaWinsService } from "./arena-wins.service.js";
@@ -11,6 +12,7 @@ const USER_A = "00000000-0000-0000-0000-000000000001";
 const LOGIN_A = "playerA";
 const CHAR_A1 = "PlayerAChar1";
 const CHAR_A2 = "PlayerAChar2";
+const CHAR_IDS: Record<string, number> = { [CHAR_A1]: 200000101, [CHAR_A2]: 200000102 };
 
 // Prisma Client v6 model delegates (prisma.arenaWinBaseline, prisma.gameAccount, etc.)
 // are lazily-bound Proxies, not plain data properties: node:test's mock.method()
@@ -87,32 +89,60 @@ function baselineStore() {
     return { count: 1 };
   }) as typeof prisma.arenaWinBaseline.updateMany);
 
+  const restoreFindUnique = stubPrismaMethod(prisma.arenaWinBaseline, "findUnique", (async (args: any) => {
+    const { userId, year, month } = args.where.userId_year_month;
+    return rows.find((row) => row.userId === userId && row.year === year && row.month === month) ?? null;
+  }) as typeof prisma.arenaWinBaseline.findUnique);
+
+  // Marcadores de correcao unica em memoria; $transaction executa direto no client
+  // (os delegates ja estao stubados acima).
+  const markers = new Map<string, unknown>();
+  const restoreMarkerFind = stubPrismaMethod(prisma.dataMigrationMarker, "findUnique", (async (args: any) =>
+    markers.has(args.where.key) ? { key: args.where.key, details: markers.get(args.where.key) } : null
+  ) as typeof prisma.dataMigrationMarker.findUnique);
+  const restoreMarkerCreate = stubPrismaMethod(prisma.dataMigrationMarker, "create", (async (args: any) => {
+    if (markers.has(args.data.key)) throw new Error("unique violation");
+    markers.set(args.data.key, args.data.details);
+    return args.data;
+  }) as typeof prisma.dataMigrationMarker.create);
+  const restoreTransaction = stubPrismaMethod(prisma, "$transaction", (async (fn: (client: typeof prisma) => unknown) => fn(prisma)) as unknown as typeof prisma.$transaction);
+
   const restoreUpdateAll = () => {
     restoreUpdate();
     restoreUpdateMany();
+    restoreFindUnique();
+    restoreMarkerFind();
+    restoreMarkerCreate();
+    restoreTransaction();
   };
 
-  return { rows, restoreUpsert, restoreUpdate: restoreUpdateAll };
+  return { rows, markers, restoreUpsert, restoreUpdate: restoreUpdateAll };
 }
 
 // Stub padrao: uma conta linkada, dois personagens no gf_gs. Returns restore fns
 // for every stubbed method (Prisma delegate methods use stubPrismaMethod;
 // gfDatabaseService methods are plain class methods so mock.method works on them).
-function stubGameData(charWins: Record<string, number>) {
+// extraCareerRows: linhas de battlefield_career de personagens de OUTRAS contas (ex.:
+// linha com nome desatualizado de um personagem renomeado/deletado).
+// careerNames: nome gravado em battlefield_career quando difere do given_name (renomeado).
+function stubGameData(
+  charWins: Record<string, number>,
+  extraCareerRows: Array<{ player_id: number; player_name: string; win_count: number }> = [],
+  careerNames: Record<string, string> = {}
+) {
   const restoreIsConfigured = stubPrismaLikeMethod(gfDatabaseService, "isConfigured", () => true);
   const restoreFindMany = stubPrismaMethod(prisma.gameAccount, "findMany", (async () => [
     { userId: USER_A, gameLogin: LOGIN_A }
   ]) as typeof prisma.gameAccount.findMany);
-  const restoreCharacters = stubPrismaLikeMethod(gfDatabaseService, "getCharactersByAccountLogins", async () => [
-    { account_name: LOGIN_A, given_name: CHAR_A1 },
-    { account_name: LOGIN_A, given_name: CHAR_A2 }
+  const restoreCharacters = stubPrismaLikeMethod(gfDatabaseService, "getCharacterIdsByAccountLogins", async () => [
+    { id: CHAR_IDS[CHAR_A1]!, account_name: LOGIN_A, given_name: CHAR_A1 },
+    { id: CHAR_IDS[CHAR_A2]!, account_name: LOGIN_A, given_name: CHAR_A2 }
   ]);
   const restoreCareer = stubPrismaLikeMethod(gfDatabaseService, "getAllBattlefieldCareer", async () =>
-    Object.entries(charWins).map(([player_name, win_count]) => ({
-      player_name,
+    [...Object.entries(charWins).map(([player_name, win_count]) => ({ player_id: CHAR_IDS[player_name]!, player_name: careerNames[player_name] ?? player_name, win_count })), ...extraCareerRows].map((row) => ({
+      ...row,
       player_class: 0,
       join_count: 0,
-      win_count,
       lose_count: 0,
       mvp_count: 0
     }))
@@ -242,3 +272,82 @@ test("arena wins: win_count < baseline nao gera negativo nem erro", async () => 
   }
 });
 
+
+test("arena wins: soma vitorias por player_id e ignora linha de outro personagem com o mesmo nome", async () => {
+  const { rows, restoreUpsert, restoreUpdate } = baselineStore();
+  // Linha de battlefield_career com nome desatualizado (personagem renomeado/deletado
+  // de outra conta) com o MESMO nome de CHAR_A1. Pelo nome, sobrescreveria as 7 vitorias.
+  const restoreGameData = stubGameData({ [CHAR_A1]: 7, [CHAR_A2]: 3 }, [{ player_id: 200000999, player_name: CHAR_A1, win_count: 500 }]);
+  const grant = stubBattlePassGrant();
+  try {
+    await arenaWinsService.runCheck(new Date("2026-07-15T12:00:00Z"));
+    assert.equal(rows[0]!.baselineWinCount, 10);
+  } finally {
+    restoreGameData();
+    grant.restore();
+    restoreUpsert();
+    restoreUpdate();
+  }
+});
+
+test("arena wins: personagem renomeado com vitorias antigas e reancorado uma unica vez, sem blocos retroativos", async () => {
+  const { rows, markers, restoreUpsert, restoreUpdate } = baselineStore();
+  const now = new Date("2026-10-15T12:00:00Z");
+  // Antes do deploy (join por nome): CHAR_A2 renomeado nao casava, baseline = 7 (so CHAR_A1).
+  rows.push({ id: "pre", userId: USER_A, year: 2026, month: 10, baselineWinCount: 7, blocksGranted: 0, lastCheckedWinCount: 7, createdAt: new Date(0), updatedAt: new Date(0) });
+  const warn = test.mock.method(console, "warn", () => {});
+  let restoreGameData = stubGameData({ [CHAR_A1]: 7, [CHAR_A2]: 40 }, [], { [CHAR_A2]: "NomeAntigo" });
+  let grant = stubBattlePassGrant();
+  try {
+    const summary = await arenaWinsService.runCheck(now);
+    assert.equal(summary.blocksGranted, 0);
+    assert.equal(grant.callCount(), 0);
+    assert.equal(rows[0]!.baselineWinCount, 47);
+    const details = markers.get("arena-wins-battlefield-id-join-reanchor") as Array<{ userId: string; addedWins: number; characters: Array<{ characterId: number; playerName: string }> }>;
+    assert.deepEqual(details.map((entry) => [entry.userId, entry.addedWins]), [[USER_A, 40]]);
+    assert.deepEqual(details[0]!.characters.map((entry) => [entry.characterId, entry.playerName]), [[CHAR_IDS[CHAR_A2], CHAR_A2]]);
+    assert.ok(warn.mock.calls.some((call) => String(call.arguments[0]).includes("reancoragem")));
+
+    // Idempotente: segunda execucao nao soma de novo nem concede blocos.
+    await arenaWinsService.runCheck(now);
+    assert.equal(rows[0]!.baselineWinCount, 47);
+    assert.equal(grant.callCount(), 0);
+  } finally {
+    restoreGameData();
+    grant.restore();
+  }
+
+  // Depois da reancoragem, vitorias novas do renomeado contam normalmente.
+  restoreGameData = stubGameData({ [CHAR_A1]: 7, [CHAR_A2]: 40 + env.BATTLE_PASS_ARENA_WINS_PER_BLOCK }, [], { [CHAR_A2]: "NomeAntigo" });
+  grant = stubBattlePassGrant();
+  try {
+    const summary = await arenaWinsService.runCheck(now);
+    assert.equal(summary.blocksGranted, 1);
+    assert.equal(rows[0]!.baselineWinCount, 47);
+  } finally {
+    restoreGameData();
+    grant.restore();
+    restoreUpsert();
+    restoreUpdate();
+    warn.mock.restore();
+  }
+});
+
+test("arena wins: reancoragem nao altera usuario cujos personagens ja casavam pelo nome", async () => {
+  const { rows, markers, restoreUpsert, restoreUpdate } = baselineStore();
+  const now = new Date("2026-10-15T12:00:00Z");
+  rows.push({ id: "pre", userId: USER_A, year: 2026, month: 10, baselineWinCount: 10, blocksGranted: 0, lastCheckedWinCount: 10, createdAt: new Date(0), updatedAt: new Date(0) });
+  const restoreGameData = stubGameData({ [CHAR_A1]: 7, [CHAR_A2]: 3 });
+  const grant = stubBattlePassGrant();
+  try {
+    await arenaWinsService.runCheck(now);
+    assert.equal(rows[0]!.baselineWinCount, 10);
+    assert.deepEqual(markers.get("arena-wins-battlefield-id-join-reanchor"), []);
+    assert.equal(grant.callCount(), 0);
+  } finally {
+    restoreGameData();
+    grant.restore();
+    restoreUpsert();
+    restoreUpdate();
+  }
+});
