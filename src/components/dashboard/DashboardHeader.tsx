@@ -1,6 +1,7 @@
 import type { AuthUser } from '../../features/auth/types/authTypes'
 import { useTranslation } from '../../i18n'
 import { RoyalIcon } from '../icons'
+import PlayerAvatar from '../../features/profile/components/PlayerAvatar'
 import StatusBadge from './StatusBadge'
 import styles from './DashboardLayout.module.css'
 
@@ -40,6 +41,7 @@ export default function DashboardHeader({ onOpenMenu, subtitle, title, user }: D
         </div>
 
         <div className={styles.accountPill} aria-label={t.panel.dashboard.account}>
+          <PlayerAvatar avatarKey={user?.avatarKey} className={styles.accountAvatar} name={user?.name || 'Jogador'} size="lg" />
           <span>{user?.email ?? t.panel.sessionAuthenticated}</span>
           <strong>{user?.name || t.panel.dashboard.account}</strong>
           <div className={styles.badges}>

@@ -760,3 +760,20 @@
     padding: 14px;
   }
 }
+
+/* CAP 70: layout da previa (ranks em linha, caixa a esquerda, itens em grade) */
+.rankTabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); overflow: visible; }
+.rankTab { min-width: 0; border-radius: 12px; background: linear-gradient(180deg, rgba(36, 19, 31, .92), rgba(20, 10, 20, .95)); }
+.rankTabActive { border-color: var(--gold) !important; box-shadow: 0 0 0 1px var(--gold), 0 0 30px rgba(243, 193, 75, .2) !important; }
+.rankPanel { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); align-items: start; gap: 22px 28px; border-radius: 14px; background: linear-gradient(180deg, rgba(36, 19, 31, .92), rgba(20, 10, 20, .95)); padding: 26px; }
+.rankPanelHeader { grid-column: 1; grid-row: 1 / span 3; display: grid; justify-items: center; gap: 6px; border-radius: 12px; padding: 18px 12px; background: radial-gradient(circle, rgba(243, 193, 75, .16), transparent 70%); text-align: center; }
+.rankPanelBox { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 0 18px rgba(243, 193, 75, .5)); }
+.rankPanelHeader h2 { background: linear-gradient(180deg, var(--gold-bright) 10%, var(--gold) 55%, var(--gold-dim) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lockedNotice, .rewardViewer, .rewardClaimBar { grid-column: 2; }
+.rewardClaimBar { justify-content: flex-start; }
+.rewardItemList { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.rewardItem { border-radius: 10px; background: rgba(0, 0, 0, .3); }
+@media (max-width: 760px) {
+  .rankPanel { grid-template-columns: 1fr; }
+  .rankPanelHeader, .lockedNotice, .rewardViewer, .rewardClaimBar { grid-column: 1; grid-row: auto; }
+}

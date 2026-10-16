@@ -25,32 +25,21 @@ export default function StorePackageCard({
   )
 
   return (
-    <Card className="store-package-card relative overflow-hidden p-5">
+    <Card className="store-package-card relative overflow-hidden">
       {storePackage.badge && (
         <span className="store-package-badge">{storePackage.badge}</span>
       )}
 
-      <div className="store-coin-stack" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-
-      <p className="panel-card-kicker">{t.store.kicker}</p>
-      <h2 className="mt-3 text-3xl font-black text-white">
-        {amount.hasBonus ? (
-          <>
-            {amount.baseText}
-            <span className="store-package-bonus"> {amount.bonusText}</span>
-          </>
-        ) : (
-          amount.text
-        )}
-      </h2>
-      <p className="mt-2 text-lg font-black text-cyan-100">{storePackage.formattedPrice}</p>
+      <span className="store-package-crown" aria-hidden="true">♛</span>
+      <strong className="store-package-amount">{((amount.hasBonus ? amount.baseText : amount.text) ?? '').replace(' Royal Coin', '')}</strong>
+      <span className="store-package-unit">Royal Coin</span>
+      <span className="store-package-bonus-slot">
+        {amount.hasBonus && <span className="store-package-bonus">{amount.bonusText}</span>}
+      </span>
+      <p className="store-package-price">{storePackage.formattedPrice}</p>
 
       <Button
-        className="store-buy-button mt-5 w-full"
+        className="store-buy-button w-full"
         disabled={isCreating || disabled}
         onClick={() => onSelect(storePackage)}
         variant="primary"

@@ -327,6 +327,13 @@ export default function UserRewardScale() {
             return (
               <section className={styles.rankPanel} aria-labelledby="reward-rank-title">
                 <div className={styles.rankPanelHeader}>
+                  {(currentOption?.boxIconUrl ?? selectedTier.options.find((option) => option.boxIconUrl)?.boxIconUrl) && (
+                    <img
+                      alt=""
+                      className={styles.rankPanelBox}
+                      src={currentOption?.boxIconUrl ?? selectedTier.options.find((option) => option.boxIconUrl)?.boxIconUrl ?? ''}
+                    />
+                  )}
                   <p className={styles.rankPanelKicker}>
                     {getScaleLabel(t.rewards, String(getRewardTierRankNumber(selectedTier)))}
                   </p>
