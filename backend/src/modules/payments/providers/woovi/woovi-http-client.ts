@@ -60,6 +60,11 @@ export class WooviHttpClient {
       if (response.status === 429) {
         throw new AppError(503, "WOOVI_RATE_LIMITED", "Pagamento Pix temporariamente indisponivel.");
       }
+      // 4xx na criacao: a Woovi recusou o pedido, nenhuma cobranca foi criada (definitivo).
+      // 5xx continua ambiguo: o servidor pode ter criado a cobranca antes de falhar.
+      if (method === "POST" && response.status >= 400 && response.status < 500) {
+        throw new AppError(503, "WOOVI_CHARGE_REJECTED", "Pagamento Pix indisponivel no momento.");
+      }
       if (!response.ok) {
         throw new AppError(
           503,

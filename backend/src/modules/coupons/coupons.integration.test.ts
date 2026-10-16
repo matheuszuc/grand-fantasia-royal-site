@@ -54,6 +54,7 @@ async function setup(t: test.TestContext, couponOverrides: Partial<{ active: boo
 
   // Estado remoto simulado da Woovi por correlationID (= order.id).
   const remote = new Map<string, Remote>();
+  const control: { lookupError: AppError | null } = { lookupError: null };
   const auth = mock.method(authService, "getCurrentUser", async () => user);
   const verified = mock.method(authService, "requireVerifiedUser", async () => {});
   const enabled = mock.method(wooviPixService, "isEnabled", () => true);
@@ -63,6 +64,7 @@ async function setup(t: test.TestContext, couponOverrides: Partial<{ active: boo
     return pixCharge(input.orderId, state);
   });
   const queried = mock.method(wooviPixService, "getPixCharge", async ({ providerPaymentId }: { providerPaymentId?: string | null }) => {
+    if (control.lookupError) throw control.lookupError;
     const state = remote.get(providerPaymentId!);
     if (!state) throw new AppError(404, "WOOVI_CHARGE_NOT_FOUND", "not found");
     return pixCharge(providerPaymentId!, state);
@@ -93,7 +95,7 @@ async function setup(t: test.TestContext, couponOverrides: Partial<{ active: boo
   const buy = (packageCode: string, couponCode?: string) => ordersService.createOrder(
     couponCode === undefined ? { packageCode } : { packageCode, couponCode }, {}, `coupon-test:${randomUUID()}`
   );
-  return { user, coupon, code, packages, remote, created, buy };
+  return { user, coupon, code, packages, remote, control, created, buy };
 }
 
 function webhook() {
@@ -321,4 +323,127 @@ test("rate limit de cupom: so conta requisicoes com couponCode e bloqueia apos o
     await couponValidationRateLimit(request({ packageCode: "p", couponCode: `X${attempt}` }), {} as never);
   }
   await rejectsWithCode(couponValidationRateLimit(request({ packageCode: "p", couponCode: "Y" }), {} as never), "RATE_LIMITED");
+});
+
+// --- Falha na criacao da cobranca Pix com cupom reservado ---
+
+const otherPackagePreview = (ctx: Awaited<ReturnType<typeof setup>>) =>
+  ordersService.previewCoupon({ packageCode: ctx.packages[1]!.code, couponCode: ctx.code }, {});
+
+async function backdate(orderId: string) {
+  await prisma.order.update({ where: { id: orderId }, data: { createdAt: new Date(Date.now() - 3 * 60_000) } });
+}
+
+for (const code of ["WOOVI_CHARGE_REJECTED", "WOOVI_RATE_LIMITED", "WOOVI_NOT_CONFIGURED"] as const) {
+  test(`falha definitiva (${code}) encerra o pedido e libera o cupom na mesma transacao`, async (t) => {
+    const ctx = await setup(t);
+    ctx.created.mock.mockImplementationOnce(async () => { throw new AppError(503, code, "falha"); });
+    await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), code);
+    const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id }, include: { payment: true, couponRedemption: true } });
+    assert.equal(order.status, "failed");
+    assert.equal(order.payment?.status, "failed");
+    assert.equal(order.couponRedemption?.status, "released");
+    assert.ok(await prisma.paymentAuditLog.findFirst({ where: { orderId: order.id, eventType: "ORDER_CLOSED_WITHOUT_PIX_CHARGE" } }));
+    // Pode tentar de novo na hora, em qualquer pacote.
+    const retry = await ctx.buy(ctx.packages[1]!.code, ctx.code);
+    assert.equal(retry.statusCode, 201);
+    assert.notEqual(retry.body.order.id, order.id);
+    assert.equal(await prisma.couponRedemption.count({ where: { userId: ctx.user.id, status: "reserved" } }), 1);
+  });
+}
+
+test("falha ambigua (timeout) mantem a reserva; Woovi sem a cobranca depois do prazo libera o cupom", async (t) => {
+  const ctx = await setup(t);
+  ctx.created.mock.mockImplementationOnce(async () => { throw new AppError(503, "WOOVI_TIMEOUT", "timeout"); });
+  await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), "WOOVI_TIMEOUT");
+  const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id }, include: { couponRedemption: true } });
+  assert.equal(order.status, "pending_payment");
+  assert.equal(order.couponRedemption?.status, "reserved");
+  // Dentro do prazo: nao consulta nem libera as cegas.
+  await rejectsWithCode(otherPackagePreview(ctx), "COUPON_IN_USE");
+  assert.equal((await prisma.couponRedemption.findUniqueOrThrow({ where: { orderId: order.id } })).status, "reserved");
+
+  await backdate(order.id);
+  const preview = await otherPackagePreview(ctx);
+  assert.equal(preview.amountCents, 4500);
+  const closed = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true, couponRedemption: true } });
+  assert.equal(closed.status, "failed");
+  assert.equal(closed.payment?.failureReason, "pix_charge_never_created");
+  assert.equal(closed.couponRedemption?.status, "released");
+  assert.equal((await ctx.buy(ctx.packages[1]!.code, ctx.code)).statusCode, 201);
+});
+
+test("falha ambigua: Woovi indisponivel na reconciliacao mantem a reserva (fail closed)", async (t) => {
+  const ctx = await setup(t);
+  ctx.created.mock.mockImplementationOnce(async () => { throw new AppError(503, "WOOVI_TIMEOUT", "timeout"); });
+  await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), "WOOVI_TIMEOUT");
+  const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id } });
+  await backdate(order.id);
+  ctx.control.lookupError = new AppError(503, "WOOVI_TIMEOUT", "timeout");
+  await rejectsWithCode(otherPackagePreview(ctx), "COUPON_IN_USE");
+  const still = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { couponRedemption: true } });
+  assert.equal(still.status, "pending_payment");
+  assert.equal(still.couponRedemption?.status, "reserved");
+});
+
+test("falha ambigua: cobranca criada de fato e paga e consumida pela reconciliacao", async (t) => {
+  const ctx = await setup(t);
+  ctx.created.mock.mockImplementationOnce(async (input: CreatePixChargeInput) => {
+    // A Woovi criou a cobranca, mas a resposta nunca chegou.
+    ctx.remote.set(input.orderId, { status: "approved", statusDetail: "COMPLETED", txid: `late-${randomUUID()}`, amountCents: input.amountCents });
+    throw new AppError(503, "WOOVI_TIMEOUT", "timeout");
+  });
+  await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), "WOOVI_TIMEOUT");
+  const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id } });
+  await backdate(order.id);
+  await rejectsWithCode(otherPackagePreview(ctx), "COUPON_ALREADY_USED");
+  const paid = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true, couponRedemption: true } });
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.payment?.providerTxid, ctx.remote.get(order.id)!.txid);
+  assert.equal(paid.couponRedemption?.status, "consumed");
+});
+
+test("falha ambigua: cobranca criada e ativa passa a ser reaproveitada; EXPIRED depois libera", async (t) => {
+  const ctx = await setup(t);
+  ctx.created.mock.mockImplementationOnce(async (input: CreatePixChargeInput) => {
+    ctx.remote.set(input.orderId, { status: "pending", statusDetail: "ACTIVE", txid: `late-${randomUUID()}`, amountCents: input.amountCents });
+    throw new AppError(503, "WOOVI_TIMEOUT", "timeout");
+  });
+  await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), "WOOVI_TIMEOUT");
+  const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id } });
+  await backdate(order.id);
+  await rejectsWithCode(otherPackagePreview(ctx), "COUPON_IN_USE");
+  const attached = await prisma.payment.findFirstOrThrow({ where: { orderId: order.id } });
+  assert.equal(attached.providerPaymentId, order.id);
+  const reused = await ctx.buy(ctx.packages[0]!.code, ctx.code);
+  assert.equal(reused.body.order.id, order.id);
+  assert.equal(reused.body.reusedExistingCharge, true);
+
+  Object.assign(ctx.remote.get(order.id)!, { status: "expired", statusDetail: "EXPIRED" });
+  await ordersService.openCurrentUserPix(order.orderNumber, {});
+  assert.equal((await prisma.couponRedemption.findUniqueOrThrow({ where: { orderId: order.id } })).status, "released");
+});
+
+test("cron de reconciliacao resolve pedido sem cobranca mesmo sem o jogador voltar a loja", async (t) => {
+  const ctx = await setup(t);
+  ctx.created.mock.mockImplementationOnce(async () => { throw new AppError(503, "WOOVI_TIMEOUT", "timeout"); });
+  await rejectsWithCode(ctx.buy(ctx.packages[0]!.code, ctx.code), "WOOVI_TIMEOUT");
+  const order = await prisma.order.findFirstOrThrow({ where: { userId: ctx.user.id } });
+  await backdate(order.id);
+  const { wooviPaymentReconciliationService } = await import("../orders/woovi-payment-reconciliation.service.js");
+  await prisma.idempotencyKey.deleteMany({ where: { scope: "job_lease", key: "woovi_payment_reconciliation" } });
+  const summary = await wooviPaymentReconciliationService.runOnce();
+  assert.ok((summary.chargelessCouponOrdersClosed ?? 0) >= 1, JSON.stringify(summary));
+  assert.equal((await prisma.couponRedemption.findUniqueOrThrow({ where: { orderId: order.id } })).status, "released");
+});
+
+test("cliente Woovi: 4xx na criacao e recusa definitiva; 5xx continua ambiguo", async () => {
+  const { WooviHttpClient } = await import("../payments/providers/woovi/woovi-http-client.js");
+  const client = (status: number) => new WooviHttpClient(
+    { appId: "test-only", baseUrl: "https://api.woovi.com", timeoutMs: 1000 },
+    (async () => new Response(JSON.stringify({ error: "x" }), { status })) as typeof fetch
+  );
+  await rejectsWithCode(client(400).request("api/v1/charge", { method: "POST", body: {} }), "WOOVI_CHARGE_REJECTED");
+  await rejectsWithCode(client(500).request("api/v1/charge", { method: "POST", body: {} }), "WOOVI_CHARGE_CREATION_FAILED");
+  await rejectsWithCode(client(429).request("api/v1/charge", { method: "POST", body: {} }), "WOOVI_RATE_LIMITED");
 });

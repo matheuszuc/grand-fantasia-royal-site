@@ -36,7 +36,7 @@ import { couponsService, type CouponPricing } from "../coupons/coupons.service.j
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { autoReconcileWooviOrder } from "./woovi-auto-reconcile.js";
 import { couponPreviewSchema, createOrderSchema, type CreateOrderInput } from "./orders.schemas.js";
-import { withPixPurchaseLock } from "./pix-purchase-lock.js";
+import { tryWithPixPurchaseLock, withPixPurchaseLock } from "./pix-purchase-lock.js";
 
 type RequestInfo = AuditRequestInfo & {
   method?: string;
@@ -345,6 +345,22 @@ export function assertWooviChargeIdentity(order: Order, payment: Payment, charge
   }
 }
 
+// Falha na criacao da cobranca com prova de que NENHUMA cobranca existe na Woovi:
+// recusada antes da chamada (configuracao/validacao) ou recusada pela Woovi (4xx/429).
+// Timeout, erro de rede e 5xx sao ambiguos e ficam de fora (fail closed).
+const definitivePixCreationFailureCodes = new Set(["WOOVI_NOT_CONFIGURED", "BAD_REQUEST", "WOOVI_RATE_LIMITED", "WOOVI_CHARGE_REJECTED"]);
+
+export function isDefinitivePixCreationFailure(error: unknown) {
+  return error instanceof AppError && definitivePixCreationFailureCodes.has(error.code);
+}
+
+// Pedido sem cobranca registrada so e consultado na Woovi depois deste prazo: uma
+// criacao ambigua (timeout) ja teria aparecido pelo correlationID.
+export const CHARGELESS_ORDER_SETTLE_MS = 2 * 60 * 1000;
+
+export type ChargelessResolution =
+  | "closed" | "pending" | "approved" | "not_resolved" | "skipped";
+
 function effectivePixExpiry(charge: PixCharge, payment: Payment, order: Order) {
   if (charge.expiresAt) return charge.expiresAt;
   // An old local fallback is not evidence that an ACTIVE Woovi charge expired.
@@ -377,6 +393,8 @@ export class OrdersService {
       }
       throw error;
     }
+    // Reserva presa em pedido sem cobranca (criacao ambigua) e resolvida antes de reservar.
+    if (pricing.couponId) await this.resolveChargelessCouponOrders({ userId: user.id, couponId: pricing.couponId }, requestInfo);
     const provider = getPaymentProvider().provider;
     const key = [user.id, storePackage.code, pricing.amountCents, storePackage.currency, provider].join(":");
     return withPixPurchaseLock(key, () => this.createOrderUnderLock(input, cookies, idempotencyKeyHeader, requestInfo));
@@ -390,6 +408,8 @@ export class OrdersService {
     await authService.requireVerifiedUser(user, requestInfo);
     const storePackage = await storePackageService.findActivePackageByCode(parsed.packageCode);
     if (!storePackage) throw new AppError(400, "BAD_REQUEST", "Pacote invalido.");
+    const coupon = await prisma.coupon.findUnique({ where: { code: parsed.couponCode }, select: { id: true } });
+    if (coupon) await this.resolveChargelessCouponOrders({ userId: user.id, couponId: coupon.id }, requestInfo);
     const pricing = await couponsService.previewForPackage(user.id, storePackage, parsed.couponCode);
     return {
       packageCode: storePackage.code,
@@ -932,6 +952,13 @@ export class OrdersService {
         requestInfo,
         error
       });
+      // Falha definitiva numa primeira tentativa: nenhuma cobranca existe, entao o pedido
+      // e encerrado e o cupom liberado na mesma transacao (o jogador pode tentar de novo).
+      // Pedido reaproveitado pode ter tido uma tentativa ambigua antes: fica pendente
+      // para a reconciliacao consultar a Woovi pelo correlationID.
+      if (!context.reused && isDefinitivePixCreationFailure(error)) {
+        await this.closeOrderWithoutCharge(context.order.id, `pix_charge_rejected:${(error as AppError).code}`, requestInfo);
+      }
 
       throw error;
     }
@@ -949,6 +976,121 @@ export class OrdersService {
       return { statusCode: 200, body: buildCreateOrderResponse(updated, updated.payment!) };
     }
     return result;
+  }
+
+  // Encerra um pedido que comprovadamente nao tem cobranca na Woovi e libera a reserva
+  // do cupom, tudo na mesma transacao. So age se o pedido ainda esta pendente e sem
+  // identificador de cobranca (nunca fecha algo que a Woovi possa confirmar).
+  private async closeOrderWithoutCharge(orderId: string, reason: string, requestInfo: RequestInfo = {}) {
+    return prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: { payment: true } });
+      const payment = order?.payment;
+      if (!order || !payment || order.status !== "pending_payment" || payment.status !== "pending" ||
+          payment.providerPaymentId || payment.providerTxid) {
+        return false;
+      }
+      await tx.payment.update({ where: { id: payment.id }, data: { status: "failed", failureReason: reason } });
+      await tx.order.update({ where: { id: order.id }, data: { status: "failed", cancelledAt: now } });
+      const released = await couponsService.releaseForOrder(tx, order.id);
+      await recordPaymentAudit(tx, {
+        actorType: "system", eventType: "ORDER_CLOSED_WITHOUT_PIX_CHARGE", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: true, reason,
+        metadata: { couponReleased: released.count > 0 }
+      });
+      return true;
+    });
+  }
+
+  // Pedidos com cupom reservado e sem cobranca registrada (criacao ambigua): consulta a
+  // Woovi pelo correlationID (= order.id) e resolve. Usado sob demanda (loja) e pelo cron.
+  // Qualquer duvida (Woovi indisponivel, divergencia, lock ocupado) mantem a reserva.
+  async resolveChargelessCouponOrders(
+    filter: { userId?: string; couponId?: string; limit?: number } = {},
+    requestInfo: RequestInfo = {}
+  ) {
+    const reservations = await prisma.couponRedemption.findMany({
+      where: {
+        status: "reserved",
+        ...(filter.userId ? { userId: filter.userId } : {}),
+        ...(filter.couponId ? { couponId: filter.couponId } : {}),
+        order: {
+          status: "pending_payment",
+          createdAt: { lte: new Date(Date.now() - CHARGELESS_ORDER_SETTLE_MS) },
+          payment: { is: { status: "pending", providerPaymentId: null, providerTxid: null } }
+        }
+      },
+      include: { order: { include: { payment: true } } },
+      orderBy: { createdAt: "asc" },
+      take: filter.limit ?? 10
+    });
+    const results: Array<{ orderId: string; resolution: ChargelessResolution }> = [];
+    for (const { order } of reservations) {
+      const payment = order.payment!;
+      const key = [order.userId, order.packageCode, order.amountCents, order.currency, payment.provider].join(":");
+      const resolution = await tryWithPixPurchaseLock(key, () => this.resolveChargelessOrder(order.id, requestInfo));
+      results.push({ orderId: order.id, resolution: resolution ?? "skipped" });
+    }
+    return results;
+  }
+
+  private async resolveChargelessOrder(orderId: string, requestInfo: RequestInfo): Promise<ChargelessResolution> {
+    const order = await prisma.order.findUnique({ where: { id: orderId }, include: { payment: true } });
+    const payment = order?.payment;
+    if (!order || !payment || order.status !== "pending_payment" || payment.status !== "pending" ||
+        payment.providerPaymentId || payment.providerTxid) {
+      return "skipped";
+    }
+    const provider = getPaymentProviderForStoredPayment(payment.provider);
+    if (!provider?.isEnabled()) return "not_resolved";
+    let charge: PixCharge;
+    try {
+      charge = await provider.getPixCharge({ providerPaymentId: order.id });
+    } catch (error) {
+      if (error instanceof AppError && error.code === "WOOVI_CHARGE_NOT_FOUND") {
+        return (await this.closeOrderWithoutCharge(order.id, "pix_charge_never_created", requestInfo)) ? "closed" : "skipped";
+      }
+      return "not_resolved";
+    }
+    try {
+      assertWooviChargeIdentity(order, payment, charge);
+    } catch {
+      await recordPaymentAudit(prisma, {
+        actorType: "system", eventType: "CHARGELESS_ORDER_CHARGE_MISMATCH", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: false, reason: "charge_identity_mismatch"
+      });
+      return "not_resolved";
+    }
+    // A cobranca existe: grava os identificadores (o fluxo normal passa a enxergar o pedido).
+    const closed = ["expired", "cancelled", "failed"].includes(charge.status);
+    await prisma.$transaction(async (tx) => {
+      await tx.payment.update({ where: { id: payment.id }, data: {
+        providerPaymentId: charge.providerPaymentId, providerTxid: charge.txid,
+        pixCopyPaste: charge.pixCopiaECola, qrCodeData: charge.qrCodeImage,
+        expiresAt: charge.expiresAt ?? payment.expiresAt,
+        rawProviderStatus: charge.statusDetail ?? charge.status,
+        ...(closed ? { status: charge.status } : {})
+      } });
+      if (closed) {
+        await tx.order.update({ where: { id: order.id }, data: { status: charge.status } });
+        await couponsService.releaseForOrder(tx, order.id);
+      }
+      await recordPaymentAudit(tx, {
+        actorType: "system", eventType: "CHARGELESS_ORDER_CHARGE_FOUND", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: true, reason: charge.statusDetail ?? charge.status
+      });
+    });
+    if (closed) return "closed";
+    if (charge.status === "approved" && (charge.statusDetail ?? "").toUpperCase() === "COMPLETED") {
+      const fresh = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true } });
+      const outcome = await autoReconcileWooviOrder(fresh, "user_status_poll", input => this.approvePaymentFromVerifiedWebhook(input), requestInfo.requestId ?? undefined);
+      return outcome.kind === "approved" ? "approved" : "not_resolved";
+    }
+    return charge.status === "pending" ? "pending" : "not_resolved";
   }
 
   private async markPixChargeFailed(params: {
