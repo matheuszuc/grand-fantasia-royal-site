@@ -9,6 +9,8 @@ import { formatApAmount, formatCurrencyFromCents } from '../data/storePackages'
 import {
   createPendingOrder,
   listStorePackages,
+  previewCoupon,
+  type CouponPreview,
   type CreateOrderResponse,
   type StorePackage,
 } from '../features/store/services/storeApi'
@@ -29,13 +31,55 @@ type PurchaseConfirmationModalProps = {
   storePackage: StorePackage
   isCreating: boolean
   errorMessage?: string
-  onConfirm: () => void
+  onConfirm: (couponCode?: string) => void
   onClose: () => void
+}
+
+type StoreTranslations = ReturnType<typeof useTranslation>['t']['store']
+
+// Traduz os codigos de erro de cupom do backend; nenhum valor e calculado aqui.
+export function getCouponErrorMessage(error: unknown, t: StoreTranslations): string | undefined {
+  if (!(error instanceof ApiError)) return undefined
+  switch (error.code) {
+    case 'COUPON_INVALID': return t.couponInvalid
+    case 'COUPON_EXPIRED': return t.couponExpired
+    case 'COUPON_INACTIVE': return t.couponInactive
+    case 'COUPON_ALREADY_USED': return t.couponAlreadyUsed
+    case 'COUPON_IN_USE': return t.couponInUse
+    case 'COUPON_NOT_APPLICABLE': return t.couponNotApplicable
+    case 'RATE_LIMITED': return t.couponRateLimited
+    default: return undefined
+  }
 }
 
 // Mantem a confirmacao de pacote e valor antes de gerar o Pix, sem dados pessoais.
 function PurchaseConfirmationModal({ storePackage, isCreating, errorMessage, onConfirm, onClose }: PurchaseConfirmationModalProps) {
   const { t } = useTranslation()
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState<CouponPreview | null>(null)
+  const [couponError, setCouponError] = useState<string>()
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
+
+  async function handleApplyCoupon() {
+    const code = couponInput.trim()
+    if (!code || isApplyingCoupon) return
+    setIsApplyingCoupon(true)
+    setCouponError(undefined)
+    setCoupon(null)
+    try {
+      setCoupon(await previewCoupon(storePackage.code, code))
+    } catch (error) {
+      setCouponError(getCouponErrorMessage(error, t.store) ?? t.store.couponError)
+    } finally {
+      setIsApplyingCoupon(false)
+    }
+  }
+
+  function handleRemoveCoupon() {
+    setCoupon(null)
+    setCouponInput('')
+    setCouponError(undefined)
+  }
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -76,6 +120,43 @@ function PurchaseConfirmationModal({ storePackage, isCreating, errorMessage, onC
         <h2 id="purchase-confirmation-title">{t.store.purchaseConfirmationTitle}</h2>
         <p>{t.store.purchaseConfirmationDescription}</p>
 
+        <div className="store-coupon">
+          <label className="store-coupon-label" htmlFor="store-coupon-input">{t.store.couponLabel}</label>
+          <div className="store-coupon-row">
+            <input
+              autoComplete="off"
+              className="store-coupon-input"
+              disabled={Boolean(coupon) || isApplyingCoupon || isCreating}
+              id="store-coupon-input"
+              maxLength={40}
+              onChange={(event) => { setCouponInput(event.target.value); setCouponError(undefined) }}
+              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void handleApplyCoupon() } }}
+              placeholder={t.store.couponPlaceholder}
+              value={couponInput}
+            />
+            {coupon ? (
+              <Button disabled={isCreating} onClick={handleRemoveCoupon} type="button" variant="secondary">{t.store.couponRemove}</Button>
+            ) : (
+              <Button disabled={!couponInput.trim() || isApplyingCoupon || isCreating} onClick={() => void handleApplyCoupon()} type="button" variant="secondary">
+                {isApplyingCoupon ? t.store.couponApplying : t.store.couponApply}
+              </Button>
+            )}
+          </div>
+          {couponError && <div className="store-order-status-note store-order-status-error" role="alert">{couponError}</div>}
+        </div>
+
+        <dl className="store-coupon-summary">
+          {coupon ? (
+            <>
+              <div><dt>{t.store.couponOriginalPrice}</dt><dd><s>{formatCurrencyFromCents(coupon.originalAmountCents, coupon.currency)}</s></dd></div>
+              <div><dt>{`${t.store.couponDiscount} (${coupon.couponCode} -${coupon.discountPercent}%)`}</dt><dd>{`- ${formatCurrencyFromCents(coupon.discountCents, coupon.currency)}`}</dd></div>
+              <div className="store-coupon-final"><dt>{t.store.couponFinalPrice}</dt><dd>{formatCurrencyFromCents(coupon.amountCents, coupon.currency)}</dd></div>
+            </>
+          ) : (
+            <div className="store-coupon-final"><dt>{t.store.valueLabel}</dt><dd>{storePackage.formattedPrice}</dd></div>
+          )}
+        </dl>
+
         <div>
           {errorMessage && (
             <div className="store-order-status-note store-order-status-error">{errorMessage}</div>
@@ -86,7 +167,7 @@ function PurchaseConfirmationModal({ storePackage, isCreating, errorMessage, onC
             <Button
               className="purchase-confirmation-continue"
               disabled={isCreating}
-              onClick={onConfirm}
+              onClick={() => onConfirm(coupon?.couponCode)}
               type="button"
               variant="primary"
             >
@@ -112,6 +193,8 @@ export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) 
   }
   const apAmount = order.order?.rewardAmount ?? storePackage.apAmount
   const amount = formatCurrencyFromCents(order.order.amountCents, order.order.currency)
+  const discountCents = order.order.discountCents ?? 0
+  const originalAmountCents = order.order.originalAmountCents ?? null
 
   return (
     <>{order.reusedExistingCharge === true && <div className="mb-3">{t.store.reusedExistingCharge}</div>}<PixPaymentModal
@@ -121,6 +204,12 @@ export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) 
       summaryRows={[
         { label: t.store.packageLabel, value: order.order.packageName || storePackage.name },
         { label: t.store.royalCoinLabel, value: `${formatApAmount(apAmount)} Royal Coin` },
+        ...(discountCents > 0 && originalAmountCents
+          ? [
+              { label: t.store.couponOriginalPrice, value: formatCurrencyFromCents(originalAmountCents, order.order.currency) },
+              { label: t.store.couponDiscount, value: `- ${formatCurrencyFromCents(discountCents, order.order.currency)}` },
+            ]
+          : []),
         { label: t.store.valueLabel, value: amount },
       ]}
     /></>
@@ -196,7 +285,7 @@ function UserStoreContent() {
     setSelectedPackage(storePackage)
   }
 
-  async function handleCreateOrder(storePackage: StorePackage) {
+  async function handleCreateOrder(storePackage: StorePackage, couponCode?: string) {
     if (emailNotVerified) return
 
     setCreatedOrderDetails(null)
@@ -205,13 +294,16 @@ function UserStoreContent() {
     setCreatingPackageCode(storePackage.code)
 
     try {
-      const order = await createPendingOrder(storePackage.code)
+      const order = await createPendingOrder(storePackage.code, couponCode)
       setSelectedPackage(null)
       setCreatedOrderDetails({ order, storePackage })
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
         setErrorMessage(t.store.emailNotVerified)
         setSelectedPackage(null)
+      } else if (couponCode && getCouponErrorMessage(error, t.store)) {
+        // Cupom recusado na criacao: nenhum pedido foi criado e o preco cheio nao e aplicado.
+        setOrderErrorMessage(getCouponErrorMessage(error, t.store))
       } else if (error instanceof ApiError && error.code === 'INVALID_ORDER_RESPONSE') {
         setOrderErrorMessage(error.message)
       } else if (error instanceof ApiTimeoutError) {
@@ -302,7 +394,7 @@ function UserStoreContent() {
               setSelectedPackage(null)
               setOrderErrorMessage(undefined)
             }}
-            onConfirm={() => handleCreateOrder(selectedPackage)}
+            onConfirm={(couponCode) => handleCreateOrder(selectedPackage, couponCode)}
             storePackage={selectedPackage}
           />
         )}

@@ -342,6 +342,8 @@ type FinancePaymentRow = {
   provider: string;
   provider_payment_id: string | null;
   amount_cents: number;
+  original_amount_cents: number | null;
+  discount_cents: number;
   currency: string;
   approved_at: Date | null;
   refunded_at: Date | null;
@@ -375,18 +377,24 @@ function financePaymentScope(period: ReturnType<typeof resolvePeriod>, statuses:
 }
 
 async function aggregateFinancePayments(period: ReturnType<typeof resolvePeriod>, statuses: readonly string[], dateField: keyof typeof dateColumnByField) {
-  const rows = await prisma.$queryRaw<Array<{ source: FinanceRevenueSource; revenue: bigint; transactions: bigint }>>(Prisma.sql`
-    SELECT ${financeClassificationCase()} AS source, SUM(p."amount_cents") AS revenue, COUNT(*) AS transactions
+  // Receita = valor efetivamente pago (p.amount_cents). Desconto de cupom fica a parte.
+  const rows = await prisma.$queryRaw<Array<{ source: FinanceRevenueSource; revenue: bigint; transactions: bigint; discount: bigint | null; discounted: bigint }>>(Prisma.sql`
+    SELECT ${financeClassificationCase()} AS source, SUM(p."amount_cents") AS revenue, COUNT(*) AS transactions,
+      SUM(o."discount_cents") AS discount, COUNT(*) FILTER (WHERE o."coupon_id" IS NOT NULL) AS discounted
     ${financePaymentScope(period, statuses, dateField)} GROUP BY 1`);
   const sourceTotals = toSourceTotals();
   let totalRevenue = 0;
   let transactions = 0;
+  let totalDiscount = 0;
+  let discountedTransactions = 0;
   for (const row of rows) {
     sourceTotals[row.source] = { revenue: Number(row.revenue), transactions: Number(row.transactions) };
     totalRevenue += Number(row.revenue);
     transactions += Number(row.transactions);
+    totalDiscount += Number(row.discount ?? 0);
+    discountedTransactions += Number(row.discounted);
   }
-  return { sourceTotals, totalRevenue, transactions };
+  return { sourceTotals, totalRevenue, transactions, totalDiscount, discountedTransactions };
 }
 
 async function fetchFinancePayments(
@@ -404,6 +412,8 @@ async function fetchFinancePayments(
       p."provider" AS provider,
       p."provider_payment_id" AS provider_payment_id,
       p."amount_cents" AS amount_cents,
+      o."original_amount_cents" AS original_amount_cents,
+      o."discount_cents" AS discount_cents,
       p."currency" AS currency,
       p."approved_at" AS approved_at,
       p."refunded_at" AS refunded_at,
@@ -448,6 +458,8 @@ function financePaymentRowToTransaction(row: FinancePaymentRow) {
     productCode: row.package_code,
     productName: row.package_name,
     amount: row.amount_cents,
+    originalAmount: row.original_amount_cents,
+    discountAmount: row.discount_cents,
     royalCoinAmount: source === "ROYAL_COIN" ? row.reward_amount : null,
     status: normalizeStatus(row.payment_status),
     provider: row.provider,
@@ -611,6 +623,12 @@ export class FinanceService {
       period: buildPeriodResponse(period),
       currency: FINANCE_CURRENCY,
       totalRevenue: approved.totalRevenue,
+      // Cupons: receita acima ja e liquida (valor pago); bruto = pago + desconto.
+      couponDiscounts: {
+        total: approved.totalDiscount,
+        transactions: approved.discountedTransactions,
+        grossRevenue: approved.totalRevenue + approved.totalDiscount
+      },
       approvedTransactions: approved.transactions,
       averageTicket: calculateAverageTicket(approved.totalRevenue, approved.transactions),
       pendingRevenue: pending.totalRevenue,

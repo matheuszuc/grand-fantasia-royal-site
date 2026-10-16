@@ -96,8 +96,11 @@ async function scenario(statuses: RemoteStatus[], options: { concurrent?: number
   });
   const run = () => options.directReuse
     ? (service as unknown as { reuseExistingPixCharge: (
-      userId: string, selectedPackage: { code: string; priceCents: number; currency: string }, requestInfo: object
-    ) => Promise<any> }).reuseExistingPixCharge(user.id, storePackage, {})
+      userId: string, selectedPackage: { code: string; priceCents: number; currency: string }, pricing: object, requestInfo: object
+    ) => Promise<any> }).reuseExistingPixCharge(user.id, storePackage, {
+      couponId: null, couponCode: null, discountPercent: null, originalAmountCents: null,
+      discountCents: 0, amountCents: storePackage.priceCents, currency: storePackage.currency
+    }, {})
     : service.createOrder({ packageCode: storePackage.code }, {}, `pix-stale:${randomUUID()}`);
   try {
     const startedAt = Date.now();

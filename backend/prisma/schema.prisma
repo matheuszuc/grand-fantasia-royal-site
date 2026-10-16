@@ -67,6 +67,7 @@ model User {
   passwordResetTokens       PasswordResetToken[]
   securityEvents            SecurityEvent[]
   orders                    Order[]
+  couponRedemptions         CouponRedemption[]
   payments                  Payment[]
   walletTransactions        WalletTransaction[]
   rewardDeliveries          RewardDelivery[]
@@ -470,6 +471,10 @@ model Order {
   currency     String    @default("BRL")
   rewardType   String    @map("reward_type")
   rewardAmount Int       @map("reward_amount")
+  // Cupom: amountCents e o valor final cobrado; originalAmountCents o preco de tabela.
+  originalAmountCents Int?    @map("original_amount_cents")
+  discountCents       Int     @default(0) @map("discount_cents")
+  couponId            String? @map("coupon_id") @db.Uuid
   paymentId    String?   @unique @map("payment_id") @db.Uuid
   paidAt       DateTime? @map("paid_at")
   expiresAt    DateTime? @map("expires_at")
@@ -487,10 +492,54 @@ model Order {
   battlePassEntitlements BattlePassEntitlement[]
   paymentAuditLogs   PaymentAuditLog[]
   rewardCycleEvents  UserRewardCycleProgressEvent[]
+  coupon             Coupon?                        @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  couponRedemption   CouponRedemption?
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
+  @@index([couponId])
   @@map("orders")
+}
+
+model Coupon {
+  id              String   @id @default(uuid()) @db.Uuid
+  code            String   @unique
+  discountPercent Int      @map("discount_percent")
+  active          Boolean  @default(true)
+  validFrom       DateTime @map("valid_from")
+  validUntil      DateTime @map("valid_until")
+  maxUsesPerUser  Int      @default(1) @map("max_uses_per_user")
+  appliesTo       String   @default("ROYAL_COIN") @map("applies_to")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  orders      Order[]
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+// Indice parcial unico (coupon_id, user_id) WHERE status IN ('reserved','consumed')
+// existe so na migration (Prisma nao modela indice parcial).
+model CouponRedemption {
+  id            String    @id @default(uuid()) @db.Uuid
+  couponId      String    @map("coupon_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  orderId       String    @unique @map("order_id") @db.Uuid
+  status        String    @default("reserved")
+  discountCents Int       @map("discount_cents")
+  reservedAt    DateTime  @default(now()) @map("reserved_at")
+  consumedAt    DateTime? @map("consumed_at")
+  releasedAt    DateTime? @map("released_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("coupon_redemptions")
 }
 
 model Payment {

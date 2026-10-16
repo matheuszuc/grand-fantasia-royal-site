@@ -3,9 +3,10 @@ import type { FastifyInstance } from "fastify";
 import { requireJsonContentType } from "../../middlewares/content-type.js";
 import { requireAllowedOrigin } from "../../middlewares/origin-check.js";
 import { requireCsrf } from "../../middlewares/require-csrf.js";
-import { paymentCreationRateLimit } from "../security/rate-limit.js";
+import { couponValidationRateLimit, paymentCreationRateLimit } from "../security/rate-limit.js";
 import {
   createOrderController,
+  previewCouponController,
   getCurrentUserOrderStatusController,
   listCurrentUserOrdersController,
   openCurrentUserPixController
@@ -29,9 +30,15 @@ export async function ordersRoutes(app: FastifyInstance) {
   );
 
   app.post(
+    "/coupon-preview",
+    { preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, couponValidationRateLimit] },
+    previewCouponController
+  );
+
+  app.post(
     "/",
     {
-      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, paymentCreationRateLimit]
+      preHandler: [requireAllowedOrigin, requireJsonContentType, requireCsrf, paymentCreationRateLimit, couponValidationRateLimit]
     },
     createOrderController
   );
