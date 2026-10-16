@@ -75,14 +75,14 @@ export default function ActivityHistory({ activities, orders }: ActivityHistoryP
 
         <div className="mt-3 grid gap-3">
           {orders.length === 0 && (
-            <div className="rounded-lg border border-white/15 bg-white/[0.06] p-4 text-sm leading-relaxed text-white/70">
+            <div className="rounded-lg border border-white/15 bg-white/6 p-4 text-sm leading-relaxed text-white/70">
               Você ainda não possui pedidos.
             </div>
           )}
 
           {orders.map((order) => (
             <article
-              className="rounded-lg border border-white/15 bg-white/[0.06] p-4"
+              className="rounded-lg border border-white/15 bg-white/6 p-4"
               key={order.id}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -120,7 +120,7 @@ export default function ActivityHistory({ activities, orders }: ActivityHistoryP
         <div className="mt-3 grid gap-3">
           {activities.map((activity, index) => (
             <article
-              className="rounded-lg border border-white/15 bg-white/[0.06] p-4"
+              className="rounded-lg border border-white/15 bg-white/6 p-4"
               key={`${activity.type}-${activity.createdAt}-${index}`}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

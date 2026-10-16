@@ -19,7 +19,7 @@ export default function PasswordInput({ error, ...props }: PasswordInputProps) {
       />
       <button
         aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
-        className="gfr-focus-ring absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-[var(--gfr-color-silver-300)] transition hover:bg-[rgba(244,247,251,.08)] hover:text-[var(--gfr-color-gold-400)]"
+        className="gfr-focus-ring absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-(--gfr-color-silver-300) transition hover:bg-[rgba(244,247,251,.08)] hover:text-(--gfr-color-gold-400)"
         onClick={() => setVisible((current) => !current)}
         type="button"
       >

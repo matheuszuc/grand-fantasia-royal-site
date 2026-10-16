@@ -19,8 +19,8 @@ export function AppShell({ actions, brandHref, brandLabel, brandShort = 'GFR', c
       {footerLink && <Link className="panel-home-link gfr-app-back" to={footerLink.to}><RoyalIcon name="arrowLeft" />{footerLink.label}</Link>}
     </aside>
     <div className="panel-content-shell">
-      <header className="panel-topbar gfr-app-topbar"><div className="gfr-app-topbar-title">{mobileNavigationLabel && <button aria-label={mobileNavigationLabel} className="admin-icon-button gfr-app-menu-button" onClick={() => setIsNavigationOpen(true)} type="button"><RoyalIcon name="menu" /></button>}<div><p className="text-xs font-black uppercase text-[var(--gfr-color-crystal-300)]">{topbarLabel}</p><strong className="text-lg text-[var(--gfr-color-white-soft)]">{topbarTitle}</strong></div></div>{actions && <div className="gfr-app-actions">{actions}</div>}</header>
-      {errorMessage && <div className="mx-4 mt-4 rounded-lg border border-[rgba(217,74,74,.42)] bg-[rgba(217,74,74,.12)] px-4 py-3 text-sm text-[var(--gfr-color-white-soft)]" role="alert">{errorMessage}</div>}
+      <header className="panel-topbar gfr-app-topbar"><div className="gfr-app-topbar-title">{mobileNavigationLabel && <button aria-label={mobileNavigationLabel} className="admin-icon-button gfr-app-menu-button" onClick={() => setIsNavigationOpen(true)} type="button"><RoyalIcon name="menu" /></button>}<div><p className="text-xs font-black uppercase text-(--gfr-color-crystal-300)">{topbarLabel}</p><strong className="text-lg text-(--gfr-color-white-soft)">{topbarTitle}</strong></div></div>{actions && <div className="gfr-app-actions">{actions}</div>}</header>
+      {errorMessage && <div className="mx-4 mt-4 rounded-lg border border-[rgba(217,74,74,.42)] bg-[rgba(217,74,74,.12)] px-4 py-3 text-sm text-(--gfr-color-white-soft)" role="alert">{errorMessage}</div>}
       {children}
     </div>
   </div>

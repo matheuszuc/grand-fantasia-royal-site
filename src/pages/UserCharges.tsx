@@ -56,7 +56,7 @@ export default function UserCharges() {
   return <AuthenticatedLayout title={copy.title} subtitle={copy.subtitle}>
     <main className="panel-main space-y-4">
       {loading && <p role="status">{copy.loading}</p>}
-      {!loading && error && <div role="alert" className="rounded border border-red-500 bg-red-950 p-3">
+      {!loading && error && <div role="alert" className="rounded-sm border border-red-500 bg-red-950 p-3">
         <p>{error}</p><button className="mt-2 underline" onClick={() => setRefresh(value => value + 1)}>{copy.retry}</button>
       </div>}
       {!loading && !error && orders.length === 0 && <p role="status">{copy.empty}</p>}

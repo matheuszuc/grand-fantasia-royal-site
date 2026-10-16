@@ -9,11 +9,11 @@ import {
 } from '../../../data/rewardTiers'
 
 const statusClasses: Record<RewardTierStatus, string> = {
-  locked: 'border-white/15 bg-white/[0.08] text-white/60',
-  eligible: 'border-cyan-200/45 bg-cyan-200/12 text-cyan-50',
-  claimed: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
-  delivery_pending: 'border-amber-200/45 bg-amber-200/12 text-amber-50',
-  delivered: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
+  locked: 'border-white/15 bg-white/8 text-white/60',
+  eligible: 'border-cyan-200/45 text-cyan-50',
+  claimed: 'border-emerald-200/45 text-emerald-50',
+  delivery_pending: 'border-amber-200/45 text-amber-50',
+  delivered: 'border-emerald-200/45 text-emerald-50',
 }
 
 type RewardTierDetailsModalProps = {

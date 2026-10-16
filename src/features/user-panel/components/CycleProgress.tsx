@@ -30,7 +30,7 @@ export default function CycleProgress({
           <img className="cycle-progress-card__emblem" src={royalAssets.crystals.blue} alt="" />
           <h2 className="panel-card-title">{t.rewards.progressTitle}</h2>
           <strong className="mt-2 block text-2xl text-white">{progressSummary}</strong>
-          <p className="mt-3 text-sm leading-relaxed text-white/68">{t.rewards.progressNote}</p>
+          <p className="mt-3 text-sm leading-relaxed">{t.rewards.progressNote}</p>
         </div>
 
         <div className="cycle-progress-next">
@@ -42,7 +42,7 @@ export default function CycleProgress({
       </div>
 
       <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between text-xs font-black uppercase text-white/62">
+        <div className="mb-2 flex items-center justify-between text-xs font-black uppercase">
           <span>{t.rewards.progressTitle}</span>
           <span>{progress}%</span>
         </div>

@@ -20,6 +20,6 @@ export function renderIcon(icon?: IconSlot, className?: string) {
 }
 export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconSlot; label: string }
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(({ icon, label, className, type = 'button', ...props }, ref) => (
-  <button aria-label={label} className={classNames('gfr-focus-ring inline-grid h-10 w-10 place-items-center rounded-md border border-[rgba(201,211,223,.22)] bg-[rgba(244,247,251,.06)] text-[var(--gfr-color-white-soft)] transition hover:border-[var(--gfr-color-gold-500)] hover:text-[var(--gfr-color-gold-400)]', className)} ref={ref} title={label} type={type} {...props}>{renderIcon(icon)}</button>
+  <button aria-label={label} className={classNames('gfr-focus-ring inline-grid h-10 w-10 place-items-center rounded-md border border-[rgba(201,211,223,.22)] bg-[rgba(244,247,251,.06)] text-(--gfr-color-white-soft) transition hover:border-(--gfr-color-gold-500) hover:text-(--gfr-color-gold-400)', className)} ref={ref} title={label} type={type} {...props}>{renderIcon(icon)}</button>
 ))
 IconButton.displayName = 'IconButton'

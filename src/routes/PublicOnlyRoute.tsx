@@ -12,7 +12,7 @@ export default function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
 
   if (isLoading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[var(--gfr-gradient-page)] text-[var(--gfr-color-white-soft)]">
+      <div className="grid min-h-screen place-items-center bg-(--gfr-gradient-page) text-(--gfr-color-white-soft)">
         <Loading />
       </div>
     )

@@ -128,9 +128,9 @@ export default function AdminAccountTransfer() {
     finally { inFlight.current = false; setBusy(false) }
   }
 
-  const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
+  const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-2 outline-offset-2 outline-transparent transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
   const cardClass = 'rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8'
-  const primaryButton = 'rounded-xl bg-amber-400 px-6 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-60'
+  const primaryButton = 'rounded-xl bg-amber-400 px-6 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-60'
 
   return <div className="relative min-h-screen overflow-hidden bg-[#160919] px-4 pb-16 text-slate-100 sm:px-6">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(35,58,88,0.38),transparent_55%)]" />
@@ -140,7 +140,7 @@ export default function AdminAccountTransfer() {
           <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/10 font-serif text-xl font-bold text-amber-300">R</span>
           <span className="text-sm font-semibold tracking-wide text-slate-200 sm:text-base">Grand Fantasia <span className="text-amber-300">Royal</span></span>
         </div>
-        <button className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={async () => { await logout(); navigate('/login', { replace: true }) }} type="button">Sair</button>
+        <button className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-400" onClick={async () => { await logout(); navigate('/login', { replace: true }) }} type="button">Sair</button>
       </header>
 
       <main className="mx-auto max-w-2xl pt-12 sm:pt-16">
