@@ -64,3 +64,40 @@ test("migration revoga keys na mesma transacao de suspensao exclusao ou rebaixam
   assert.match(sql, /UPDATE admin_api_keys/i);
   assert.match(sql, /revoked_at IS NULL/i);
 });
+
+test("emissao de key com escopo \"*\" e recusada; escopo especifico sai sempre com expiracao", async (t) => {
+  const created: Array<Record<string, unknown>> = [];
+  const originalFind = prisma.user.findUnique;
+  const originalCreate = prisma.adminApiKey.create;
+  prisma.user.findUnique = (async () => ({ role: "ADMIN", status: "active" })) as unknown as typeof prisma.user.findUnique;
+  prisma.adminApiKey.create = (async (args: { data: Record<string, unknown> }) => {
+    created.push(args.data);
+    return { ...args.data, id: "key", createdAt: new Date() } as never;
+  }) as unknown as typeof prisma.adminApiKey.create;
+  t.after(() => { prisma.user.findUnique = originalFind; prisma.adminApiKey.create = originalCreate; });
+  const input = { userId: "00000000-0000-0000-0000-000000000001", label: "l", createdByUserId: "00000000-0000-0000-0000-000000000002" };
+
+  await assert.rejects(
+    () => adminApiKeyService.createKey({ ...input, scope: "*" }),
+    (error: unknown) => (error as { code?: string }).code === "API_KEY_WILDCARD_SCOPE_FORBIDDEN"
+  );
+  assert.equal(created.length, 0);
+
+  const before = Date.now();
+  await adminApiKeyService.createKey({ ...input, scope: "orders_read" });
+  const expiresAt = created[0]?.expiresAt;
+  assert.ok(expiresAt instanceof Date);
+  const days = (expiresAt.getTime() - before) / 86_400_000;
+  assert.ok(days > 89.9 && days <= 90.01, `expiracao padrao deveria ser 90 dias, foi ${days}`);
+});
+
+test("key \"*\" ja existente continua aceita pelo middleware (Life Admin Tool nao quebra)", async (t) => {
+  t.mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
+    id: "legacy-wildcard", userId: "u", scope: "*", user: { id: "u", role: "ADMIN", status: "active" }
+  }));
+  t.mock.method(adminApiKeyService, "touchLastUsed", async () => ({}));
+  const { requireAdminApiKey } = await import("../../middlewares/require-admin-api-key.js");
+  const request = { headers: { "x-admin-api-key": "suk_legacy" } } as never as Parameters<ReturnType<typeof requireAdminApiKey>>[0];
+  await requireAdminApiKey("password_reset")(request);
+  assert.equal((request as unknown as { adminActor: { scope: string } }).adminActor.scope, "*");
+});

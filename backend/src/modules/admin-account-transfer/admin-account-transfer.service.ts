@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { DISPOSABLE_EMAIL_DOMAINS } from "../../config/disposable-email-domains.js";
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { normalizeEmail } from "../../utils/normalize-email.js";
 import { AppError } from "../../utils/safe-error.js";
@@ -45,6 +46,16 @@ function generateThrowawayPassword() {
   let body = "";
   for (let index = 0; index < 15; index += 1) body += PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)];
   return `Aa1${body}`;
+}
+
+// Contas ADMIN e emissores de API key nunca mudam de dono por esta tela: a troca
+// de e-mail + link de reset permitiria a um admin assumir a conta de outro.
+export function isProtectedTransferTarget(user: { id: string; role: string }) {
+  return user.role === "ADMIN" || env.ADMIN_API_KEY_ISSUER_USER_IDS.includes(user.id);
+}
+
+function targetIsAdminError() {
+  return new AppError(403, "TARGET_IS_ADMIN", "Contas de administrador nao podem ser transferidas.");
 }
 
 function emailInUseError() {
@@ -110,6 +121,10 @@ export class AdminAccountTransferService {
 
     const target = await prisma.user.findUnique({ where: { id: body.userId } });
     if (!target) throw new AppError(404, "NOT_FOUND", "Jogador nao encontrado.");
+    if (isProtectedTransferTarget(target)) {
+      await recordFailure("TARGET_IS_ADMIN", { oldEmail: target.email });
+      throw targetIsAdminError();
+    }
 
     if (newEmail === target.emailNormalized) {
       throw new AppError(400, "EMAIL_CHANGE_SAME_EMAIL", "O novo e-mail é igual ao e-mail atual da conta.");
@@ -135,6 +150,7 @@ export class AdminAccountTransferService {
         requestInfo,
         siteMutation: async (tx, { now }) => {
           const user = await tx.user.findUniqueOrThrow({ where: { id: body.userId } });
+          if (isProtectedTransferTarget(user)) throw targetIsAdminError();
           if (user.emailNormalized === newEmail) {
             throw new AppError(400, "EMAIL_CHANGE_SAME_EMAIL", "O novo e-mail é igual ao e-mail atual da conta.");
           }
