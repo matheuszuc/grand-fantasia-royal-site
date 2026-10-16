@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
@@ -105,6 +106,48 @@ test("e-mail ja usado por outra conta falha sem alterar nada", async (t) => {
 
   await assertUntouched(user.id, user, game, gameAccountId);
   assert.equal(sent.resets.length + sent.notices.length, 0);
+});
+
+async function lastTransferFailureReason(userId: string) {
+  const event = await prisma.securityEvent.findFirst({
+    where: { userId, eventType: "ADMIN_EMAIL_CHANGE_FAILED" },
+    orderBy: { createdAt: "desc" }
+  });
+  return (event?.metadata as Record<string, unknown> | null)?.reason;
+}
+
+test("alvo ADMIN nao pode ser transferido: TARGET_IS_ADMIN, nada muda e a tentativa e registrada", async (t) => {
+  const game = mockGame(t);
+  const sent = captureEmails(t);
+  const admin = await createAdmin();
+  const { user, gameAccountId } = await createPlayer("tadmin", game, { role: "ADMIN" });
+
+  await expectAppError(
+    adminAccountTransferService.transfer(body(user.id, `novo-${randomUUID()}@example.com`), admin.id, requestInfo),
+    "TARGET_IS_ADMIN"
+  );
+
+  await assertUntouched(user.id, user, game, gameAccountId);
+  assert.equal(sent.resets.length + sent.notices.length, 0);
+  assert.equal(await lastTransferFailureReason(user.id), "TARGET_IS_ADMIN");
+});
+
+test("emissor de API key (ADMIN_API_KEY_ISSUER_USER_IDS) tambem e protegido", async (t) => {
+  const game = mockGame(t);
+  captureEmails(t);
+  const admin = await createAdmin();
+  const { user, gameAccountId } = await createPlayer("tissuer", game);
+  env.ADMIN_API_KEY_ISSUER_USER_IDS.push(user.id);
+  t.after(() => {
+    env.ADMIN_API_KEY_ISSUER_USER_IDS.splice(env.ADMIN_API_KEY_ISSUER_USER_IDS.indexOf(user.id), 1);
+  });
+
+  await expectAppError(
+    adminAccountTransferService.transfer(body(user.id, `novo-${randomUUID()}@example.com`), admin.id, requestInfo),
+    "TARGET_IS_ADMIN"
+  );
+  await assertUntouched(user.id, user, game, gameAccountId);
+  assert.equal(await lastTransferFailureReason(user.id), "TARGET_IS_ADMIN");
 });
 
 test("e-mails digitados diferentes bloqueiam a troca", async (t) => {

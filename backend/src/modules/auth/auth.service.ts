@@ -1,4 +1,4 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
 import { Prisma, type User } from "@prisma/client";
 
@@ -726,7 +726,10 @@ export class AuthService {
 
     const codeHash = tokenService.hashShortCode(parsedInput.code);
 
-    if (verificationToken.codeHash !== codeHash) {
+    const codeMatches = verificationToken.codeHash.length === codeHash.length
+      && timingSafeEqual(Buffer.from(verificationToken.codeHash, "utf8"), Buffer.from(codeHash, "utf8"));
+
+    if (!codeMatches) {
       await securityEventsService.record({
         userId: user.id,
         eventType: "EMAIL_VERIFY_CODE_FAILED",

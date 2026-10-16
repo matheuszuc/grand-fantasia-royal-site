@@ -110,7 +110,7 @@ test("API keys novas expiram, legadas sem expiracao continuam validas e podem se
   let updateCalls = 0;
   prisma.adminApiKey.update = (async (args: { data: { expiresAt: Date } }) => { updateCalls += 1; return { id: "legacy", ...args.data } as never; }) as unknown as typeof prisma.adminApiKey.update;
   try {
-    await adminApiKeyService.createKey({ userId: "u", label: "l", scope: "*", createdByUserId: "i" });
+    await adminApiKeyService.createKey({ userId: "u", label: "l", scope: "orders_read", createdByUserId: "i" });
     assert.ok(createdData?.expiresAt instanceof Date);
     await adminApiKeyService.findActiveBySecret("secret");
     assert.match(JSON.stringify(activeWhere), /"expiresAt":null/);

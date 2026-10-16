@@ -18,6 +18,12 @@ export class AdminApiKeyService {
     createdByUserId: string;
     expiresInDays?: number;
   }) {
+    // Escopo curinga nao e mais emitido: cada key nova cobre uma unica rota/ferramenta.
+    // Keys "*" ja existentes continuam aceitas por requireAdminApiKey ate expirarem.
+    if (input.scope === "*") {
+      throw new AppError(400, "API_KEY_WILDCARD_SCOPE_FORBIDDEN", "Escopo \"*\" nao pode ser emitido; escolha um escopo especifico.");
+    }
+
     const owner = await prisma.user.findUnique({
       where: { id: input.userId },
       select: { role: true, status: true }

@@ -11,11 +11,11 @@ try {
   configuration = parse(readFileSync(configPath));
   const database = new URL(configuration.DATABASE_URL);
   if (!['postgres:', 'postgresql:'].includes(database.protocol) ||
-      !['localhost', '127.0.0.1', '[::1]'].includes(database.hostname) ||
+      database.hostname !== '127.0.0.1' || database.port !== '55432' ||
       !decodeURIComponent(database.pathname).endsWith('_test') ||
       !decodeURIComponent(database.username).endsWith('_test') ||
       database.password === 'CHANGE_ME') {
-    throw new Error('Use PostgreSQL local com banco e usuario dedicados terminados em _test e senha propria.');
+    throw new Error('Use o PostgreSQL de teste em 127.0.0.1:55432, com banco e usuario terminados em _test e senha propria.');
   }
 } catch (error) {
   console.error('Configure backend/.env.test a partir de .env.test.example antes de executar testes.', error.code ?? error.message);

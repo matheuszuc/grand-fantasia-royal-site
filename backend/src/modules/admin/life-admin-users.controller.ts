@@ -74,6 +74,12 @@ export async function postLifeAdminPasswordResetController(
       throw new AppError(404, "USER_NOT_FOUND", "Jogador nao encontrado.");
     }
 
+    // Contas ADMIN nunca sao redefinidas por API key: o dono usa "Esqueci a senha".
+    const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { role: true } });
+    if (target?.role === "ADMIN") {
+      throw new AppError(403, "TARGET_IS_ADMIN", "Contas de administrador nao podem ser alteradas por esta ferramenta.");
+    }
+
     const result = await passwordSynchronizationService.synchronize({
       userId: targetUserId,
       newPassword: body.newPassword,

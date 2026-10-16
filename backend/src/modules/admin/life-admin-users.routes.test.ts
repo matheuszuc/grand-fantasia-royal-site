@@ -144,3 +144,26 @@ test("sem API key ou com scope insuficiente a rota recusa", async (t) => {
   assert.equal((await post(body, { "x-admin-api-key": "outra" })).statusCode, 401);
   assert.equal((await post(body)).statusCode, 403);
 });
+
+test("alvo ADMIN e recusado com TARGET_IS_ADMIN, sem trocar senha, e a tentativa e auditada", async (t) => {
+  const { adminId, playerId, gameLogin } = await createAdminAndPlayer(t);
+  await prisma.user.update({ where: { id: playerId }, data: { role: "ADMIN" } });
+  mockAuth(t, adminId);
+  const game = mockGame(t);
+
+  const response = await post({ gameLogin, newPassword: NEW_PASSWORD, confirmationCode: CONFIRMATION_CODE });
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.json().error.code, "TARGET_IS_ADMIN");
+  assert.equal(game.mock.callCount(), 0);
+  const updated = await prisma.user.findUniqueOrThrow({ where: { id: playerId } });
+  assert.equal(await passwordService.verifyPassword(updated.passwordHash, NEW_PASSWORD), false);
+  assert.equal(await prisma.session.count({ where: { userId: playerId, revokedAt: null } }), 1);
+  const audits = await prisma.adminAuditLog.findMany({ where: { adminId } });
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0]?.targetId, playerId);
+  assert.deepEqual(
+    { success: (audits[0]?.metadata as Record<string, unknown>).success, errorCode: (audits[0]?.metadata as Record<string, unknown>).errorCode },
+    { success: false, errorCode: "TARGET_IS_ADMIN" }
+  );
+});
