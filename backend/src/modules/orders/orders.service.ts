@@ -32,10 +32,11 @@ import { getPaymentProvider, getPaymentProviderForStoredPayment } from "../payme
 import type { PixCharge } from "../payments/payment-provider.types.js";
 import { userRewardCycleService } from "../rewards/reward-cycle.service.js";
 import { storePackageService } from "../store/store.service.js";
+import { couponsService, type CouponPricing } from "../coupons/coupons.service.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { autoReconcileWooviOrder } from "./woovi-auto-reconcile.js";
-import { createOrderSchema, type CreateOrderInput } from "./orders.schemas.js";
-import { withPixPurchaseLock } from "./pix-purchase-lock.js";
+import { couponPreviewSchema, createOrderSchema, type CreateOrderInput } from "./orders.schemas.js";
+import { tryWithPixPurchaseLock, withPixPurchaseLock } from "./pix-purchase-lock.js";
 
 type RequestInfo = AuditRequestInfo & {
   method?: string;
@@ -202,6 +203,8 @@ export function buildCreateOrderResponse(
     currency: string;
     rewardType: string;
     rewardAmount: number;
+    originalAmountCents?: number | null;
+    discountCents?: number;
     expiresAt: Date | null;
     createdAt: Date;
   },
@@ -233,6 +236,9 @@ export function buildCreateOrderResponse(
       currency: order.currency,
       rewardType: order.rewardType,
       rewardAmount: order.rewardAmount,
+      // Valores calculados pelo backend; o frontend so os exibe.
+      originalAmountCents: order.originalAmountCents ?? null,
+      discountCents: order.discountCents ?? 0,
       expiresAt: toIsoDate(order.expiresAt),
       createdAt: order.createdAt.toISOString()
     },
@@ -264,6 +270,8 @@ function buildOrderSummary(order: {
   amountCents: number;
   currency: string;
   rewardAmount: number;
+  originalAmountCents: number | null;
+  discountCents: number;
   createdAt: Date;
   paidAt: Date | null;
   expiresAt: Date | null;
@@ -280,6 +288,8 @@ function buildOrderSummary(order: {
     apAmount: order.rewardAmount,
     priceCents: order.amountCents,
     formattedPrice: formatCurrencyFromCents(order.amountCents, order.currency),
+    originalPriceCents: order.originalAmountCents,
+    discountCents: order.discountCents,
     currency: order.currency,
     status: order.status,
     createdAt: order.createdAt.toISOString(),
@@ -335,6 +345,22 @@ export function assertWooviChargeIdentity(order: Order, payment: Payment, charge
   }
 }
 
+// Falha na criacao da cobranca com prova de que NENHUMA cobranca existe na Woovi:
+// recusada antes da chamada (configuracao/validacao) ou recusada pela Woovi (4xx/429).
+// Timeout, erro de rede e 5xx sao ambiguos e ficam de fora (fail closed).
+const definitivePixCreationFailureCodes = new Set(["WOOVI_NOT_CONFIGURED", "BAD_REQUEST", "WOOVI_RATE_LIMITED", "WOOVI_CHARGE_REJECTED"]);
+
+export function isDefinitivePixCreationFailure(error: unknown) {
+  return error instanceof AppError && definitivePixCreationFailureCodes.has(error.code);
+}
+
+// Pedido sem cobranca registrada so e consultado na Woovi depois deste prazo: uma
+// criacao ambigua (timeout) ja teria aparecido pelo correlationID.
+export const CHARGELESS_ORDER_SETTLE_MS = 2 * 60 * 1000;
+
+export type ChargelessResolution =
+  | "closed" | "pending" | "approved" | "not_resolved" | "skipped";
+
 function effectivePixExpiry(charge: PixCharge, payment: Payment, order: Order) {
   if (charge.expiresAt) return charge.expiresAt;
   // An old local fallback is not evidence that an ACTIVE Woovi charge expired.
@@ -356,9 +382,44 @@ export class OrdersService {
     await authService.requireVerifiedUser(user, requestInfo);
     const storePackage = await storePackageService.findActivePackageByCode(getPackageCode(parsed));
     if (!storePackage) return this.createOrderUnderLock(input, cookies, idempotencyKeyHeader, requestInfo);
+    // O valor final (com cupom) entra na chave: e a mesma chave usada por openCurrentUserPix
+    // (amountCents do pedido). Cupom invalido: createOrderUnderLock recusa e audita sem criar nada.
+    let pricing: CouponPricing;
+    try {
+      pricing = await couponsService.priceStorePackage(user.id, storePackage, parsed.couponCode);
+    } catch (error) {
+      if (error instanceof AppError && error.code.startsWith("COUPON_")) {
+        return this.createOrderUnderLock(input, cookies, idempotencyKeyHeader, requestInfo);
+      }
+      throw error;
+    }
+    // Reserva presa em pedido sem cobranca (criacao ambigua) e resolvida antes de reservar.
+    if (pricing.couponId) await this.resolveChargelessCouponOrders({ userId: user.id, couponId: pricing.couponId }, requestInfo);
     const provider = getPaymentProvider().provider;
-    const key = [user.id, storePackage.code, storePackage.priceCents, storePackage.currency, provider].join(":");
+    const key = [user.id, storePackage.code, pricing.amountCents, storePackage.currency, provider].join(":");
     return withPixPurchaseLock(key, () => this.createOrderUnderLock(input, cookies, idempotencyKeyHeader, requestInfo));
+  }
+
+  // Previa do cupom para a loja. So leitura: nao reserva nada. Os valores exibidos vem
+  // daqui; a criacao do pedido recalcula tudo e e a unica fonte do valor cobrado.
+  async previewCoupon(input: unknown, cookies: Record<string, string | undefined>, requestInfo: RequestInfo = {}) {
+    const parsed = couponPreviewSchema.parse(input);
+    const user = await authService.getCurrentUser(cookies[sessionCookieName], requestInfo);
+    await authService.requireVerifiedUser(user, requestInfo);
+    const storePackage = await storePackageService.findActivePackageByCode(parsed.packageCode);
+    if (!storePackage) throw new AppError(400, "BAD_REQUEST", "Pacote invalido.");
+    const coupon = await prisma.coupon.findUnique({ where: { code: parsed.couponCode }, select: { id: true } });
+    if (coupon) await this.resolveChargelessCouponOrders({ userId: user.id, couponId: coupon.id }, requestInfo);
+    const pricing = await couponsService.previewForPackage(user.id, storePackage, parsed.couponCode);
+    return {
+      packageCode: storePackage.code,
+      couponCode: pricing.couponCode,
+      discountPercent: pricing.discountPercent,
+      originalAmountCents: pricing.originalAmountCents,
+      discountCents: pricing.discountCents,
+      amountCents: pricing.amountCents,
+      currency: pricing.currency
+    };
   }
 
   private async createOrderUnderLock(
@@ -388,6 +449,20 @@ export class OrdersService {
         reason: "unknown_package"
       });
       throw new AppError(400, "BAD_REQUEST", "Pacote invalido.");
+    }
+
+    let pricing: CouponPricing;
+    try {
+      pricing = await couponsService.priceStorePackage(user.id, storePackage, parsedInput.couponCode);
+    } catch (error) {
+      if (error instanceof AppError && error.code.startsWith("COUPON_")) {
+        await recordPaymentAudit(prisma, {
+          actorType: "user", actorId: user.id, eventType: "ORDER_CREATE_FAILED", entityType: "order",
+          userId: user.id, idempotencyKey, requestInfo, success: false, reason: error.code.toLowerCase(),
+          metadata: { packageCode: storePackage.code }
+        });
+      }
+      throw error;
     }
 
     const requestHash = hashRequest({
@@ -453,7 +528,7 @@ export class OrdersService {
       throw new AppError(409, "CONFLICT", "Pedido ainda esta em processamento.");
     }
 
-    const existingCharge = await this.reuseExistingPixCharge(user.id, storePackage, requestInfo);
+    const existingCharge = await this.reuseExistingPixCharge(user.id, storePackage, pricing, requestInfo);
     if (existingCharge) {
       await prisma.idempotencyKey.create({ data: {
         scope: orderCreateScope, key: idempotencyKey, userId: user.id,
@@ -474,6 +549,7 @@ export class OrdersService {
       context = await this.createPendingOrderContext({
         user,
         storePackage,
+        pricing,
         idempotencyKey,
         requestHash,
         requestInfo
@@ -498,6 +574,7 @@ export class OrdersService {
   private async reuseExistingPixCharge(
     userId: string,
     storePackage: { code: string; priceCents: number; currency: string },
+    pricing: CouponPricing,
     requestInfo: RequestInfo
   ): Promise<CreateOrderResult | null> {
     const startedAt = Date.now();
@@ -505,10 +582,12 @@ export class OrdersService {
     const provider = getPaymentProvider();
     const candidates = await prisma.order.findMany({
       where: {
-        userId, packageCode: storePackage.code, amountCents: storePackage.priceCents,
+        // Cobranca com cupom nunca serve para pedido sem cupom e vice-versa.
+        userId, packageCode: storePackage.code, amountCents: pricing.amountCents,
+        couponId: pricing.couponId, discountCents: pricing.discountCents,
         currency: storePackage.currency, status: { in: ["pending_payment", "expired"] },
         payment: { is: {
-          provider: provider.provider, amountCents: storePackage.priceCents, currency: storePackage.currency,
+          provider: provider.provider, amountCents: pricing.amountCents, currency: storePackage.currency,
           status: { in: ["pending", "processing"] },
           OR: [{ providerPaymentId: { not: null } }, { providerTxid: { not: null } }]
         } }
@@ -542,8 +621,9 @@ export class OrdersService {
           await prisma.$transaction(async tx => {
             await tx.payment.updateMany({ where: { id: payment.id, status: { in: ["pending", "processing", "expired"] } },
               data: { status: charge.status, rawProviderStatus: charge.statusDetail ?? charge.status } });
-            await tx.order.updateMany({ where: { id: order.id, status: { in: ["pending_payment", "expired"] } },
+            const closed = await tx.order.updateMany({ where: { id: order.id, status: { in: ["pending_payment", "expired"] } },
               data: { status: charge.status } });
+            if (closed.count > 0) await couponsService.releaseForOrder(tx, order.id);
           });
         }
         return charge;
@@ -628,11 +708,12 @@ export class OrdersService {
       currency: string;
       upAmount: number;
     };
+    pricing: CouponPricing;
     idempotencyKey: string;
     requestHash: string;
     requestInfo: RequestInfo;
   }): Promise<PendingOrderContext> {
-    const { user, storePackage, idempotencyKey, requestHash, requestInfo } = params;
+    const { user, storePackage, pricing, idempotencyKey, requestHash, requestInfo } = params;
     const now = new Date();
     const selectedProvider = getPaymentProvider();
     // Option B: an earlier attempt may have created the order but never obtained a Pix
@@ -642,9 +723,13 @@ export class OrdersService {
       where: {
         userId: user.id,
         packageCode: storePackage.code,
-        amountCents: storePackage.priceCents,
+        amountCents: pricing.amountCents,
+        couponId: pricing.couponId,
+        discountCents: pricing.discountCents,
         currency: storePackage.currency,
         status: "pending_payment",
+        // Pedido com cupom so e reaproveitado enquanto a reserva dele seguir ativa.
+        ...(pricing.couponId ? { couponRedemption: { is: { status: "reserved" } } } : {}),
         payment: {
           is: {
             provider: selectedProvider.provider,
@@ -712,7 +797,10 @@ export class OrdersService {
           status: "pending_payment",
           packageCode: storePackage.code,
           packageName: storePackage.name,
-          amountCents: storePackage.priceCents,
+          amountCents: pricing.amountCents,
+          originalAmountCents: pricing.originalAmountCents,
+          discountCents: pricing.discountCents,
+          couponId: pricing.couponId,
           currency: storePackage.currency,
           rewardType: "AP",
           rewardAmount: storePackage.upAmount,
@@ -729,10 +817,16 @@ export class OrdersService {
           userId: user.id,
           status: "pending",
           provider: selectedProvider.provider,
-          amountCents: storePackage.priceCents,
+          amountCents: pricing.amountCents,
           currency: storePackage.currency
         }
       });
+      // Reserva do cupom na mesma transacao do pedido: falhou a reserva, nada e criado.
+      if (pricing.couponId) {
+        await couponsService.reserveForOrderTx(tx, {
+          couponId: pricing.couponId, userId: user.id, orderId: order.id, discountCents: pricing.discountCents
+        });
+      }
       const orderWithPayment = await tx.order.update({
         where: {
           id: order.id
@@ -760,7 +854,10 @@ export class OrdersService {
             success: true,
             metadata: {
               packageCode: storePackage.code,
-              idempotencyId: idempotency.id
+              idempotencyId: idempotency.id,
+              couponCode: pricing.couponCode,
+              originalAmountCents: pricing.originalAmountCents,
+              discountCents: pricing.discountCents
             }
           },
           {
@@ -823,7 +920,8 @@ export class OrdersService {
           } else if (["expired", "cancelled", "failed"].includes(existing.status)) {
             await prisma.$transaction([
               prisma.order.update({ where: { id: order.id }, data: { status: existing.status } }),
-              prisma.payment.update({ where: { id: context.payment.id }, data: { status: existing.status } })
+              prisma.payment.update({ where: { id: context.payment.id }, data: { status: existing.status } }),
+              couponsService.releaseForOrder(prisma, order.id)
             ]);
             throw new AppError(409, "PIX_UNAVAILABLE", "Cobranca anterior encerrada. Tente novamente para gerar outro Pix.");
           } else {
@@ -854,6 +952,13 @@ export class OrdersService {
         requestInfo,
         error
       });
+      // Falha definitiva numa primeira tentativa: nenhuma cobranca existe, entao o pedido
+      // e encerrado e o cupom liberado na mesma transacao (o jogador pode tentar de novo).
+      // Pedido reaproveitado pode ter tido uma tentativa ambigua antes: fica pendente
+      // para a reconciliacao consultar a Woovi pelo correlationID.
+      if (!context.reused && isDefinitivePixCreationFailure(error)) {
+        await this.closeOrderWithoutCharge(context.order.id, `pix_charge_rejected:${(error as AppError).code}`, requestInfo);
+      }
 
       throw error;
     }
@@ -871,6 +976,121 @@ export class OrdersService {
       return { statusCode: 200, body: buildCreateOrderResponse(updated, updated.payment!) };
     }
     return result;
+  }
+
+  // Encerra um pedido que comprovadamente nao tem cobranca na Woovi e libera a reserva
+  // do cupom, tudo na mesma transacao. So age se o pedido ainda esta pendente e sem
+  // identificador de cobranca (nunca fecha algo que a Woovi possa confirmar).
+  private async closeOrderWithoutCharge(orderId: string, reason: string, requestInfo: RequestInfo = {}) {
+    return prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${orderId}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: { payment: true } });
+      const payment = order?.payment;
+      if (!order || !payment || order.status !== "pending_payment" || payment.status !== "pending" ||
+          payment.providerPaymentId || payment.providerTxid) {
+        return false;
+      }
+      await tx.payment.update({ where: { id: payment.id }, data: { status: "failed", failureReason: reason } });
+      await tx.order.update({ where: { id: order.id }, data: { status: "failed", cancelledAt: now } });
+      const released = await couponsService.releaseForOrder(tx, order.id);
+      await recordPaymentAudit(tx, {
+        actorType: "system", eventType: "ORDER_CLOSED_WITHOUT_PIX_CHARGE", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: true, reason,
+        metadata: { couponReleased: released.count > 0 }
+      });
+      return true;
+    });
+  }
+
+  // Pedidos com cupom reservado e sem cobranca registrada (criacao ambigua): consulta a
+  // Woovi pelo correlationID (= order.id) e resolve. Usado sob demanda (loja) e pelo cron.
+  // Qualquer duvida (Woovi indisponivel, divergencia, lock ocupado) mantem a reserva.
+  async resolveChargelessCouponOrders(
+    filter: { userId?: string; couponId?: string; limit?: number } = {},
+    requestInfo: RequestInfo = {}
+  ) {
+    const reservations = await prisma.couponRedemption.findMany({
+      where: {
+        status: "reserved",
+        ...(filter.userId ? { userId: filter.userId } : {}),
+        ...(filter.couponId ? { couponId: filter.couponId } : {}),
+        order: {
+          status: "pending_payment",
+          createdAt: { lte: new Date(Date.now() - CHARGELESS_ORDER_SETTLE_MS) },
+          payment: { is: { status: "pending", providerPaymentId: null, providerTxid: null } }
+        }
+      },
+      include: { order: { include: { payment: true } } },
+      orderBy: { createdAt: "asc" },
+      take: filter.limit ?? 10
+    });
+    const results: Array<{ orderId: string; resolution: ChargelessResolution }> = [];
+    for (const { order } of reservations) {
+      const payment = order.payment!;
+      const key = [order.userId, order.packageCode, order.amountCents, order.currency, payment.provider].join(":");
+      const resolution = await tryWithPixPurchaseLock(key, () => this.resolveChargelessOrder(order.id, requestInfo));
+      results.push({ orderId: order.id, resolution: resolution ?? "skipped" });
+    }
+    return results;
+  }
+
+  private async resolveChargelessOrder(orderId: string, requestInfo: RequestInfo): Promise<ChargelessResolution> {
+    const order = await prisma.order.findUnique({ where: { id: orderId }, include: { payment: true } });
+    const payment = order?.payment;
+    if (!order || !payment || order.status !== "pending_payment" || payment.status !== "pending" ||
+        payment.providerPaymentId || payment.providerTxid) {
+      return "skipped";
+    }
+    const provider = getPaymentProviderForStoredPayment(payment.provider);
+    if (!provider?.isEnabled()) return "not_resolved";
+    let charge: PixCharge;
+    try {
+      charge = await provider.getPixCharge({ providerPaymentId: order.id });
+    } catch (error) {
+      if (error instanceof AppError && error.code === "WOOVI_CHARGE_NOT_FOUND") {
+        return (await this.closeOrderWithoutCharge(order.id, "pix_charge_never_created", requestInfo)) ? "closed" : "skipped";
+      }
+      return "not_resolved";
+    }
+    try {
+      assertWooviChargeIdentity(order, payment, charge);
+    } catch {
+      await recordPaymentAudit(prisma, {
+        actorType: "system", eventType: "CHARGELESS_ORDER_CHARGE_MISMATCH", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: false, reason: "charge_identity_mismatch"
+      });
+      return "not_resolved";
+    }
+    // A cobranca existe: grava os identificadores (o fluxo normal passa a enxergar o pedido).
+    const closed = ["expired", "cancelled", "failed"].includes(charge.status);
+    await prisma.$transaction(async (tx) => {
+      await tx.payment.update({ where: { id: payment.id }, data: {
+        providerPaymentId: charge.providerPaymentId, providerTxid: charge.txid,
+        pixCopyPaste: charge.pixCopiaECola, qrCodeData: charge.qrCodeImage,
+        expiresAt: charge.expiresAt ?? payment.expiresAt,
+        rawProviderStatus: charge.statusDetail ?? charge.status,
+        ...(closed ? { status: charge.status } : {})
+      } });
+      if (closed) {
+        await tx.order.update({ where: { id: order.id }, data: { status: charge.status } });
+        await couponsService.releaseForOrder(tx, order.id);
+      }
+      await recordPaymentAudit(tx, {
+        actorType: "system", eventType: "CHARGELESS_ORDER_CHARGE_FOUND", entityType: "order",
+        entityId: order.id, userId: order.userId, orderId: order.id, paymentId: payment.id,
+        requestInfo, success: true, reason: charge.statusDetail ?? charge.status
+      });
+    });
+    if (closed) return "closed";
+    if (charge.status === "approved" && (charge.statusDetail ?? "").toUpperCase() === "COMPLETED") {
+      const fresh = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true } });
+      const outcome = await autoReconcileWooviOrder(fresh, "user_status_poll", input => this.approvePaymentFromVerifiedWebhook(input), requestInfo.requestId ?? undefined);
+      return outcome.kind === "approved" ? "approved" : "not_resolved";
+    }
+    return charge.status === "pending" ? "pending" : "not_resolved";
   }
 
   private async markPixChargeFailed(params: {
@@ -1170,6 +1390,8 @@ export class OrdersService {
       await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${payment.orderId}::uuid FOR UPDATE`;
 
       const holdApprovedPayment = async (reason: "user_blocked_or_deleted" | "email_not_verified") => {
+        // Dinheiro recebido: o cupom e consumido mesmo com a entrega retida.
+        await couponsService.consumeForOrderTx(tx, payment.order, input.requestId);
         const heldPayment = await tx.payment.update({
           where: { id: payment.id },
           data: {
@@ -1333,6 +1555,9 @@ export class OrdersService {
         });
         throw new AppError(409, "CONFLICT", "Pagamento inconsistente com o pedido.");
       }
+
+      // Cupom consumido na mesma transacao da aprovacao (webhook, polling, cron, reconciliacao).
+      await couponsService.consumeForOrderTx(tx, payment.order, input.requestId);
 
       const updatedPayment = await tx.payment.update({
         where: {
@@ -1767,6 +1992,8 @@ export class OrdersService {
           amountCents: true,
           currency: true,
           rewardAmount: true,
+          originalAmountCents: true,
+          discountCents: true,
           createdAt: true,
           paidAt: true,
           expiresAt: true,
@@ -1842,6 +2069,8 @@ export class OrdersService {
         amountCents: true,
         currency: true,
         rewardAmount: true,
+        originalAmountCents: true,
+        discountCents: true,
         createdAt: true,
         paidAt: true,
         expiresAt: true,
@@ -1918,7 +2147,8 @@ export class OrdersService {
         const [updatedOrder, updatedPayment] = await prisma.$transaction([
           prisma.order.update({ where: { id: current.id }, data: { status: charge.status } }),
           prisma.payment.update({ where: { id: currentPayment.id }, data: { status: charge.status,
-            rawProviderStatus: charge.statusDetail ?? charge.status } })
+            rawProviderStatus: charge.statusDetail ?? charge.status } }),
+          couponsService.releaseForOrder(prisma, current.id)
         ]);
         return buildCreateOrderResponse(updatedOrder, updatedPayment);
       }

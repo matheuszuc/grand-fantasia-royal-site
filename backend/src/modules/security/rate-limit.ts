@@ -304,6 +304,22 @@ export async function paymentCreationRateLimit(request: FastifyRequest, _reply: 
   }
 }
 
+// Tentativas de cupom (previa e criacao de pedido com couponCode), por conta e por IP:
+// impede descobrir codigos por forca bruta. Pedido sem cupom nao consome este limite.
+export async function couponValidationRateLimit(request: FastifyRequest, _reply: FastifyReply) {
+  const body = request.body;
+  if (!body || typeof body !== "object" || !("couponCode" in body) || (body as { couponCode?: unknown }).couponCode === undefined) return;
+  const sessionToken = request.cookies[sessionCookieName];
+  const session = sessionToken ? await sessionsService.findValidSession(sessionToken) : null;
+  if (!session) throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
+  const keys = [`coupon-validate:user:${session.userId}`, `coupon-validate:ip:${request.ip}`];
+  const allowed = isProduction
+    ? await consumeAllSensitive(keys, env.COUPON_VALIDATION_RATE_LIMIT_MAX, env.COUPON_VALIDATION_RATE_LIMIT_WINDOW)
+    : keys.map((key) => consumeRateLimit({ key, max: env.COUPON_VALIDATION_RATE_LIMIT_MAX, window: env.COUPON_VALIDATION_RATE_LIMIT_WINDOW }))
+      .every(Boolean);
+  if (!allowed) throw buildRateLimitError("Muitas tentativas de cupom. Tente novamente mais tarde.");
+}
+
 // Rate limit das rotas admin de escrita (reset/tiers-box/tiers-items). Chave por IP
 // combinada com apiKeyId quando a requisicao vem via API key (request.adminActor); via
 // cookie/sessao (sem key) cai no fallback "cookie", limitando so por IP. Espelha o

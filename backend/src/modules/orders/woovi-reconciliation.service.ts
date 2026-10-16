@@ -18,6 +18,7 @@ import {
   normalizeLogin
 } from "./manual-credit-guard.js";
 import { ordersService } from "./orders.service.js";
+import { couponsService } from "../coupons/coupons.service.js";
 
 export { MANUAL_CREDIT_AUDIT_EVENT, MANUAL_CREDIT_CLAIM_SCOPE } from "./manual-credit-guard.js";
 export type { ManualCreditCandidate } from "./manual-credit-guard.js";
@@ -326,6 +327,7 @@ export class WooviReconciliationService {
             rawProviderStatus: verified.charge.statusDetail ?? verified.charge.status
           }
         });
+        await couponsService.consumeForOrderTx(tx, payment.order);
         await tx.order.update({ where: { id: order.id }, data: { status: "paid", paidAt: now, paymentId: payment.id } });
 
         // Mesmas chaves do fluxo normal: impossivel coexistir com uma aprovacao normal.

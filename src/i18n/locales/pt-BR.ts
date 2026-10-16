@@ -126,6 +126,7 @@ export type Translations = {
     orderSummaryLabel: string; pixQrAlt: string
     purchaseConfirmationTitle: string; purchaseConfirmationDescription: string; cancel: string
     continue: string; generatingPix: string
+    couponLabel: string; couponPlaceholder: string; couponApply: string; couponApplying: string; couponRemove: string; couponOriginalPrice: string; couponDiscount: string; couponFinalPrice: string; couponApplied: string; couponInvalid: string; couponExpired: string; couponInactive: string; couponAlreadyUsed: string; couponInUse: string; couponNotApplicable: string; couponRateLimited: string; couponError: string
   }
   rewards: {
     loadError: string; loading: string
@@ -596,6 +597,23 @@ const ptBR: Translations = {
     cancel: 'Cancelar',
     continue: 'Continuar',
     generatingPix: 'Gerando Pix...',
+    couponLabel: 'Cupom',
+    couponPlaceholder: 'Código do cupom',
+    couponApply: 'Aplicar',
+    couponApplying: 'Validando...',
+    couponRemove: 'Remover cupom',
+    couponOriginalPrice: 'Preço original',
+    couponDiscount: 'Desconto',
+    couponFinalPrice: 'Valor final',
+    couponApplied: 'Cupom aplicado',
+    couponInvalid: 'Cupom inválido.',
+    couponExpired: 'Cupom expirado ou fora do período de validade.',
+    couponInactive: 'Este cupom está inativo.',
+    couponAlreadyUsed: 'Você já utilizou este cupom.',
+    couponInUse: 'Este cupom está reservado em outro pedido pendente. Pague esse Pix ou aguarde ele expirar.',
+    couponNotApplicable: 'Este cupom não é aplicável a este pacote.',
+    couponRateLimited: 'Muitas tentativas de cupom. Tente novamente mais tarde.',
+    couponError: 'Não foi possível validar o cupom agora.',
   },
   rewards: {
     loadError: 'Não foi possível carregar a escala de recompensas. Tente novamente.',

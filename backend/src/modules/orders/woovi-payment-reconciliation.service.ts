@@ -49,6 +49,8 @@ export type WooviReconciliationSummary = {
   errors: number;
   // Falhas ao gravar o estado/backoff do pedido (o lote continua).
   stateSaveErrors: number;
+  // Pedidos com cupom reservado e sem cobranca registrada, resolvidos pela Woovi.
+  chargelessCouponOrdersClosed?: number;
 };
 
 function emptySummary(skipped?: WooviReconciliationSummary["skipped"]): WooviReconciliationSummary {
@@ -167,6 +169,16 @@ export class WooviPaymentReconciliationService {
 
         // Woovi indisponivel/limitando: encerra a passada sem martelar a API.
         if (outcome.kind === "provider_failure") break;
+      }
+      // Pedidos sem cobranca registrada (criacao ambigua) nao entram na consulta acima:
+      // sem isso a reserva do cupom ficaria presa ate o jogador voltar a loja.
+      if (Date.now() - startedAt <= RUN_BUDGET_MS) {
+        try {
+          const resolved = await ordersService.resolveChargelessCouponOrders({ limit: batchSize });
+          summary.chargelessCouponOrdersClosed = resolved.filter((item) => item.resolution === "closed").length;
+        } catch (error) {
+          console.error("[woovi-reconcile] chargeless coupon orders failed", { error: safeErrorCode(error) });
+        }
       }
     } finally {
       await this.releaseLease(leaseToken);

@@ -1584,6 +1584,61 @@ button {
   color: #fecaca;
 }
 
+.store-coupon {
+  margin-top: 14px;
+}
+
+.store-coupon-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.store-coupon-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.store-coupon-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.6);
+  color: inherit;
+  text-transform: uppercase;
+}
+
+.store-coupon-input:disabled {
+  opacity: 0.7;
+}
+
+.store-coupon-summary {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.store-coupon-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.store-coupon-summary dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.store-coupon-final {
+  font-size: 1rem;
+}
+
 .store-order-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2039,6 +2094,8 @@ button {
   }
 
   .store-order-actions button {
+    /* Em coluna, a base de 190px do desktop virava altura. */
+    flex: 0 0 auto;
     width: 100%;
   }
 

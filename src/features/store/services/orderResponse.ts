@@ -8,6 +8,8 @@ export const createOrderResponseSchema = z.object({
     packageCode: z.string(), packageName: z.string(),
     amountCents: z.number().int().nonnegative(), currency: z.string().regex(/^[A-Z]{3}$/),
     rewardType: z.string(), rewardAmount: z.number().int().nonnegative(),
+    originalAmountCents: z.number().int().positive().nullable().optional(),
+    discountCents: z.number().int().nonnegative().optional(),
     expiresAt: z.string().nullable(), createdAt: z.string(),
   }),
   payment: z.object({

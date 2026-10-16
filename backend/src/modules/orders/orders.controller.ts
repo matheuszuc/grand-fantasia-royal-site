@@ -60,3 +60,7 @@ export async function openCurrentUserPixController(
 ) {
   reply.send(await ordersService.openCurrentUserPix(request.params.orderNumber, request.cookies, getRequestInfo(request)));
 }
+
+export async function previewCouponController(request: FastifyRequest, reply: FastifyReply) {
+  reply.send(await ordersService.previewCoupon(request.body, request.cookies, getRequestInfo(request)));
+}

@@ -73,6 +73,8 @@ const envSchema = z.object({
   PASSWORD_RESET_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   PAYMENT_CREATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   PAYMENT_CREATION_RATE_LIMIT_WINDOW: z.string().min(1).default("1 minute"),
+  COUPON_VALIDATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  COUPON_VALIDATION_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   EMAIL_VERIFICATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   EMAIL_VERIFICATION_RATE_LIMIT_WINDOW: z.string().min(1).default("15 minutes"),
   RANKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),

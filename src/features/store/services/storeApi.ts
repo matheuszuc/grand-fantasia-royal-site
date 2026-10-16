@@ -43,6 +43,8 @@ export type UserOrderSummary = {
   apAmount: number
   priceCents: number
   formattedPrice: string
+  originalPriceCents?: number | null
+  discountCents?: number
   currency: string
   status: string
   createdAt: string
@@ -107,11 +109,28 @@ export async function listStorePackages() {
 // backend nunca responder, evitando o "Gerando Pix..." preso para sempre.
 const CREATE_ORDER_TIMEOUT_MS = 35_000
 
-export async function createPendingOrder(packageCode: string) {
+// Valores de preco/desconto vem SEMPRE do backend; o frontend so envia o codigo.
+export type CouponPreview = {
+  packageCode: string
+  couponCode: string
+  discountPercent: number
+  originalAmountCents: number
+  discountCents: number
+  amountCents: number
+  currency: string
+}
+
+export function previewCoupon(packageCode: string, couponCode: string) {
+  return apiRequest<CouponPreview>('/orders/coupon-preview', {
+    body: { packageCode, couponCode },
+    csrf: true,
+    method: 'POST',
+  })
+}
+
+export async function createPendingOrder(packageCode: string, couponCode?: string) {
   const response = await apiRequest<unknown>('/orders', {
-    body: {
-      packageCode,
-    },
+    body: couponCode ? { packageCode, couponCode } : { packageCode },
     csrf: true,
     headers: {
       'Idempotency-Key': createIdempotencyKey('order_create'),

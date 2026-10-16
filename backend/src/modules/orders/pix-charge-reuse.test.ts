@@ -23,8 +23,10 @@ function replaceMethod(target: Record<string, unknown>, name: string, replacemen
 }
 
 const reuse = () => (ordersService as unknown as { reuseExistingPixCharge: (
-  userId: string, storePackage: { code: string; priceCents: number; currency: string }, requestInfo: object
-) => Promise<any> }).reuseExistingPixCharge("user-id", { code: "coins", priceCents: 4500, currency: "BRL" }, {});
+  userId: string, storePackage: { code: string; priceCents: number; currency: string }, pricing: object, requestInfo: object
+) => Promise<any> }).reuseExistingPixCharge("user-id", { code: "coins", priceCents: 4500, currency: "BRL" }, {
+  couponId: null, couponCode: null, discountPercent: null, originalAmountCents: null, discountCents: 0, amountCents: 4500, currency: "BRL"
+}, {});
 
 test("ACTIVE reutiliza pedido e Pix confirmado sem criar cobranca", async () => {
   let audit: any;
@@ -67,13 +69,15 @@ test("EXPIRED confirmado encerra estado local e libera novo pedido", async () =>
     replaceMethod(prisma.order as unknown as Record<string, unknown>, "findMany", async () => [order]),
     replaceMethod(prisma as unknown as Record<string, unknown>, "$transaction", async (callback: any) => callback({
       payment: { updateMany: async ({ data }: any) => { statuses.push(data.status); return { count: 1 }; } },
-      order: { updateMany: async ({ data }: any) => { statuses.push(data.status); return { count: 1 }; } }
+      order: { updateMany: async ({ data }: any) => { statuses.push(data.status); return { count: 1 }; } },
+      couponRedemption: { updateMany: async ({ data }: any) => { statuses.push(`coupon:${data.status}`); return { count: 0 }; } }
     }))
   ];
   const enabled = mock.method(wooviPixService, "isEnabled", () => true);
   const get = mock.method(wooviPixService, "getPixCharge", async () => ({ ...charge, status: "expired" as const, statusDetail: "EXPIRED" }));
   try {
     assert.equal(await reuse(), null);
-    assert.deepEqual(statuses, ["expired", "expired"]);
+    // Fecha pagamento e pedido e libera uma eventual reserva de cupom na mesma transacao.
+    assert.deepEqual(statuses, ["expired", "expired", "coupon:released"]);
   } finally { get.mock.restore(); enabled.mock.restore(); restores.reverse().forEach(restore => restore()); }
 });
