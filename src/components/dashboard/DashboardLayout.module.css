@@ -221,13 +221,12 @@
 .header {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(243, 193, 75, 0.18);
-  border-radius: 20px;
+  border: 1px solid rgba(243, 193, 75, 0.28);
+  border-radius: 16px;
   background:
-    linear-gradient(90deg, rgba(12, 4, 13, 0.86), rgba(12, 4, 13, 0.58)),
-    url('/assets/royal/backgrounds/panel-banner.png');
-  background-position: center;
-  background-size: cover;
+    linear-gradient(90deg, rgba(27, 15, 28, 0.98) 38%, rgba(27, 15, 28, 0.55) 70%, rgba(27, 15, 28, 0.25)),
+    url('/assets/cap70/home-palace.webp') right 38% / 62% auto no-repeat,
+    var(--panel);
   box-shadow: 0 22px 58px rgba(0, 0, 0, 0.24);
 }
 
@@ -237,8 +236,7 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 82% 35%, rgba(127, 227, 255, 0.12), transparent 0 16rem),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(0, 0, 0, 0.18));
+    linear-gradient(180deg, transparent 60%, rgba(0, 0, 0, 0.25));
 }
 
 .headerContent {
@@ -280,7 +278,11 @@
 
 .titleGroup h1 {
   margin: 8px 0 0;
-  color: #fff8e3;
+  background: linear-gradient(180deg, var(--gold-bright) 10%, var(--gold) 55%, var(--gold-dim) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
   font-family: Cinzel, Georgia, serif;
   font-size: clamp(1.9rem, 3vw, 3.1rem);
   font-weight: 600;
@@ -298,11 +300,15 @@
 
 .accountPill {
   display: grid;
-  min-width: 230px;
-  gap: 8px;
-  border: 1px solid rgba(237, 227, 203, 0.12);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  min-width: 250px;
+  border: 1px solid rgba(243, 193, 75, 0.28);
   border-radius: 16px;
-  background: rgba(12, 4, 13, 0.48);
+  background: rgba(11, 6, 16, 0.72);
+  backdrop-filter: blur(8px);
   padding: 14px;
 }
 
@@ -317,6 +323,8 @@
   color: rgba(237, 227, 203, 0.62);
   font-size: 0.86rem;
 }
+
+.accountAvatar { grid-row: span 3; }
 
 .badges {
   display: flex;

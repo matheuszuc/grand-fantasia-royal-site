@@ -1199,10 +1199,9 @@
   border: 1px solid var(--hairline);
   border-radius: 16px;
   background:
-    linear-gradient(110deg, rgba(12, 4, 13, 0.9), rgba(42, 13, 48, 0.72)),
-    url('/assets/royal/backgrounds/panel-banner.png');
-  background-position: center;
-  background-size: cover;
+    linear-gradient(90deg, rgba(27, 15, 28, 0.98) 40%, rgba(27, 15, 28, 0.45)),
+    url('/assets/cap70/hall-emperor.webp') right 40% / 60% auto no-repeat,
+    var(--panel);
   padding: clamp(22px, 4vw, 34px);
   box-shadow: 0 24px 58px rgba(0, 0, 0, 0.24);
 }
@@ -1855,4 +1854,14 @@
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
+}
+
+/* CAP 70: titulos dourados nos heros do Passe e do Login Diario */
+.daily-login-hero h1,
+.battle-pass-hero h1 {
+  background: linear-gradient(180deg, var(--gold-bright) 10%, var(--gold) 55%, var(--gold-dim) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
 }

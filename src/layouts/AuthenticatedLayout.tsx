@@ -41,7 +41,7 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       { label: t.panel.nav.dailyLogin, to: '/painel/login-diario', iconText: '\u25f7' },
       { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
       { label: 'Convites', to: '/painel/convites', icon: 'users' },
-      { label: t.panel.nav.alchemy, to: '/painel/alquimia', icon: 'sparkle' },
+      { label: t.panel.nav.alchemy, to: '/painel/alquimia', iconText: '⚗' },
       { label: t.panel.nav.news, to: '/#noticias', icon: 'news' },
       ...withOptionalItem(isWikiPublicEnabled, { label: t.panel.nav.wiki, to: '/wiki', iconText: '\uD83D\uDCD6' }),
       { label: t.register.privacyLink, to: '/privacidade', icon: 'shield' },

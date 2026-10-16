@@ -2277,3 +2277,15 @@ button, input, textarea, select { font: inherit; }
 .hall-royal-header { text-align: center; }
 .hall-royal-header h2 { margin: 0; font-family: Cinzel, Georgia, serif; font-size: clamp(1.4rem, 3vw, 2rem); color: var(--gold-bright); }
 .hall-royal-header p { margin: 4px 0 0; color: var(--parchment-dim); font-size: .92rem; }
+
+/* CAP 70: Loja de Royal Coin */
+.store-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.store-package-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 24px 16px 18px !important; text-align: center; background: linear-gradient(180deg, rgba(36, 19, 31, .95), rgba(20, 10, 20, .97)) !important; }
+.store-package-crown { font-size: 2.2rem; line-height: 1; color: var(--gold-bright); filter: drop-shadow(0 0 12px rgba(243, 193, 75, .55)); }
+.store-package-amount { margin-top: 8px; font-family: Cinzel, Georgia, serif; font-size: 1.7rem; font-weight: 800; line-height: 1.1; background: linear-gradient(180deg, var(--gold-bright) 10%, var(--gold) 55%, var(--gold-dim) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.store-package-unit { color: var(--parchment-dim); font-size: .82rem; letter-spacing: .06em; }
+.store-package-bonus-slot { min-height: 30px; display: grid; place-items: center; margin-top: 6px; }
+.store-package-bonus { display: inline-block; border: 1px solid rgba(226, 48, 79, .55); border-radius: 5px; padding: 3px 9px; background: rgba(179, 18, 46, .25); color: #ff8fa2; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.store-package-price { margin: 6px 0 14px; color: var(--parchment); font-size: 1.1rem; font-weight: 700; }
+.store-package-card .store-buy-button { margin-top: auto; padding-inline: 10px; font-size: .74rem; white-space: nowrap; border: 0 !important; border-radius: 10px; background: linear-gradient(180deg, #fff0b8, var(--gold) 45%, #c48a22) !important; color: #3a1500 !important; font-family: Cinzel, Georgia, serif; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.store-package-badge { top: 10px; right: 10px; }
