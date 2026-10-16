@@ -35,7 +35,7 @@
 .publicHeader span,
 .loginNotice {
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 1.02rem;
 }
 
@@ -44,9 +44,9 @@
 }
 
 .loginNotice {
-  border: 1px solid rgba(201, 162, 39, 0.3);
+  border: 1px solid rgba(243, 193, 75, 0.3);
   border-radius: 12px;
-  background: rgba(201, 162, 39, 0.1);
+  background: rgba(243, 193, 75, 0.1);
   padding: 14px 16px;
 }
 
@@ -103,7 +103,7 @@
 .progressCopy p {
   margin: 8px 0 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 13.5px;
 }
 
@@ -138,12 +138,12 @@
 
 .rankCard_claimed {
   border: 1px solid var(--gold-dim);
-  background: rgba(201, 162, 39, 0.04);
+  background: rgba(243, 193, 75, 0.04);
 }
 
 .rankCard_eligible {
   border: 2px solid var(--gold);
-  box-shadow: 0 0 20px -4px rgba(201, 162, 39, 0.3);
+  box-shadow: 0 0 20px -4px rgba(243, 193, 75, 0.3);
 }
 
 .rankCard_locked {
@@ -174,32 +174,32 @@
 
 .rankSeal_claimed {
   border: 1px solid var(--gold);
-  background: rgba(201, 162, 39, 0.1);
+  background: rgba(243, 193, 75, 0.1);
   color: var(--gold-bright);
 }
 
 .rankSeal_eligible {
   border: 1px solid var(--gold-bright);
-  background: rgba(201, 162, 39, 0.12);
+  background: rgba(243, 193, 75, 0.12);
   color: var(--gold-bright);
   box-shadow: 0 0 18px rgba(240, 210, 100, 0.2);
 }
 
 .rankSeal_locked {
   border: 1px solid var(--gold-dim);
-  background: rgba(10, 14, 31, 0.38);
+  background: rgba(22, 7, 25, 0.38);
   color: var(--gold-dim);
 }
 
 .rankSeal_pending {
   border: 1px solid var(--crystal-dim);
-  background: rgba(111, 214, 232, 0.08);
+  background: rgba(127, 227, 255, 0.08);
   color: var(--crystal);
 }
 
 .rankSeal_public {
   border: 1px solid var(--gold-dim);
-  background: rgba(201, 162, 39, 0.08);
+  background: rgba(243, 193, 75, 0.08);
   color: var(--gold-bright);
 }
 
@@ -214,7 +214,7 @@
 .rankInfo p {
   margin: 4px 0 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 12.5px;
 }
 
@@ -225,7 +225,7 @@
   padding: 0;
   color: var(--crystal);
   cursor: pointer;
-  font: 400 12px Spectral, Georgia, serif;
+  font: 400 12px 'Inter', system-ui, sans-serif;
   text-align: left;
 }
 
@@ -270,7 +270,7 @@
 }
 
 .claimButton:hover:not(:disabled) {
-  box-shadow: 0 0 22px rgba(201, 162, 39, 0.36);
+  box-shadow: 0 0 22px rgba(243, 193, 75, 0.36);
   transform: translateY(-1px);
 }
 
@@ -303,14 +303,14 @@
 }
 
 .rankBadge_pending {
-  border-color: rgba(111, 214, 232, 0.36);
-  background: rgba(111, 214, 232, 0.12);
+  border-color: rgba(127, 227, 255, 0.36);
+  background: rgba(127, 227, 255, 0.12);
   color: var(--crystal);
 }
 
 .rankBadge_eligible {
-  border-color: rgba(201, 162, 39, 0.42);
-  background: rgba(201, 162, 39, 0.14);
+  border-color: rgba(243, 193, 75, 0.42);
+  background: rgba(243, 193, 75, 0.14);
   color: var(--gold-bright);
 }
 
@@ -330,7 +330,7 @@
   gap: 8px;
   border: 1px solid var(--hairline);
   border-radius: 10px;
-  background: rgba(10, 14, 31, 0.58);
+  background: rgba(22, 7, 25, 0.58);
   color: var(--parchment);
   cursor: pointer;
   padding: 14px 12px;
@@ -351,7 +351,7 @@
   height: 60px;
   border: 1px solid var(--gold-dim);
   border-radius: 10px;
-  background: rgba(10, 14, 31, 0.55);
+  background: rgba(22, 7, 25, 0.55);
   object-fit: contain;
   padding: 6px;
 }
@@ -379,7 +379,7 @@
   place-items: center;
   border: 1px solid var(--gold-dim);
   border-radius: 50%;
-  background: rgba(10, 14, 31, 0.95);
+  background: rgba(22, 7, 25, 0.95);
   color: var(--gold-bright);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
@@ -409,7 +409,7 @@
 
 .rankTabActive {
   border-color: var(--gold);
-  box-shadow: 0 0 18px rgba(201, 162, 39, 0.22);
+  box-shadow: 0 0 18px rgba(243, 193, 75, 0.22);
 }
 
 .rankTab_claimed .rankTabStatusBadge,
@@ -419,7 +419,7 @@
 }
 
 .rankTab_eligible {
-  border-color: rgba(201, 162, 39, 0.56);
+  border-color: rgba(243, 193, 75, 0.56);
 }
 
 .rankTab_locked {
@@ -431,7 +431,7 @@
   gap: 18px;
   border: 1px solid var(--hairline);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(10, 14, 31, 0.9), rgba(10, 14, 31, 0.68));
+  background: linear-gradient(180deg, rgba(22, 7, 25, 0.9), rgba(22, 7, 25, 0.68));
   padding: 20px;
 }
 
@@ -477,9 +477,9 @@
 }
 
 .lockedNotice {
-  border: 1px solid rgba(201, 162, 39, 0.24);
+  border: 1px solid rgba(243, 193, 75, 0.24);
   border-radius: 8px;
-  background: rgba(201, 162, 39, 0.09);
+  background: rgba(243, 193, 75, 0.09);
   color: var(--parchment-dim);
   padding: 12px 14px;
 }
@@ -518,7 +518,7 @@
   place-items: center;
   border: 1px solid var(--gold-dim);
   border-radius: 50%;
-  background: rgba(10, 14, 31, 0.6);
+  background: rgba(22, 7, 25, 0.6);
   color: var(--gold-bright);
   cursor: pointer;
   font-size: 20px;
@@ -528,7 +528,7 @@
 
 .rewardNavArrow:hover {
   border-color: var(--gold);
-  box-shadow: 0 0 16px rgba(201, 162, 39, 0.28);
+  box-shadow: 0 0 16px rgba(243, 193, 75, 0.28);
 }
 
 .rewardClaimBar {
@@ -544,7 +544,7 @@
 .moreItems {
   margin: 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 13px;
 }
 
@@ -607,7 +607,7 @@
 .rewardItem span {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.15;
 }
@@ -641,7 +641,7 @@
   z-index: 80;
   display: grid;
   place-items: center;
-  background: rgba(5, 10, 19, 0.78);
+  background: rgba(14, 5, 16, 0.78);
   padding: 16px;
   backdrop-filter: blur(12px);
 }
@@ -652,7 +652,7 @@
   overflow: auto;
   display: grid;
   gap: 16px;
-  border: 1px solid rgba(201, 162, 39, 0.46);
+  border: 1px solid rgba(243, 193, 75, 0.46);
   border-radius: 8px;
   background: var(--panel);
   padding: 20px;
@@ -684,15 +684,15 @@
 
 .confirmChoice strong {
   color: var(--parchment);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 18px;
 }
 
 .confirmWarning {
   margin: 0;
-  border: 1px solid rgba(201, 162, 39, 0.24);
+  border: 1px solid rgba(243, 193, 75, 0.24);
   border-radius: 8px;
-  background: rgba(201, 162, 39, 0.09);
+  background: rgba(243, 193, 75, 0.09);
   color: var(--parchment-dim);
   padding: 12px;
 }

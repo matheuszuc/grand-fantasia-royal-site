@@ -65,6 +65,7 @@ export default function RegisterDiscord() {
 
   return (
     <AuthLayout
+      art="register"
       eyebrow="Etapa 3 de 3"
       title="Conecte seu Discord, se quiser."
       subtitle="Você pode vincular agora ou continuar sem Discord."

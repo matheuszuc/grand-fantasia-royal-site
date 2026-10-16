@@ -8,7 +8,7 @@
   "theme_color": "#0a0e1f",
   "icons": [
     {
-      "src": "/assets/branding/gf-royal-logo.png",
+      "src": "/assets/branding/gf-royal-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

@@ -130,7 +130,8 @@ export const authenticatedUserSchema = z.object({
   email: z.email(),
   role: z.string(),
   status: z.string(),
-  emailVerified: z.boolean()
+  emailVerified: z.boolean(),
+  avatarKey: z.string().nullable()
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

@@ -8,6 +8,7 @@ export type RankingEntry = {
   winCount: number
   loseCount: number
   mvpCount: number
+  avatarKey?: string | null
 }
 
 type RankingResponse = {

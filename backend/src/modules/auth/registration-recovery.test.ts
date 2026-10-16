@@ -45,6 +45,7 @@ const pendingUser = {
   discordGlobalName: null,
   discordAvatar: null,
   discordLinkedAt: null,
+  avatarKey: null,
   termsAcceptedAt: new Date(),
   createdAt: new Date(),
   updatedAt: new Date()

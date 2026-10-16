@@ -242,7 +242,7 @@ export type Translations = {
     newsEyebrow: string; newsTitle: string; newsSubtitle: string; newsPlaceholderAction: string
     newsItems: Array<{ category: string; date: string; title: string; summary: string }>
     newsReadDiscord: string; newsJoinDiscord: string; newsDiscordMembershipNotice: string; newsLoading: string; newsEmpty: string; newsLoadError: string
-    newsPrevious: string; newsNext: string; newsPage: string; announcementLabel: string; eventLabel: string
+    newsPrevious: string; newsNext: string; newsPage: string; announcementLabel: string; eventLabel: string; newsFilterAll: string
     videosEyebrow: string; videosTitle: string; videosSubtitle: string; videoPrevious: string; videoNext: string
     videosEmpty: string; videosLoading: string; videosLoadError: string
     downloadEyebrow: string; downloadTitle: string; downloadText: string; downloadCta: string; discordCta: string
@@ -908,25 +908,25 @@ const ptBR: Translations = {
     panelPrefix: 'Painel de',
     prevClass: 'Classe anterior',
     nextClass: 'Proxima classe',
-    heroEyebrow: 'Portal oficial MMORPG',
-    heroTitle: 'GF Royal',
-    heroSubtitle: 'Uma aventura de fantasia medieval com progressao, comunidade e batalhas para quem quer viver uma nova jornada em Saphael.',
+    heroEyebrow: 'Nova Era · GF Royal',
+    heroTitle: 'CAP 70',
+    heroSubtitle: 'O limite subiu. Novas dungeons, uma nova raid e os equipamentos do nível 70 esperam por você em Saphael.',
     heroActionsLabel: 'Acoes principais da Home',
     heroPanelLabel: 'Destaque visual do GF Royal',
-    heroPanelKicker: 'Mundo em preparacao',
+    heroPanelKicker: 'Já disponível',
     heroPanelTitle: 'Magia, cristais e reinos em conflito',
     heroPanelText: 'Espaco reservado para a arte oficial. A composicao ja esta preparada para receber key art, personagens ou uma cena do mundo.',
     continueLabel: 'Continuar pela Home',
     rewardsCta: 'Ver recompensas',
     rewardsGuestCta: 'Entrar para ver recompensas',
     adminCta: 'Painel admin',
-    introEyebrow: 'Boas-vindas',
-    introTitle: 'Um portal feito para a jornada Royal',
-    introText: 'GF Royal reune acesso rapido ao jogo, novidades, classes, ranking e recompensas em uma experiencia publica clara e premium.',
+    introEyebrow: 'O que chegou no CAP 70',
+    introTitle: 'Ascenda além do limite',
+    introText: '',
     introFeatures: [
-      { title: 'Aventura', text: 'Uma apresentacao focada no mundo, nas classes e na sensacao de descoberta.' },
-      { title: 'Progressao', text: 'Chamadas para download, painel e recompensas sem expor dados privados na Home.' },
-      { title: 'Comunidade', text: 'Acesso facil ao Discord e aos pontos principais para novos e antigos jogadores.' },
+      { title: 'Nova Raid', text: 'Reúna seu grupo e enfrente o novo desafio de raid do CAP 70, com recompensas à altura.' },
+      { title: 'Novas Dungeons', text: 'Dungeons inéditas pensadas para a nova faixa de nível, com monstros e chefes próprios.' },
+      { title: 'Equipamentos do 70', text: 'Novos equipamentos de nível 70 para levar seu personagem ao próximo patamar.' },
     ],
     newsEyebrow: 'Noticias e eventos',
     newsTitle: 'Atualizacoes em destaque',
@@ -948,6 +948,7 @@ const ptBR: Translations = {
     newsPage: 'Pagina',
     announcementLabel: 'Anuncio',
     eventLabel: 'Evento',
+    newsFilterAll: 'Todos',
     videosEyebrow: 'Comunidade em video',
     videosTitle: 'Videos do GF Royal',
     videosSubtitle: 'Assista aos videos e divulgacoes publicados pela equipe.',

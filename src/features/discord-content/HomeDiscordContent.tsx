@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '../../i18n'
-import { getNews, getVideos, type DiscordNews, type DiscordVideo } from './discordContentApi'
+import { getNews, getVideos, type DiscordNews, type DiscordVideo, type NewsCategoryFilter } from './discordContentApi'
 import styles from '../../pages/LandingPage.module.css'
 import { BRAND } from '../../config/brand'
 
@@ -26,6 +26,7 @@ type DiscordNewsCardProps = {
   readDiscordLabel: string
   joinDiscordLabel: string
   membershipNotice: string
+  featured?: boolean
 }
 
 export function DiscordNewsCard({
@@ -36,12 +37,14 @@ export function DiscordNewsCard({
   readDiscordLabel,
   joinDiscordLabel,
   membershipNotice,
+  featured = false,
 }: DiscordNewsCardProps) {
+  const isEvent = item.category === 'evento'
   return (
-    <article className={styles.newsCard}>
+    <article className={`${styles.newsCard} ${featured ? styles.newsFeatured : styles.newsCompact}`}>
       {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" />}
       <div className={styles.newsCardBody}>
-        <div className={styles.newsMeta}><strong>{item.category === 'evento' ? eventLabel : announcementLabel}</strong><time dateTime={item.publishedAt}>{formattedDate}</time></div>
+        <div className={styles.newsMeta}><span className={`${styles.newsTag} ${isEvent ? styles.newsTagEvent : styles.newsTagAnnouncement}`}>{isEvent ? eventLabel : announcementLabel}</span><time dateTime={item.publishedAt}>{formattedDate}</time></div>
         <h3>{item.title}</h3><p>{excerpt(item.description)}</p>
         <div className={styles.newsDiscordLinks}>
           <div className={styles.newsDiscordActions}>
@@ -61,20 +64,21 @@ export default function HomeDiscordContent() {
   const [newsPage, setNewsPage] = useState(1)
   const [newsPages, setNewsPages] = useState(0)
   const [newsState, setNewsState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [newsCategory, setNewsCategory] = useState<NewsCategoryFilter>(null)
   const [videos, setVideos] = useState<DiscordVideo[]>([])
   const [videoIndex, setVideoIndex] = useState(0)
   const [videoState, setVideoState] = useState<'loading' | 'ready' | 'error'>('loading')
 
-  useEffect(() => { setNewsPage(1) }, [lang])
+  useEffect(() => { setNewsPage(1) }, [lang, newsCategory])
 
   useEffect(() => {
     const controller = new AbortController()
     setNewsState('loading')
-    getNews(lang, newsPage, controller.signal)
+    getNews(lang, newsPage, controller.signal, newsCategory)
       .then((result) => { setNews(result.items); setNewsPages(result.pagination.totalPages); setNewsState('ready') })
       .catch((error) => { if (error?.name !== 'AbortError') setNewsState('error') })
     return () => controller.abort()
-  }, [lang, newsPage])
+  }, [lang, newsPage, newsCategory])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -99,16 +103,21 @@ export default function HomeDiscordContent() {
     <div className={styles.contentSections}>
       <section className={styles.feedSection} id="noticias" aria-labelledby="news-title">
         <header className={styles.sectionHeader}>
-          <div><p>{t.home.newsEyebrow}</p><h2 id="news-title">{t.home.newsTitle}</h2></div>
-          <span>{t.home.newsSubtitle}</span>
+          <div><p>{t.home.newsEyebrow}</p><h2 id="news-title">{t.home.newsTitle}</h2><span>{t.home.newsSubtitle}</span></div>
+          <div className={styles.newsFilters} role="group" aria-label={t.home.newsEyebrow}>
+            {([[null, t.home.newsFilterAll], ['anuncio', t.home.announcementLabel], ['evento', t.home.eventLabel]] as const).map(([category, label]) => (
+              <button aria-pressed={newsCategory === category} key={label} onClick={() => setNewsCategory(category)} type="button">{label}</button>
+            ))}
+          </div>
         </header>
 
         {newsState === 'loading' && <p className={styles.stateMessage}>{t.home.newsLoading}</p>}
         {newsState === 'error' && <p className={styles.stateMessage}>{t.home.newsLoadError}</p>}
         {newsState === 'ready' && news.length === 0 && <p className={styles.stateMessage}>{t.home.newsEmpty}</p>}
-        <div className={styles.newsGrid}>
-          {news.map((item) => (
+        {news.length > 0 && <div className={styles.newsGrid}>
+          {news.slice(0, 1).map((item) => (
             <DiscordNewsCard
+              featured
               announcementLabel={t.home.announcementLabel}
               eventLabel={t.home.eventLabel}
               formattedDate={formatDate(item.publishedAt)}
@@ -119,7 +128,21 @@ export default function HomeDiscordContent() {
               readDiscordLabel={t.home.newsReadDiscord}
             />
           ))}
-        </div>
+          <div className={styles.newsList}>
+            {news.slice(1).map((item) => (
+              <DiscordNewsCard
+              announcementLabel={t.home.announcementLabel}
+              eventLabel={t.home.eventLabel}
+              formattedDate={formatDate(item.publishedAt)}
+              item={item}
+              joinDiscordLabel={t.home.newsJoinDiscord}
+              key={item.id}
+              membershipNotice={t.home.newsDiscordMembershipNotice}
+              readDiscordLabel={t.home.newsReadDiscord}
+            />
+            ))}
+          </div>
+        </div>}
         {newsPages > 1 && <nav className={styles.pagination} aria-label={t.home.newsTitle}>
           <button type="button" disabled={newsPage <= 1 || newsState === 'loading'} onClick={() => setNewsPage((page) => page - 1)}>← {t.home.newsPrevious}</button>
           <span>{t.home.newsPage} {newsPage} / {newsPages}</span>

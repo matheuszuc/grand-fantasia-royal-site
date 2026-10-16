@@ -1,17 +1,17 @@
 :root {
-  --midnight: #0a0e1f;
-  --midnight-2: #0f1530;
-  --panel: #131a3a;
-  --gold: #c9a227;
-  --gold-bright: #f0d264;
-  --gold-dim: #8a742c;
-  --crystal: #6fd6e8;
-  --crystal-dim: #3d7a8a;
-  --parchment: #ede3cb;
-  --parchment-dim: #a89f88;
-  --ink: #050710;
-  --hairline: rgba(201, 162, 39, 0.28);
+  --midnight: #0b0610;
+  --midnight-2: #140a16;
+  --panel: #1b0f1c;
+  --gold: #f3c14b;
+  --gold-bright: #ffe39a;
+  --gold-dim: #a8741c;
+  --crystal: #7fe3ff;
+  --crystal-dim: #3aa6d6;
+  --parchment: #fff6e6;
+  --parchment-dim: #c9b7a8;
+  --ink: #07030a;
+  --hairline: rgba(243, 193, 75, 0.28);
   --font-display: Cinzel, Georgia, serif;
   --font-decorative: 'Cinzel Decorative', Georgia, serif;
-  --font-serif: Spectral, Georgia, serif;
+  --font-serif: Inter, system-ui, sans-serif;
 }

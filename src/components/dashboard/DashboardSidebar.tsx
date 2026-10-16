@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { BRAND } from '../../config/brand'
 import { useTranslation } from '../../i18n'
 import { RoyalIcon, type RoyalIconName } from '../icons'
 import type { AuthUser } from '../../features/auth/types/authTypes'
+import AvatarPicker from '../../features/profile/components/AvatarPicker'
+import PlayerAvatar from '../../features/profile/components/PlayerAvatar'
 import styles from './DashboardLayout.module.css'
 
 export type DashboardNavItem = {
@@ -20,11 +23,6 @@ type DashboardSidebarProps = {
   onNavigate?: () => void
   onLogout: () => void
   user: AuthUser | null
-}
-
-function getInitial(user: AuthUser | null) {
-  const value = user?.name || user?.email || 'Jogador'
-  return value.charAt(0).toUpperCase()
 }
 
 function NavItemIcon({ item }: { item: DashboardNavItem }) {
@@ -47,6 +45,7 @@ export default function DashboardSidebar({
   user,
 }: DashboardSidebarProps) {
   const { t } = useTranslation()
+  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false)
 
   return (
     <aside className={styles.sidebar} aria-label={t.panel.playerArea}>
@@ -85,15 +84,14 @@ export default function DashboardSidebar({
       </nav>
 
       <div className={styles.sidebarFooter}>
-        <div className={styles.userCard}>
-          <div className={styles.avatar} aria-hidden="true">
-            {getInitial(user)}
-          </div>
+        <button className={styles.userCard} onClick={() => setIsAvatarPickerOpen(true)} title="Trocar avatar" type="button">
+          <PlayerAvatar avatarKey={user?.avatarKey} name={user?.name || 'Jogador'} size="md" />
           <div className={styles.userMeta}>
             <strong>{user?.name || t.panel.dashboard.account}</strong>
-            <span>{user?.email ?? t.panel.sessionAuthenticated}</span>
+            <span>Trocar avatar</span>
           </div>
-        </div>
+        </button>
+        <AvatarPicker onClose={() => setIsAvatarPickerOpen(false)} open={isAvatarPickerOpen} />
 
         <button className={styles.logoutButton} disabled={isLoggingOut} onClick={onLogout} type="button">
           <RoyalIcon name="lock" />

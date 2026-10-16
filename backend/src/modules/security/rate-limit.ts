@@ -364,6 +364,20 @@ export async function rankingRateLimit(request: FastifyRequest, _reply: FastifyR
   }
 }
 
+// Perfil do jogador (avatar e personagens). A listagem de personagens consulta o banco
+// do jogo, entao o limite protege o gf_gs de chamadas em loop.
+export async function profileRateLimit(request: FastifyRequest, _reply: FastifyReply) {
+  const allowed = consumeRateLimit({
+    key: `profile:ip:${request.ip}`,
+    max: 30,
+    window: "1 minute"
+  });
+
+  if (!allowed) {
+    throw buildRateLimitError("Muitas requisições. Tente novamente em instantes.");
+  }
+}
+
 export async function codexRateLimit(request: FastifyRequest, _reply: FastifyReply) {
   const allowed = consumeRateLimit({
     key: `codex:ip:${request.ip}`,

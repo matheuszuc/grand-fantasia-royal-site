@@ -1,4 +1,5 @@
 import { prisma } from "../../database/prisma.js";
+import { profileService } from "../profile/profile.service.js";
 import { getClassName } from "./class-map.js";
 import { rankingSeasonService } from "./ranking-season.service.js";
 
@@ -10,6 +11,8 @@ export type RankingEntry = {
   winCount: number;
   loseCount: number;
   mvpCount: number;
+  // Avatar escolhido no painel pelo dono do personagem (null = sem avatar).
+  avatarKey?: string | null;
 };
 
 export type MonthlyRankingResult = {
@@ -31,18 +34,29 @@ export type ChampionEntry = {
   championYear: number;
 };
 
+// Avatar do dono de cada personagem. Falha aqui nunca derruba o Hall da Fama.
+async function loadAvatars(characterIds: number[]): Promise<Map<number, string>> {
+  return profileService.getAvatarsByCharacterIds(characterIds).catch((error) => {
+    console.warn("Falha ao carregar avatares do Hall da Fama", { code: (error as { code?: unknown })?.code });
+    return new Map<number, string>();
+  });
+}
+
 export class RankingService {
   // Alias de compatibilidade do ranking publico: aplica a mesma season/baseline.
   async getMvpRanking(search: string | undefined): Promise<RankingEntry[]> {
     try {
-      return (await rankingSeasonService.getRanking(search)).slice(0, 50).map((row, index) => ({
+      const rows = (await rankingSeasonService.getRanking(search)).slice(0, 50);
+      const avatars = await loadAvatars(rows.map((row) => row.characterId));
+      return rows.map((row, index) => ({
         position: index + 1,
         playerName: row.playerName,
         className: getClassName(Number(row.playerClass)),
         points: Number(row.points),
         winCount: Number(row.winCount),
         loseCount: Number(row.loseCount),
-        mvpCount: Number(row.mvpCount)
+        mvpCount: Number(row.mvpCount),
+        avatarKey: avatars.get(row.characterId) ?? null
       }));
     } catch (error) {
       console.error("Falha ao carregar ranking do Hall da Fama", error);
@@ -54,11 +68,11 @@ export class RankingService {
   // entraram na arena, calculados contra o baseline controlado pelo site.
   async getMonthlyRanking(search: string | undefined): Promise<MonthlyRankingResult> {
     try {
-      const ranking = await rankingSeasonService.getRanking(search);
+      const ranking = (await rankingSeasonService.getRanking(search)).slice(0, 50);
+      const avatars = await loadAvatars(ranking.map((entry) => entry.characterId));
       return {
         available: true,
         ranking: ranking
-        .slice(0, 50)
         .map((entry, index) => ({
           position: index + 1,
           playerName: entry.playerName,
@@ -66,7 +80,8 @@ export class RankingService {
           points: entry.points,
           winCount: entry.winCount,
           loseCount: entry.loseCount,
-          mvpCount: entry.mvpCount
+          mvpCount: entry.mvpCount,
+          avatarKey: avatars.get(entry.characterId) ?? null
         }))
       };
 

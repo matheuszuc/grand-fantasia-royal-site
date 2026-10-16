@@ -11,7 +11,7 @@
   max-width: 34rem;
   margin: 12px 0 0;
   color: rgba(237, 227, 203, 0.72);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.58;
 }
@@ -45,7 +45,7 @@
   background: rgba(237, 227, 203, 0.065);
   padding: 0 16px;
   color: #fff8e3;
-  font: 500 1rem Spectral, Georgia, serif;
+  font: 500 1rem 'Inter', system-ui, sans-serif;
   outline: none;
   transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
@@ -59,7 +59,7 @@
 .verificationInput:focus {
   border-color: rgba(240, 210, 100, 0.62);
   background: rgba(237, 227, 203, 0.085);
-  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.1);
+  box-shadow: 0 0 0 3px rgba(243, 193, 75, 0.1);
 }
 
 .form :global([role='alert']) {
@@ -122,7 +122,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(201, 162, 39, 0.28), transparent);
+  background: linear-gradient(90deg, transparent, rgba(243, 193, 75, 0.28), transparent);
 }
 
 .footer,
@@ -191,22 +191,22 @@
 }
 
 .alert_info {
-  border-color: rgba(111, 214, 232, 0.28);
+  border-color: rgba(127, 227, 255, 0.28);
   background: rgba(61, 122, 138, 0.12);
   color: #d9f8fc;
 }
 
 .alert_info span {
-  background: rgba(111, 214, 232, 0.12);
+  background: rgba(127, 227, 255, 0.12);
   color: var(--crystal);
 }
 
 .verificationBox {
   display: grid;
   gap: 10px;
-  border: 1px solid rgba(111, 214, 232, 0.16);
+  border: 1px solid rgba(127, 227, 255, 0.16);
   border-radius: 16px;
-  background: rgba(111, 214, 232, 0.045);
+  background: rgba(127, 227, 255, 0.045);
   padding: 14px;
 }
 

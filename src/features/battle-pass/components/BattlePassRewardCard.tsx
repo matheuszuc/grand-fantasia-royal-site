@@ -7,7 +7,7 @@ const REWARD_ICON_FALLBACK =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' +
-      '<rect width="64" height="64" rx="10" fill="#2b2f3a"/>' +
+      '<rect width="64" height="64" rx="10" fill="#2a1830"/>' +
       '<circle cx="32" cy="32" r="16" fill="none" stroke="#c9a24b" stroke-width="3"/>' +
       '<text x="32" y="39" font-family="sans-serif" font-size="18" font-weight="700" ' +
       'fill="#c9a24b" text-anchor="middle">?</text>' +

@@ -138,7 +138,7 @@ export default function AdminManualRewardPurchase() {
 
   const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
 
-  return <div className="relative min-h-screen overflow-hidden bg-[#07111f] px-4 pb-16 text-slate-100 sm:px-6">
+  return <div className="relative min-h-screen overflow-hidden bg-[#160919] px-4 pb-16 text-slate-100 sm:px-6">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(35,58,88,0.38),transparent_55%)]" />
     <div className="relative mx-auto max-w-4xl">
       <header className="flex items-center justify-between border-b border-white/10 py-5 sm:py-6">
@@ -157,7 +157,7 @@ export default function AdminManualRewardPurchase() {
         </div>
 
         <div className="space-y-5">
-          <form className="rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8" onSubmit={findPlayer}>
+          <form className="rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8" onSubmit={findPlayer}>
             <div className="mb-5 border-b border-white/10 pb-5">
               <h2 className="text-lg font-semibold text-white">Localizar jogador</h2>
               <p className="mt-1 text-sm text-slate-400">Busque a conta antes de registrar a recarga.</p>
@@ -165,11 +165,11 @@ export default function AdminManualRewardPurchase() {
             <label className="block text-sm font-medium text-slate-200" htmlFor="player-search">E-mail ou login exato do jogo</label>
             <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
               <input id="player-search" className={`${fieldClass} min-w-0 flex-1`} minLength={3} onChange={e => setSearch(e.target.value)} required value={search} />
-              <button className="min-h-13 rounded-xl bg-amber-400 px-7 py-3.5 font-semibold text-[#132036] shadow-[0_6px_24px_-10px_rgba(251,191,36,0.8)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101e30] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">Buscar</button>
+              <button className="min-h-13 rounded-xl bg-amber-400 px-7 py-3.5 font-semibold text-[#27102c] shadow-[0_6px_24px_-10px_rgba(251,191,36,0.8)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">Buscar</button>
             </div>
           </form>
 
-          {found && <section className="rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8">
+          {found && <section className="rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8">
             <div className="mb-6 border-b border-white/10 pb-5">
               <h2 className="text-lg font-semibold text-white">Jogador encontrado</h2>
               <p className="mt-1 text-sm text-slate-400">Confira os dados antes de continuar.</p>
@@ -187,7 +187,7 @@ export default function AdminManualRewardPurchase() {
               </div>
               <label className="block text-sm font-medium text-slate-200">Confirme digitando o login<input className={fieldClass} onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
               <label className="block text-sm font-medium text-slate-200">Código de confirmação<input autoComplete="off" className={fieldClass} maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
-              <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#132036] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101e30] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
+              <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
               {operationOpen && <div className="flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
                 <p>Operação em andamento sem entrega confirmada. Reenviar repete a MESMA operação e nunca credita duas vezes.</p>
                 <button className="shrink-0 rounded-lg border border-amber-300/50 px-4 py-2 font-semibold text-amber-200 hover:bg-amber-400/10 disabled:opacity-60" disabled={busy} onClick={startNewOperation} type="button">Nova recarga</button>
@@ -195,7 +195,7 @@ export default function AdminManualRewardPurchase() {
             </form> : <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200" role="alert">Jogador indisponível para esta operação.</p>}
           </section>}
           {error && <p className="rounded-xl border border-red-400/30 bg-red-950/50 p-4 text-sm text-red-100" role="alert">{error}</p>}
-          {result && <section className="space-y-2 rounded-2xl border border-emerald-400/30 bg-[#101e30] p-5 text-sm shadow-lg sm:p-7" role="status">
+          {result && <section className="space-y-2 rounded-2xl border border-emerald-400/30 bg-[#230f27] p-5 text-sm shadow-lg sm:p-7" role="status">
             <h2 className="mb-3 text-lg font-semibold text-emerald-300">{result.replay ? 'Essa compra já havia sido registrada.' : 'Operação registrada'}</h2>
             <p>Jogador: {result.gameLogin}</p><p>Royal Coin: +{points(result.amount)}</p>
             {result.previousAccumulatedUp !== null && result.newAccumulatedUp !== null && <p>Escala: {points(result.previousAccumulatedUp)} → {points(result.newAccumulatedUp)}</p>}
@@ -203,7 +203,7 @@ export default function AdminManualRewardPurchase() {
             {result.deliveryStatus === 'unknown_external_outcome' && <p className="mt-4 rounded-xl bg-red-900/60 p-4 font-semibold text-red-100">Resultado da entrega no jogo é incerto. NÃO repita esta compra. Faça a reconciliação da entrega.</p>}
             {['pending', 'failed', 'processing'].includes(result.deliveryStatus) && <p className="mt-4 rounded-xl bg-amber-400/10 p-4 text-amber-100">A compra foi registrada; a entrega ao jogo está pendente de processamento ou verificação.</p>}
           </section>}
-      <section className="space-y-4 rounded-2xl border border-slate-600/50 bg-[#101e30]/95 p-5 shadow-lg sm:p-8">
+      <section className="space-y-4 rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-lg sm:p-8">
         <h2 className="text-lg font-semibold">Auditoria de Recargas</h2>
         <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setAuditPage(1); setAuditQuery(auditSearch.trim()) }}>
           <input aria-label="Buscar login ou e-mail" className="min-w-0 flex-1 rounded bg-slate-800 p-3" onChange={event => setAuditSearch(event.target.value)} placeholder="Login ou e-mail" value={auditSearch} />

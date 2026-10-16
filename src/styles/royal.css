@@ -20,10 +20,10 @@
   inset: 0;
   background-image:
     radial-gradient(1px 1px at 10% 20%, rgba(240, 210, 100, 0.5), transparent),
-    radial-gradient(1px 1px at 80% 10%, rgba(111, 214, 232, 0.4), transparent),
+    radial-gradient(1px 1px at 80% 10%, rgba(127, 227, 255, 0.4), transparent),
     radial-gradient(1.5px 1.5px at 45% 60%, rgba(240, 210, 100, 0.35), transparent),
     radial-gradient(1px 1px at 65% 80%, rgba(255, 255, 255, 0.3), transparent),
-    radial-gradient(1px 1px at 25% 85%, rgba(111, 214, 232, 0.3), transparent),
+    radial-gradient(1px 1px at 25% 85%, rgba(127, 227, 255, 0.3), transparent),
     radial-gradient(1.5px 1.5px at 90% 45%, rgba(240, 210, 100, 0.3), transparent),
     radial-gradient(1px 1px at 5% 55%, rgba(255, 255, 255, 0.25), transparent);
   background-size: 100% 100%;
@@ -49,12 +49,12 @@
   border: none;
   border-radius: 3px;
   cursor: pointer;
-  box-shadow: 0 0 0 1px rgba(240, 210, 100, 0.4), 0 8px 24px -8px rgba(201, 162, 39, 0.6);
+  box-shadow: 0 0 0 1px rgba(240, 210, 100, 0.4), 0 8px 24px -8px rgba(243, 193, 75, 0.6);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 0 0 1px rgba(240, 210, 100, 0.6), 0 12px 28px -6px rgba(201, 162, 39, 0.75);
+  box-shadow: 0 0 0 1px rgba(240, 210, 100, 0.6), 0 12px 28px -6px rgba(243, 193, 75, 0.75);
 }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -118,8 +118,8 @@
   text-align: center;
   padding: 64px 24px;
   background:
-    radial-gradient(ellipse 900px 500px at 50% -10%, rgba(201, 162, 39, 0.16), transparent 60%),
-    radial-gradient(ellipse 700px 400px at 85% 20%, rgba(111, 214, 232, 0.08), transparent 60%),
+    radial-gradient(ellipse 900px 500px at 50% -10%, rgba(243, 193, 75, 0.16), transparent 60%),
+    radial-gradient(ellipse 700px 400px at 85% 20%, rgba(127, 227, 255, 0.08), transparent 60%),
     linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 100%);
 }
 .home-castle {
@@ -140,11 +140,11 @@
   border-radius: 50%;
   object-fit: cover;
   box-shadow:
-    0 0 0 1px rgba(201, 162, 39, 0.5),
-    0 0 0 8px rgba(10, 14, 31, 0.9),
-    0 0 0 9px rgba(201, 162, 39, 0.25),
+    0 0 0 1px rgba(243, 193, 75, 0.5),
+    0 0 0 8px rgba(22, 7, 25, 0.9),
+    0 0 0 9px rgba(243, 193, 75, 0.25),
     0 30px 60px -20px rgba(0, 0, 0, 0.7),
-    0 0 90px -10px rgba(201, 162, 39, 0.35);
+    0 0 90px -10px rgba(243, 193, 75, 0.35);
 }
 .home-logo-fallback {
   display: flex;
@@ -153,7 +153,7 @@
   font-family: var(--gfr-font-decorative);
   font-size: 72px;
   color: var(--gold-bright);
-  background: radial-gradient(circle at 35% 30%, rgba(201, 162, 39, 0.28), transparent 70%), var(--panel);
+  background: radial-gradient(circle at 35% 30%, rgba(243, 193, 75, 0.28), transparent 70%), var(--panel);
 }
 .home-eyebrow {
   margin-top: 34px;
@@ -169,7 +169,7 @@
   font-weight: 700;
   line-height: 1.08;
   color: var(--parchment);
-  text-shadow: 0 2px 40px rgba(201, 162, 39, 0.25);
+  text-shadow: 0 2px 40px rgba(243, 193, 75, 0.25);
 }
 .home-title em {
   font-style: normal;
@@ -336,7 +336,7 @@
   font-weight: 700;
   font-size: 14px;
   color: var(--gold-bright);
-  background: radial-gradient(circle at 35% 30%, rgba(201, 162, 39, 0.25), transparent 70%);
+  background: radial-gradient(circle at 35% 30%, rgba(243, 193, 75, 0.25), transparent 70%);
   flex-shrink: 0;
 }
 .app-brand-word { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: var(--parchment); }
@@ -487,7 +487,7 @@
   color: var(--gold);
   flex-shrink: 0;
 }
-.tier-row.completed .tier-seal { border-color: var(--gold); color: var(--gold-bright); background: rgba(201, 162, 39, 0.1); }
+.tier-row.completed .tier-seal { border-color: var(--gold); color: var(--gold-bright); background: rgba(243, 193, 75, 0.1); }
 .tier-info { flex: 1; }
 .tier-info h4 { font-family: var(--gfr-font-display); font-size: 14.5px; color: var(--parchment); margin-bottom: 4px; }
 .tier-info p { font-size: 12.5px; color: var(--parchment-dim); }
@@ -505,7 +505,7 @@
   letter-spacing: 0.04em;
   font-family: var(--gfr-font-mono);
 }
-.badge-done { background: rgba(201, 162, 39, 0.15); color: var(--gold-bright); border: 1px solid var(--gold-dim); }
+.badge-done { background: rgba(243, 193, 75, 0.15); color: var(--gold-bright); border: 1px solid var(--gold-dim); }
 .badge-locked { background: rgba(168, 159, 136, 0.1); color: var(--parchment-dim); border: 1px solid var(--hairline); }
 
 @media (max-width: 768px) {
@@ -577,7 +577,7 @@
   border-radius: 0;
   background:
     linear-gradient(90deg, rgba(215, 168, 62, 0.18), transparent 18%, transparent 82%, rgba(215, 168, 62, 0.16)),
-    linear-gradient(180deg, rgba(3, 9, 20, 0.94), rgba(7, 17, 31, 0.8));
+    linear-gradient(180deg, rgba(14, 5, 16, 0.94), rgba(22, 9, 25, 0.8));
   box-shadow:
     inset 0 -1px 0 rgba(244, 215, 132, 0.18),
     0 18px 55px rgba(0, 0, 0, 0.38),
@@ -668,8 +668,8 @@
   min-height: max(800px, 100svh);
   padding-top: 118px;
   background:
-    linear-gradient(90deg, rgba(2, 7, 16, 0.96) 0%, rgba(3, 9, 20, 0.84) 25%, rgba(4, 12, 25, 0.42) 52%, rgba(3, 8, 18, 0.18) 72%, rgba(2, 6, 14, 0.42) 100%),
-    linear-gradient(180deg, rgba(2, 6, 14, 0.18) 0%, rgba(2, 6, 14, 0.12) 48%, rgba(2, 6, 14, 0.9) 100%);
+    linear-gradient(90deg, rgba(12, 4, 13, 0.96) 0%, rgba(14, 5, 16, 0.84) 25%, rgba(18, 6, 21, 0.42) 52%, rgba(13, 4, 15, 0.18) 72%, rgba(10, 3, 11, 0.42) 100%),
+    linear-gradient(180deg, rgba(10, 3, 11, 0.18) 0%, rgba(10, 3, 11, 0.12) 48%, rgba(10, 3, 11, 0.9) 100%);
   background-position: center center, center center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -679,7 +679,7 @@
   background:
     radial-gradient(ellipse at 74% 32%, rgba(70, 186, 255, 0.18), transparent 28rem),
     radial-gradient(ellipse at 18% 62%, rgba(215, 168, 62, 0.12), transparent 26rem),
-    linear-gradient(90deg, rgba(1, 5, 12, 0.58), transparent 44%, transparent 100%);
+    linear-gradient(90deg, rgba(9, 3, 10, 0.58), transparent 44%, transparent 100%);
 }
 
 .royal-home-hero__grid {
@@ -734,7 +734,7 @@
   overflow: hidden;
   border-radius: 2px !important;
   background:
-    linear-gradient(180deg, rgba(18, 37, 68, 0.76), rgba(5, 11, 24, 0.88)),
+    linear-gradient(180deg, rgba(49, 19, 56, 0.76), rgba(17, 6, 20, 0.88)),
     radial-gradient(ellipse at 50% 0%, rgba(49, 139, 255, 0.12), transparent 70%);
   box-shadow:
     0 18px 48px rgba(0, 0, 0, 0.32),
@@ -766,7 +766,7 @@
   border-radius: 50%;
   background:
     radial-gradient(circle, rgba(244, 215, 132, 0.18), transparent 62%),
-    rgba(5, 11, 24, 0.68);
+    rgba(17, 6, 20, 0.68);
   color: var(--gfr-color-gold-400);
   box-shadow: 0 0 24px rgba(215, 168, 62, 0.16);
 }
@@ -779,7 +779,7 @@
 .royal-home-journey-section {
   background:
     linear-gradient(90deg, rgba(215, 168, 62, 0.06), transparent 28%, transparent 72%, rgba(49, 139, 255, 0.06)),
-    rgba(5, 10, 19, 0.42);
+    rgba(14, 5, 16, 0.42);
 }
 
 .royal-journey-steps {
@@ -823,7 +823,7 @@
   min-height: 100svh;
   padding: 150px 24px 64px;
   background:
-    linear-gradient(90deg, rgba(3, 7, 18, 0.9), rgba(3, 7, 18, 0.18), rgba(3, 7, 18, 0.9)),
+    linear-gradient(90deg, rgba(13, 4, 15, 0.9), rgba(13, 4, 15, 0.18), rgba(13, 4, 15, 0.9)),
     radial-gradient(ellipse at 50% 18%, rgba(49, 139, 255, 0.22), transparent 28rem);
 }
 
@@ -832,7 +832,7 @@
   border-color: rgba(215, 168, 62, 0.5);
   border-radius: 2px;
   background:
-    linear-gradient(180deg, rgba(9, 21, 42, 0.94), rgba(4, 10, 21, 0.96)),
+    linear-gradient(180deg, rgba(30, 11, 34, 0.94), rgba(15, 5, 17, 0.96)),
     radial-gradient(ellipse at 50% 0%, rgba(49, 139, 255, 0.18), transparent 65%);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.54),
@@ -864,7 +864,7 @@
 .gfr-input {
   min-height: 46px;
   border-color: rgba(128, 199, 255, 0.18);
-  background: rgba(2, 6, 23, 0.78);
+  background: rgba(17, 3, 19, 0.78);
 }
 
 .gfr-input:focus {
@@ -881,7 +881,7 @@
 
 .app-shell {
   background:
-    linear-gradient(90deg, rgba(2, 6, 23, 0.96), rgba(5, 11, 24, 0.76)),
+    linear-gradient(90deg, rgba(17, 3, 19, 0.96), rgba(17, 6, 20, 0.76)),
     radial-gradient(ellipse at 70% 0%, rgba(49, 139, 255, 0.18), transparent 34rem);
 }
 
@@ -889,7 +889,7 @@
   width: 278px;
   border-right-color: rgba(215, 168, 62, 0.42);
   background:
-    linear-gradient(180deg, rgba(7, 17, 31, 0.96), rgba(3, 7, 18, 0.94)),
+    linear-gradient(180deg, rgba(22, 9, 25, 0.96), rgba(13, 4, 15, 0.94)),
     radial-gradient(ellipse at 50% 0%, rgba(215, 168, 62, 0.09), transparent 18rem);
 }
 
@@ -939,7 +939,7 @@
   padding: 28px;
   border: 1px solid rgba(215, 168, 62, 0.26);
   background:
-    linear-gradient(90deg, rgba(18, 37, 68, 0.86), rgba(5, 11, 24, 0.46)),
+    linear-gradient(90deg, rgba(49, 19, 56, 0.86), rgba(17, 6, 20, 0.46)),
     radial-gradient(ellipse at 86% 18%, rgba(49, 139, 255, 0.2), transparent 16rem);
   box-shadow: 0 24px 58px rgba(0, 0, 0, 0.28);
 }
@@ -973,7 +973,7 @@
 
 .panel-shell.gfr-app-shell {
   background:
-    linear-gradient(90deg, rgba(2, 6, 23, 0.96), rgba(5, 11, 24, 0.8)),
+    linear-gradient(90deg, rgba(17, 3, 19, 0.96), rgba(17, 6, 20, 0.8)),
     radial-gradient(ellipse at 78% 0%, rgba(49, 139, 255, 0.18), transparent 34rem);
 }
 
@@ -984,14 +984,14 @@
 
 .cycle-progress-card {
   background:
-    linear-gradient(180deg, rgba(18, 37, 68, 0.82), rgba(5, 11, 24, 0.9)),
+    linear-gradient(180deg, rgba(49, 19, 56, 0.82), rgba(17, 6, 20, 0.9)),
     radial-gradient(ellipse at 88% 12%, rgba(49, 139, 255, 0.2), transparent 22rem);
 }
 
 .cycle-progress-track {
   height: 13px;
   border: 1px solid rgba(128, 199, 255, 0.22);
-  background: rgba(2, 6, 23, 0.7);
+  background: rgba(17, 3, 19, 0.7);
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5);
 }
 
@@ -1106,7 +1106,7 @@
   border: 1px solid rgba(215, 168, 62, 0.24);
   background:
     linear-gradient(90deg, rgba(215, 168, 62, 0.08), rgba(49, 139, 255, 0.055)),
-    rgba(2, 6, 23, 0.46);
+    rgba(17, 3, 19, 0.46);
   color: var(--parchment-dim);
   font-size: 0.86rem;
   line-height: 1.35;
@@ -1118,14 +1118,14 @@
 }
 
 .reward-view-button {
-  border-color: rgba(201, 162, 39, 0.38) !important;
-  background: rgba(201, 162, 39, 0.1) !important;
+  border-color: rgba(243, 193, 75, 0.38) !important;
+  background: rgba(243, 193, 75, 0.1) !important;
   color: var(--parchment) !important;
 }
 
 .reward-view-button:hover {
   border-color: rgba(240, 210, 100, 0.62) !important;
-  background: rgba(201, 162, 39, 0.16) !important;
+  background: rgba(243, 193, 75, 0.16) !important;
 }
 
 @media (max-width: 980px) {
@@ -1160,8 +1160,8 @@
     min-height: 720px;
     padding-top: 104px;
     background:
-      linear-gradient(180deg, rgba(2, 6, 14, 0.7) 0%, rgba(2, 6, 14, 0.38) 35%, rgba(2, 6, 14, 0.92) 100%),
-      linear-gradient(90deg, rgba(2, 7, 16, 0.9), rgba(2, 7, 16, 0.28) 70%);
+      linear-gradient(180deg, rgba(10, 3, 11, 0.7) 0%, rgba(10, 3, 11, 0.38) 35%, rgba(10, 3, 11, 0.92) 100%),
+      linear-gradient(90deg, rgba(12, 4, 13, 0.9), rgba(12, 4, 13, 0.28) 70%);
     background-position: center center, center center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -1199,7 +1199,7 @@
   border: 1px solid var(--hairline);
   border-radius: 16px;
   background:
-    linear-gradient(110deg, rgba(5, 7, 16, 0.9), rgba(19, 26, 58, 0.72)),
+    linear-gradient(110deg, rgba(12, 4, 13, 0.9), rgba(42, 13, 48, 0.72)),
     url('/assets/royal/backgrounds/panel-banner.png');
   background-position: center;
   background-size: cover;
@@ -1257,7 +1257,7 @@
   max-width: 42rem;
   margin: 14px 0 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 1.02rem;
   line-height: 1.6;
 }
@@ -1267,9 +1267,9 @@
   display: inline-flex;
   width: fit-content;
   margin-top: 18px;
-  border: 1px solid rgba(201, 162, 39, 0.28);
+  border: 1px solid rgba(243, 193, 75, 0.28);
   border-radius: 999px;
-  background: rgba(201, 162, 39, 0.1);
+  background: rgba(243, 193, 75, 0.1);
   color: var(--gold-bright);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
@@ -1282,7 +1282,7 @@
   max-width: 42rem;
   margin-top: 14px;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 0.95rem;
 }
 
@@ -1308,14 +1308,14 @@
   border: 1px solid rgba(240, 210, 100, 0.72);
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 48%, rgba(201, 162, 39, 0.2), transparent 0 35%),
-    radial-gradient(circle at 50% 50%, rgba(111, 214, 232, 0.08), transparent 0 66%),
-    rgba(5, 7, 16, 0.68);
+    radial-gradient(circle at 50% 48%, rgba(243, 193, 75, 0.2), transparent 0 35%),
+    radial-gradient(circle at 50% 50%, rgba(127, 227, 255, 0.08), transparent 0 66%),
+    rgba(12, 4, 13, 0.68);
   box-shadow:
-    inset 0 0 0 6px rgba(201, 162, 39, 0.06),
-    inset 0 0 0 1px rgba(111, 214, 232, 0.14),
-    0 0 28px rgba(201, 162, 39, 0.2),
-    0 0 42px rgba(111, 214, 232, 0.08);
+    inset 0 0 0 6px rgba(243, 193, 75, 0.06),
+    inset 0 0 0 1px rgba(127, 227, 255, 0.14),
+    0 0 28px rgba(243, 193, 75, 0.2),
+    0 0 42px rgba(127, 227, 255, 0.08);
 }
 
 .daily-login-clock-symbol {
@@ -1332,7 +1332,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--crystal);
-  box-shadow: 0 0 12px rgba(111, 214, 232, 0.48);
+  box-shadow: 0 0 12px rgba(127, 227, 255, 0.48);
 }
 
 .daily-login-clock-mark--top {
@@ -1362,9 +1362,9 @@
   display: grid;
   align-self: center;
   gap: 12px;
-  border: 1px solid rgba(201, 162, 39, 0.24);
+  border: 1px solid rgba(243, 193, 75, 0.24);
   border-radius: 14px;
-  background: rgba(10, 14, 31, 0.72);
+  background: rgba(22, 7, 25, 0.72);
   padding: 18px;
 }
 
@@ -1409,7 +1409,7 @@
 .battle-pass-message {
   min-height: 24px;
   color: var(--gold-bright);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 0.95rem;
 }
 
@@ -1438,7 +1438,7 @@
 .daily-login-discord-required p {
   margin-top: 4px;
   color: var(--muted);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 .daily-login-discord-required button {
@@ -1446,7 +1446,7 @@
   flex: 0 0 auto;
   border: 1px solid rgba(240, 210, 100, 0.62);
   border-radius: 6px;
-  background: rgba(201, 162, 39, 0.16);
+  background: rgba(243, 193, 75, 0.16);
   padding: 9px 16px;
   color: var(--parchment);
   font-family: Cinzel, Georgia, serif;
@@ -1501,7 +1501,7 @@
 
 .daily-login-featured img {
   width: clamp(92px, 12vw, 142px);
-  filter: drop-shadow(0 0 22px rgba(111, 214, 232, 0.22));
+  filter: drop-shadow(0 0 22px rgba(127, 227, 255, 0.22));
 }
 
 .daily-login-featured button,
@@ -1529,7 +1529,7 @@
 .battle-pass-premium-banner button:hover,
 .battle-pass-blocker button:hover,
 .battle-pass-reward-card button:hover {
-  box-shadow: 0 0 20px rgba(201, 162, 39, 0.32);
+  box-shadow: 0 0 20px rgba(243, 193, 75, 0.32);
   transform: translateY(-1px);
 }
 
@@ -1548,7 +1548,7 @@
   justify-items: center;
   border: 1px solid rgba(237, 227, 203, 0.1);
   border-radius: 12px;
-  background: rgba(19, 26, 58, 0.86);
+  background: rgba(42, 13, 48, 0.86);
   padding: 13px;
   text-align: center;
 }
@@ -1556,7 +1556,7 @@
 .daily-login-reward-card--available,
 .battle-pass-reward-card--available {
   border-color: var(--gold);
-  box-shadow: 0 0 24px -8px rgba(201, 162, 39, 0.62);
+  box-shadow: 0 0 24px -8px rgba(243, 193, 75, 0.62);
 }
 
 .daily-login-reward-card--claimed,
@@ -1573,7 +1573,7 @@
 
 .battle-pass-reward-card--premium-required {
   border-color: rgba(240, 210, 100, 0.26);
-  background: linear-gradient(180deg, rgba(201, 162, 39, 0.08), rgba(19, 26, 58, 0.86));
+  background: linear-gradient(180deg, rgba(243, 193, 75, 0.08), rgba(42, 13, 48, 0.86));
 }
 
 .daily-login-reward-top,
@@ -1605,7 +1605,7 @@
   width: 58px;
   height: 58px;
   object-fit: contain;
-  filter: drop-shadow(0 0 14px rgba(111, 214, 232, 0.18));
+  filter: drop-shadow(0 0 14px rgba(127, 227, 255, 0.18));
 }
 
 .daily-login-reward-card--claimed .daily-login-reward-image,
@@ -1655,7 +1655,7 @@
   margin: 14px 0 0;
   padding-left: 18px;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 /* Battle Pass mock page */
@@ -1671,7 +1671,7 @@
 .battle-pass-progress-panel > div:first-child {
   grid-template-columns: 1fr auto;
   align-items: center;
-  border-bottom: 1px solid rgba(201, 162, 39, 0.16);
+  border-bottom: 1px solid rgba(243, 193, 75, 0.16);
   padding-bottom: 10px;
 }
 
@@ -1680,9 +1680,9 @@
   min-width: 38px;
   min-height: 38px;
   place-items: center;
-  border: 1px solid rgba(201, 162, 39, 0.32);
+  border: 1px solid rgba(243, 193, 75, 0.32);
   border-radius: 10px;
-  background: rgba(201, 162, 39, 0.1);
+  background: rgba(243, 193, 75, 0.1);
   color: var(--gold-bright);
 }
 
@@ -1703,7 +1703,7 @@
 .battle-pass-blocker p {
   margin: 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 .battle-pass-blocker button {
@@ -1717,7 +1717,7 @@
 .battle-pass-premium-banner p:not(.battle-pass-kicker) {
   margin: 8px 0 0;
   color: var(--parchment-dim);
-  font-family: Spectral, Georgia, serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 .battle-pass-premium-banner strong {
@@ -1758,7 +1758,7 @@
   margin-bottom: 16px;
   border: 1px solid rgba(237, 227, 203, 0.1);
   border-radius: 999px;
-  background: rgba(5, 7, 16, 0.38);
+  background: rgba(12, 4, 13, 0.38);
   padding: 5px;
 }
 

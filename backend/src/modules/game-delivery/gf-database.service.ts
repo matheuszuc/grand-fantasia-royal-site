@@ -66,6 +66,22 @@ export type ActiveRankingCharacterRow = {
   arena_name_mismatch?: boolean;
 };
 
+export type GameCharacterProfileRow = {
+  id: number;
+  name: string;
+  level: number | null;
+  classId: number | null;
+};
+
+function pickNumber(row: Record<string, unknown>, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = row[key];
+    const parsed = typeof value === "string" ? Number(value) : value;
+    if (typeof parsed === "number" && Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
 export type GameCharacterIdRow = {
   id: number;
   account_name: string;
@@ -201,6 +217,43 @@ export class GfDatabaseService {
       [logins]
     );
     return result.rows;
+  }
+
+  // Personagens ativos das contas do jogo vinculadas a um usuario do site, para o
+  // painel do jogador. Somente SELECT. A linha vem como jsonb para tolerar diferencas
+  // de nome de coluna entre versoes do gf_gs (level/lv, class/job); o servico escolhe
+  // apenas os campos publicos (nome, nivel, classe) e descarta o resto.
+  async getCharacterProfilesByAccountLogins(logins: string[]): Promise<GameCharacterProfileRow[]> {
+    if (logins.length === 0) return [];
+    const result = await this.getStatsPool().query<{ id: number; given_name: string; row: Record<string, unknown>; arena_class: number | null }>(
+      `
+        SELECT pc.id, pc.given_name, to_jsonb(pc) AS row, bc.player_class AS arena_class
+        FROM player_characters pc
+        LEFT JOIN battlefield_career bc ON bc.player_name = pc.given_name
+        WHERE pc.deleted_time = 0
+          AND pc.account_name = ANY($1::text[])
+        ORDER BY pc.id ASC
+        LIMIT 30
+      `,
+      [logins]
+    );
+    return result.rows.map((row) => ({
+      id: Number(row.id),
+      name: row.given_name,
+      level: pickNumber(row.row, ["level", "lv", "player_level", "char_level"]),
+      classId: pickNumber(row.row, ["player_class", "class", "job", "class_id", "job_id"]) ?? (row.arena_class === null ? null : Number(row.arena_class))
+    }));
+  }
+
+  // Conta do jogo (account_name) de cada personagem, para o Hall da Fama mostrar o
+  // avatar escolhido pelo dono no site. Somente SELECT.
+  async getAccountNamesByCharacterIds(ids: number[]): Promise<Map<number, string>> {
+    if (ids.length === 0) return new Map();
+    const result = await this.getStatsPool().query<{ id: number; account_name: string }>(
+      "SELECT id, account_name FROM player_characters WHERE id = ANY($1::int4[])",
+      [ids]
+    );
+    return new Map(result.rows.map((row) => [Number(row.id), row.account_name]));
   }
 
   // Personagens ativos com o id numerico (player_id) usado pelas tabelas de estado
