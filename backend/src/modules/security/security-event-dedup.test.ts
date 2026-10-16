@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-// env antes do Prisma: importar @prisma/client primeiro faz o Prisma carregar backend/.env.
-import "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import {
   DEDUPLICATED_EVENT_WINDOW_MS,
