@@ -9,7 +9,7 @@ import { securityReportRepository } from "./security-report.repository.js";
 const securityAuditApiKey = {
   id: "00000000-0000-0000-0000-000000000301",
   userId: "00000000-0000-0000-0000-000000000302",
-  scope: "security_audit",
+  scopes: ["security_audit"],
   user: {
     id: "00000000-0000-0000-0000-000000000302",
     role: "ADMIN",
@@ -126,7 +126,7 @@ test("live-events rejeita API key com escopo diferente de security_audit (403)",
   const app = await buildApp();
   mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
     ...securityAuditApiKey,
-    scope: "finance"
+    scopes: ["finance"]
   }));
   mock.method(adminApiKeyService, "touchLastUsed", async () => securityAuditApiKey);
   try {

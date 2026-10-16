@@ -12,7 +12,7 @@ function apiKeyFor(scope: string) {
   return {
     id: "00000000-0000-4000-8000-000000000001",
     userId: actorId,
-    scope,
+    scopes: [scope],
     user: { id: actorId, role: "ADMIN", status: "active" }
   };
 }

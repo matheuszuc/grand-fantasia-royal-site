@@ -177,7 +177,7 @@ async function creditApClient(t: TestContext, actorUserId: string) {
   const previousCode = env.ADMIN_RESET_CONFIRMATION_CODE;
   env.ADMIN_RESET_CONFIRMATION_CODE = "CONFIRMAR";
   const app = await buildApp();
-  const key = { id: randomUUID(), userId: actorUserId, scope: "game_delivery", user: { id: actorUserId, role: "ADMIN", status: "active" } };
+  const key = { id: randomUUID(), userId: actorUserId, scopes: ["game_delivery"], user: { id: actorUserId, role: "ADMIN", status: "active" } };
   t.mock.method(adminApiKeyService, "findActiveBySecret", async () => key as never);
   t.mock.method(adminApiKeyService, "touchLastUsed", async () => key as never);
   t.mock.method(gfDatabaseService, "accountExists", async () => true);

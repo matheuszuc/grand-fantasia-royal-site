@@ -7,6 +7,17 @@ import { tokenService } from "../security/token.service.js";
 // exibir um trecho nao-secreto na listagem via keyPrefix).
 const KEY_SECRET_PREFIX = "suk_";
 const KEY_PREFIX_DISPLAY_LENGTH = 12; // "suk_" + 8 chars
+export const WILDCARD_SCOPE = "*";
+
+// Uma key cobre a rota se tiver o scope exigido ou, no caso de keys antigas, "*".
+export function keyAllowsScope(scopes: readonly string[], requiredScope: string) {
+  return scopes.includes(WILDCARD_SCOPE) || scopes.includes(requiredScope);
+}
+
+// Lista sem repeticao e em ordem estavel (facilita auditoria e comparacao).
+export function normalizeScopes(scopes: readonly string[]) {
+  return [...new Set(scopes)].sort();
+}
 
 export class AdminApiKeyService {
   // Gera uma nova key: retorna o segredo em texto puro UMA UNICA VEZ (nunca persistido)
@@ -14,13 +25,17 @@ export class AdminApiKeyService {
   async createKey(input: {
     userId: string;
     label: string;
-    scope: string;
+    scopes: string[];
     createdByUserId: string;
     expiresInDays?: number;
   }) {
     // Escopo curinga nao e mais emitido: cada key nova cobre uma unica rota/ferramenta.
     // Keys "*" ja existentes continuam aceitas por requireAdminApiKey ate expirarem.
-    if (input.scope === "*") {
+    const scopes = normalizeScopes(input.scopes);
+    if (scopes.length === 0) {
+      throw new AppError(400, "BAD_REQUEST", "Informe ao menos um escopo.");
+    }
+    if (scopes.includes(WILDCARD_SCOPE)) {
       throw new AppError(400, "API_KEY_WILDCARD_SCOPE_FORBIDDEN", "Escopo \"*\" nao pode ser emitido; escolha um escopo especifico.");
     }
 
@@ -37,7 +52,7 @@ export class AdminApiKeyService {
       data: {
         userId: input.userId,
         label: input.label,
-        scope: input.scope,
+        scopes,
         keyHash: tokenService.hashToken(secret),
         keyPrefix: secret.slice(0, KEY_PREFIX_DISPLAY_LENGTH),
         createdByUserId: input.createdByUserId,
@@ -95,7 +110,7 @@ export class AdminApiKeyService {
         id: true,
         userId: true,
         label: true,
-        scope: true,
+        scopes: true,
         keyPrefix: true,
         lastUsedAt: true,
         createdAt: true,

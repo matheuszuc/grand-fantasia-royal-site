@@ -8,7 +8,7 @@ import { ordersService } from "./orders.service.js";
 const ordersReadApiKey = {
   id: "00000000-0000-0000-0000-000000000201",
   userId: "00000000-0000-0000-0000-000000000202",
-  scope: "orders_read",
+  scopes: ["orders_read"],
   user: {
     id: "00000000-0000-0000-0000-000000000202",
     role: "ADMIN",

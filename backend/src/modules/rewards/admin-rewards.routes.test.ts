@@ -9,7 +9,7 @@ import { userRewardCycleService } from "./reward-cycle.service.js";
 const rewardScaleApiKey = {
   id: "00000000-0000-0000-0000-000000000101",
   userId: "00000000-0000-0000-0000-000000000102",
-  scope: "reward_scale",
+  scopes: ["reward_scale"],
   user: {
     id: "00000000-0000-0000-0000-000000000102",
     role: "ADMIN",

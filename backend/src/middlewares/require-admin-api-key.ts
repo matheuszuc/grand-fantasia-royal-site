@@ -1,15 +1,15 @@
 import type { FastifyRequest } from "fastify";
 
-import { adminApiKeyService } from "../modules/admin/admin-api-key.service.js";
+import { adminApiKeyService, keyAllowsScope } from "../modules/admin/admin-api-key.service.js";
 import { AppError } from "../utils/safe-error.js";
 
 function getSingleHeaderValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-// preHandler factory: exige uma API key valida no header X-Admin-Api-Key, com escopo
-// compativel com a rota. Uma key com scope "*" cobre qualquer rota; caso contrario o
-// scope precisa bater exatamente com requiredScope. Anexa request.adminActor.
+// preHandler factory: exige uma API key valida no header X-Admin-Api-Key cuja lista de
+// scopes inclua requiredScope. Keys antigas com "*" ainda cobrem qualquer rota (nao e
+// mais possivel emitir novas). Anexa request.adminActor.
 export function requireAdminApiKey(requiredScope: string) {
   return async function requireAdminApiKeyHandler(request: FastifyRequest) {
     const provided = getSingleHeaderValue(request.headers["x-admin-api-key"]);
@@ -24,7 +24,7 @@ export function requireAdminApiKey(requiredScope: string) {
       throw new AppError(401, "UNAUTHORIZED", "Nao autorizado.");
     }
 
-    if (key.scope !== "*" && key.scope !== requiredScope) {
+    if (!keyAllowsScope(key.scopes, requiredScope)) {
       throw new AppError(403, "FORBIDDEN", "Escopo insuficiente para esta operacao.");
     }
 
@@ -36,7 +36,9 @@ export function requireAdminApiKey(requiredScope: string) {
       userId: key.userId,
       via: "api_key",
       apiKeyId: key.id,
-      scope: key.scope
+      // scope = o que autorizou ESTA rota; scopes = tudo que a key carrega.
+      scope: requiredScope,
+      scopes: key.scopes
     };
 
     // Observabilidade: nao bloqueia a requisicao nem falha se a escrita der erro.
