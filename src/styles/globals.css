@@ -2094,6 +2094,8 @@ button {
   }
 
   .store-order-actions button {
+    /* Em coluna, a base de 190px do desktop virava altura. */
+    flex: 0 0 auto;
     width: 100%;
   }
 
