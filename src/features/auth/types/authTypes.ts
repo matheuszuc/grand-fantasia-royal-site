@@ -24,6 +24,7 @@ export type AuthUser = {
   role: 'USER' | 'ADMIN'
   status: string
   emailVerified: boolean
+  avatarKey?: string | null
 }
 
 // Purposes supported by the reCAPTCHA e-mail fallback.

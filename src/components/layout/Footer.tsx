@@ -9,7 +9,7 @@ export default function Footer() {
       <div className="gfr-footer-inner">
         <div>
           <Link className="gfr-footer-brand" to="/"><img className="gfr-brand-logo" src={BRAND.logo} alt="" /><span>{BRAND.name}</span></Link>
-          <p>Portal oficial premium para sua jornada MMORPG.</p>
+          <p>Portal oficial para sua jornada MMORPG.</p>
         </div>
         <nav className="gfr-footer-nav" aria-label="Links institucionais">
           <Link to="/download">Download</Link>

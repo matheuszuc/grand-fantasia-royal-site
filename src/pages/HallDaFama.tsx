@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import PublicLayout from '../components/layout/PublicLayout'
 import { ContextBackLink } from '../components/navigation'
 import { useTranslation } from '../i18n'
+import PlayerAvatar from '../features/profile/components/PlayerAvatar'
 import { getMonthlyMvpRanking, type RankingEntry } from '../services/rankingApi'
 
 export default function HallDaFama() {
@@ -40,20 +41,17 @@ export default function HallDaFama() {
   }, [debouncedSearch])
 
   const tr = t.hallOfFame
-  const royalEntries = Array.from({ length: 10 }, (_, index) => ({
-    position: index + 1,
-    entry: entries.find((entry) => entry.position === index + 1),
-  }))
-  const ascensionEntries = Array.from({ length: 10 }, (_, index) => ({
-    position: index + 11,
-    entry: entries.find((entry) => entry.position === index + 11),
+  const podiumEntries = [2, 1, 3].map((position) => ({ position, entry: entries.find((entry) => entry.position === position) }))
+  const ascensionEntries = Array.from({ length: 9 }, (_, index) => ({
+    position: index + 4,
+    entry: entries.find((entry) => entry.position === index + 4),
   }))
 
   const renderRankingRow = (position: number, entry: RankingEntry | undefined, variant: 'royal' | 'ascension') => (
     <article key={position} className={`hall-ranking-row hall-ranking-row-${variant}${entry ? '' : ' is-vacant'}`}>
       <span className="hall-ranking-position">#{position}</span>
       {entry ? <>
-        <div className="hall-ranking-player"><strong>{entry.playerName}</strong><span>{entry.className}</span></div>
+        <div className="hall-ranking-player"><PlayerAvatar avatarKey={entry.avatarKey} name={entry.playerName} size="sm" /><div><strong>{entry.playerName}</strong><span>{entry.className}</span></div></div>
         <dl className="hall-ranking-stats">
           <div><dt>{tr.colPoints}</dt><dd>{formatAmount(entry.points)}</dd></div>
           <div><dt>{tr.mvpLabel}</dt><dd>{formatAmount(entry.mvpCount)}</dd></div>
@@ -93,18 +91,32 @@ export default function HallDaFama() {
             <p className="hall-status">{tr.loading}</p>
           ) : (
             <div className="hall-rankings">
-              <section className="hall-ranking-section hall-ranking-royal" aria-labelledby="ranking-royal-title">
-                <header className="hall-ranking-header">
-                  <img className="hall-ranking-royal-emblem" src="/images/rank-royal.png" alt="Ranking Royal" width={72} height={72} />
-                  <div><p className="hall-ranking-kicker">Top 10</p><h2 id="ranking-royal-title">{tr.royalTitle}</h2><p>{tr.royalSubtitle}</p></div>
-                </header>
-                <div className="hall-ranking-list">{royalEntries.map(({ position, entry }) => renderRankingRow(position, entry, 'royal'))}</div>
+              <header className="hall-royal-header">
+                <h2 id="ranking-royal-title">{tr.royalTitle}</h2>
+                <p>{tr.royalSubtitle}</p>
+              </header>
+              <section className="hall-podium" aria-labelledby="ranking-royal-title">
+                {podiumEntries.map(({ position, entry }) => (
+                  <article className={`hall-podium-card hall-podium-${position}${entry ? '' : ' is-vacant'}`} key={position}>
+                    {position === 1 && <span className="hall-podium-crown" aria-hidden="true">♛</span>}
+                    <PlayerAvatar avatarKey={entry?.avatarKey} name={entry?.playerName ?? '?'} size={position === 1 ? 'xl' : 'lg'} />
+                    <strong>{position}º · {entry?.playerName ?? tr.vacantPosition}</strong>
+                    {entry && <>
+                      <span>{entry.className}</span>
+                      <dl>
+                        <div><dt>{tr.colPoints}</dt><dd>{formatAmount(entry.points)}</dd></div>
+                        <div><dt>{tr.colWins}</dt><dd>{formatAmount(entry.winCount)}</dd></div>
+                        <div><dt>{tr.mvpLabel}</dt><dd>{formatAmount(entry.mvpCount)}</dd></div>
+                      </dl>
+                    </>}
+                  </article>
+                ))}
               </section>
 
               <section className="hall-ranking-section hall-ranking-ascension" aria-labelledby="ranking-ascension-title">
                 <header className="hall-ranking-header">
                   <span className="hall-ranking-crown hall-ranking-ascent" aria-hidden="true">↑</span>
-                  <div><p className="hall-ranking-kicker">11–20</p><h2 id="ranking-ascension-title">{tr.ascensionTitle}</h2><p>{tr.ascensionSubtitle}</p></div>
+                  <div><p className="hall-ranking-kicker">4–12</p><h2 id="ranking-ascension-title">{tr.ascensionTitle}</h2><p>{tr.ascensionSubtitle}</p></div>
                 </header>
                 <div className="hall-ranking-list">{ascensionEntries.map(({ position, entry }) => renderRankingRow(position, entry, 'ascension'))}</div>
               </section>

@@ -4,6 +4,9 @@ import LanguageSwitcher from '../components/LanguageSwitcher'
 import { RoyalIcon, type RoyalIconName } from '../components/icons'
 import { RoyalButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
+import AvatarPicker from '../features/profile/components/AvatarPicker'
+import CharactersSection from '../features/profile/components/CharactersSection'
+import PlayerAvatar from '../features/profile/components/PlayerAvatar'
 import EmailVerificationCard from '../features/user-panel/components/EmailVerificationCard'
 import { getUserPanelData } from '../features/user-panel/services/userPanelService'
 import type { UserPanelData } from '../features/user-panel/types/userPanelTypes'
@@ -95,7 +98,8 @@ function QuickAction({
 }
 
 export default function UserDashboard() {
-  const { setUser } = useAuth()
+  const { setUser, user } = useAuth()
+  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false)
   const { formatAmount, t } = useTranslation()
   const navigate = useNavigate()
   const [panelData, setPanelData] = useState<UserPanelData | null>(null)
@@ -110,14 +114,15 @@ export default function UserDashboard() {
       const data = await getUserPanelData()
 
       setPanelData(data)
-      setUser({
+      setUser((current) => ({
         id: data.user.id,
         name: data.user.name,
         email: data.user.email,
         role: data.user.role,
         status: data.user.status,
         emailVerified: data.user.emailVerified,
-      })
+        avatarKey: current?.avatarKey ?? null,
+      }))
     } catch (error) {
       setPanelData(null)
 
@@ -146,14 +151,15 @@ export default function UserDashboard() {
         if (!isMounted) return
 
         setPanelData(data)
-        setUser({
+        setUser((current) => ({
           id: data.user.id,
           name: data.user.name,
           email: data.user.email,
           role: data.user.role,
           status: data.user.status,
           emailVerified: data.user.emailVerified,
-        })
+          avatarKey: current?.avatarKey ?? null,
+        }))
       } catch (error) {
         if (!isMounted) return
 
@@ -188,14 +194,15 @@ export default function UserDashboard() {
         if (!isMounted) return
 
         setPanelData(data)
-        setUser({
+        setUser((current) => ({
           id: data.user.id,
           name: data.user.name,
           email: data.user.email,
           role: data.user.role,
           status: data.user.status,
           emailVerified: data.user.emailVerified,
-        })
+          avatarKey: current?.avatarKey ?? null,
+        }))
       } catch {
         // O carregamento manual seguinte mostra qualquer erro persistente.
       }
@@ -233,6 +240,20 @@ export default function UserDashboard() {
             <LanguageSwitcher className={styles.languageSwitcher} />
           </div>
 
+          <section className={styles.heroBanner} aria-labelledby="dashboard-hello">
+            <button className={styles.heroAvatar} onClick={() => setIsAvatarPickerOpen(true)} title="Trocar avatar" type="button">
+              <PlayerAvatar avatarKey={user?.avatarKey} name={panelData.user.name} size="xl" />
+              <span aria-hidden="true">✎</span>
+            </button>
+            <div>
+              <p className={styles.kicker}>{t.panel.dashboard.title}</p>
+              <h2 id="dashboard-hello">Olá, <span>{panelData.user.name}</span></h2>
+              <p className={styles.heroHint}>{accountStatusHint(panelData, t.panel.dashboard)}</p>
+            </div>
+            {panelData.features.shopEnabled && <Link className={styles.heroCta} to="/painel/loja">{t.panel.nav.store}</Link>}
+          </section>
+          <AvatarPicker onClose={() => setIsAvatarPickerOpen(false)} open={isAvatarPickerOpen} />
+
           {!panelData.user.emailVerified && <EmailVerificationCard user={panelData.user} />}
 
           <section className={styles.summaryGrid} aria-label={t.panel.dashboard.account}>
@@ -258,6 +279,8 @@ export default function UserDashboard() {
               />
             )}
           </section>
+
+          <CharactersSection avatarKey={user?.avatarKey} />
 
           {panelData.features.rewardsEnabled && (
             <section className={styles.scaleCard} aria-labelledby="scale-card-title">

@@ -4,7 +4,7 @@
   align-items: center;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  background: rgba(5, 7, 16, 0.36);
+  background: rgba(12, 4, 13, 0.36);
   color: var(--parchment-dim);
   font-family: Cinzel, Georgia, serif;
   font-size: 12px;
@@ -17,6 +17,6 @@
 
 .link:hover {
   border-color: var(--gold);
-  background: rgba(201, 162, 39, 0.1);
+  background: rgba(243, 193, 75, 0.1);
   color: var(--gold-bright);
 }

@@ -158,6 +158,7 @@ export default function Register() {
 
   return (
     <AuthLayout
+      art="register"
       eyebrow="Nova conta"
       title="Uma nova jornada começa aqui."
       subtitle="Crie sua conta e faça parte do reino."

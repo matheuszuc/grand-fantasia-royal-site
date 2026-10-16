@@ -1,18 +1,21 @@
 :root {
   /* --- GF Royal palette (canonical, prototype names) --- */
-  --midnight: #0a0e1f;
-  --midnight-2: #0f1530;
-  --panel: #131a3a;
-  --panel-2: #182050;
-  --gold: #c9a227;
-  --gold-bright: #f0d264;
-  --gold-dim: #8a742c;
-  --crystal: #6fd6e8;
-  --crystal-dim: #3d7a8a;
-  --parchment: #ede3cb;
-  --parchment-dim: #a89f88;
-  --ink: #050710;
-  --hairline: rgba(201, 162, 39, 0.28);
+  --midnight: #0b0610;
+  --midnight-2: #140a16;
+  --panel: #1b0f1c;
+  --panel-2: #24131f;
+  --gold: #f3c14b;
+  --gold-bright: #ffe39a;
+  --gold-dim: #a8741c;
+  --crystal: #7fe3ff;
+  --crystal-dim: #3aa6d6;
+  --parchment: #fff6e6;
+  --parchment-dim: #c9b7a8;
+  --ink: #07030a;
+  --crimson: #b3122e;
+  --crimson-bright: #e2304f;
+  --magenta: #e0388f;
+  --hairline: rgba(243, 193, 75, 0.28);
 
   /* --- Legacy --gfr-* tokens remapped onto the Royal palette so existing
      components (royal.* Tailwind classes) inherit the new look. --- */
@@ -37,7 +40,7 @@
 
   /* --- Typography --- */
   --gfr-font-display: 'Cinzel', Georgia, serif;
-  --gfr-font-body: 'Spectral', Georgia, serif;
+  --gfr-font-body: 'Inter', system-ui, sans-serif;
   --gfr-font-decorative: 'Cinzel Decorative', 'Cinzel', serif;
   --gfr-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -45,8 +48,8 @@
   --gfr-radius-md: .5rem;
   --gfr-radius-lg: .625rem;
   --gfr-shadow-panel: 0 18px 50px rgba(0, 0, 0, .38);
-  --gfr-shadow-gold: 0 0 28px rgba(201, 162, 39, .22);
-  --gfr-shadow-crystal: 0 0 32px rgba(111, 214, 232, .2);
+  --gfr-shadow-gold: 0 0 28px rgba(243, 193, 75, .22);
+  --gfr-shadow-crystal: 0 0 32px rgba(127, 227, 255, .2);
   --gfr-gradient-page: linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 100%);
   --gfr-gradient-panel: linear-gradient(160deg, var(--panel-2), var(--panel));
   --gfr-gradient-gold: linear-gradient(160deg, var(--gold-bright), var(--gold) 70%);

@@ -44,6 +44,9 @@ function resolveBuildVersion() {
 
 export default defineConfig({
   plugins: [react(), iconsNotFoundPlugin()],
+  // Evita que o scanner de deps varra os index.html de .worktrees/ e design-preview/.
+  optimizeDeps: { entries: ['index.html'] },
+  server: { watch: { ignored: ['**/.worktrees/**', '**/design-preview/**'] } },
   define: {
     __BUILD_VERSION__: JSON.stringify(resolveBuildVersion() ?? null),
   },

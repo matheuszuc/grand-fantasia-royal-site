@@ -204,7 +204,8 @@ function getSafeUser(user: User): AuthenticatedUser {
     email: user.email,
     role: user.role,
     status: user.status,
-    emailVerified: Boolean(user.emailVerifiedAt)
+    emailVerified: Boolean(user.emailVerifiedAt),
+    avatarKey: user.avatarKey ?? null
   };
 }
 

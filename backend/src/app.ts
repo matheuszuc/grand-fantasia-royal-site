@@ -1,3 +1,4 @@
+import { profileRoutes } from "./modules/profile/profile.routes.js";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -134,6 +135,7 @@ export async function buildApp() {
     prefix: "/api/ranking"
   });
   await app.register(alchemyRoutes, { prefix: "/api/alchemy" });
+  await app.register(profileRoutes, { prefix: "/api/profile" });
   await app.register(codexRoutes, {
     prefix: "/api/codex"
   });
