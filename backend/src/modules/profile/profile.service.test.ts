@@ -28,11 +28,13 @@ test("personagens: ordena por nivel, traduz a classe e sobrevive ao banco fora d
   const findMany = mock.method(profileService, "findLinkedLogins", async () => ["conta1"]);
   const query = mock.method(gfDatabaseService, "getCharacterProfilesByAccountLogins", async () => [
     { id: 1, name: "Baixo", level: 40, classId: 7 },
-    { id: 2, name: "Alto", level: 70, classId: null }
+    { id: 2, name: "Alto", level: 70, classId: null },
+    { id: 3, name: "Misterio", level: 10, classId: 999 }
   ]);
   try {
     const result = await profileService.getCharacters("user-1");
-    assert.deepEqual(result.characters.map((c) => c.name), ["Alto", "Baixo"]);
+    assert.deepEqual(result.characters.map((c) => c.name), ["Alto", "Baixo", "Misterio"]);
+    assert.equal(result.characters[2]?.className, null);
     assert.equal(result.characters[1]?.className, "Ranger");
     assert.equal(result.characters[0]?.className, null);
 
