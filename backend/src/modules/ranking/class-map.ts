@@ -70,3 +70,8 @@ const UNKNOWN_CLASS_NAME = "Desconhecido";
 export function getClassName(playerClass: number) {
   return CLASS_NAMES_BY_ID[playerClass] ?? UNKNOWN_CLASS_NAME;
 }
+
+// Nome da classe ou null quando o id e nulo/desconhecido (o painel mostra "Classe nao informada").
+export function findClassName(classId: number | null): string | null {
+  return classId === null ? null : CLASS_NAMES_BY_ID[classId] ?? null;
+}
