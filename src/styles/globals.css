@@ -1,6 +1,162 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+  Tailwind 4 coloca preflight e utilities em cascade layers, e qualquer CSS sem
+  layer (globals, royal.css, CSS modules) passaria a vencer as utilities mesmo
+  com especificidade menor. Para manter o comportamento do Tailwind 3, preflight
+  e utilities entram sem layer, na mesma ordem de antes: theme/tokens/animations
+  (main.tsx) -> preflight -> utilities -> resto deste arquivo -> royal.css.
+*/
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css';
+@import './tailwind-v3-compat.css';
+@import 'tailwindcss/utilities.css';
+
+/* inline: as utilities usam os valores direto, sem depender de --font-* e afins
+   que o theme.css tambem define no :root. */
+@theme inline {
+  /* fontes padrao do preflight (html e code/pre), como no Tailwind 3 */
+  --default-font-family: var(--gfr-font-body);
+  --default-mono-font-family: var(--gfr-font-mono);
+
+  --color-royal-ink: var(--gfr-color-ink);
+  --color-royal-navy: var(--gfr-color-navy-900);
+  --color-royal-panel: var(--gfr-color-navy-800);
+  --color-royal-blue: var(--gfr-color-royal-500);
+  --color-royal-crystal: var(--gfr-color-crystal-500);
+  --color-royal-gold: var(--gfr-color-gold-500);
+  --color-royal-bronze: var(--gfr-color-bronze-500);
+  --color-royal-silver: var(--gfr-color-silver-300);
+  --color-royal-white: var(--gfr-color-white-soft);
+  --color-royal-muted: var(--gfr-color-text-muted);
+
+  --color-midnight-2: var(--midnight-2);
+  --color-midnight: var(--midnight);
+
+  --color-panel-2: var(--panel-2);
+  --color-panel: var(--panel);
+
+  --color-gold: var(--gold);
+  --color-gold-bright: var(--gold-bright);
+  --color-gold-dim: var(--gold-dim);
+
+  --color-crystal: var(--crystal);
+  --color-crystal-dim: var(--crystal-dim);
+
+  --color-parchment: var(--parchment);
+  --color-parchment-dim: var(--parchment-dim);
+
+  --color-ink: var(--ink);
+  --color-hairline: var(--hairline);
+
+  --border-color-hairline: var(--hairline);
+
+  --font-display: var(--gfr-font-display);
+  --font-sans: var(--gfr-font-body);
+  --font-decorative: var(--gfr-font-decorative);
+  --font-mono: var(--gfr-font-mono);
+  /* valor padrao do v3; sem inline, font-serif pegaria o --font-serif do theme.css */
+  --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+
+  --radius-royal: var(--gfr-radius-md);
+
+  --shadow-royal: var(--gfr-shadow-panel);
+  --shadow-gold: var(--gfr-shadow-gold);
+  --shadow-crystal: var(--gfr-shadow-crystal);
+
+  --breakpoint-mobile: 420px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-laptop: 1024px;
+  --breakpoint-desktop: 1280px;
+}
+
+@theme {
+  /* line-height fixo dos text-* do Tailwind 3 (o v4 usa razao, que muda quando o font-size e sobrescrito) */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+  /* Paleta padrao com os valores hex do Tailwind 3 (v4 usa oklch, que muda levemente o tom). */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-gray-950: #030712;
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+  --color-red-950: #450a0a;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+  --color-amber-700: #b45309;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
+  --color-amber-950: #451a03;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+  --color-emerald-950: #022c22;
+  --color-cyan-50: #ecfeff;
+  --color-cyan-100: #cffafe;
+  --color-cyan-200: #a5f3fc;
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-cyan-500: #06b6d4;
+  --color-cyan-600: #0891b2;
+  --color-cyan-700: #0e7490;
+  --color-cyan-800: #155e75;
+  --color-cyan-900: #164e63;
+  --color-cyan-950: #083344;
+  --color-sky-50: #f0f9ff;
+  --color-sky-100: #e0f2fe;
+  --color-sky-200: #bae6fd;
+  --color-sky-300: #7dd3fc;
+  --color-sky-400: #38bdf8;
+  --color-sky-500: #0ea5e9;
+  --color-sky-600: #0284c7;
+  --color-sky-700: #0369a1;
+  --color-sky-800: #075985;
+  --color-sky-900: #0c4a6e;
+  --color-sky-950: #082f49;
+}
 
 * {
   box-sizing: border-box;

@@ -11,10 +11,10 @@ import {
 
 const statusClasses: Record<RewardTierStatus, string> = {
   locked: 'reward-status-badge--locked',
-  eligible: 'border-cyan-200/45 bg-cyan-200/12 text-cyan-50',
-  claimed: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
-  delivery_pending: 'border-amber-200/45 bg-amber-200/12 text-amber-50',
-  delivered: 'border-emerald-200/45 bg-emerald-200/12 text-emerald-50',
+  eligible: 'border-cyan-200/45 text-cyan-50',
+  claimed: 'border-emerald-200/45 text-emerald-50',
+  delivery_pending: 'border-amber-200/45 text-amber-50',
+  delivered: 'border-emerald-200/45 text-emerald-50',
 }
 
 const rankCrystalImages = [

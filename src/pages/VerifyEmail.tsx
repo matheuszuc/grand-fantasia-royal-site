@@ -194,7 +194,7 @@ export default function VerifyEmail() {
                   </label>
                   <input
                     autoComplete="one-time-code"
-                    className="min-h-12 w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-center text-lg font-black tracking-[0.24em] text-white outline-none transition placeholder:text-white/35 focus:border-cyan-200"
+                    className="min-h-12 w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-center text-lg font-black tracking-[0.24em] text-white outline-2 outline-offset-2 outline-transparent transition placeholder:text-white/35 focus:border-cyan-200"
                     disabled={!email || isConfirmingCode}
                     id="verification-code"
                     inputMode="numeric"

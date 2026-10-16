@@ -7,9 +7,9 @@ type AlertProps = {
 }
 
 const tones = {
-  info: 'border-cyan-200/40 bg-cyan-200/12 text-cyan-50',
-  success: 'border-emerald-200/40 bg-emerald-200/12 text-emerald-50',
-  error: 'border-red-200/40 bg-red-200/12 text-red-50',
+  info: 'border-cyan-200/40 text-cyan-50',
+  success: 'border-emerald-200/40 text-emerald-50',
+  error: 'border-red-200/40 text-red-50',
 }
 
 export default function Alert({ children, tone = 'info' }: AlertProps) {

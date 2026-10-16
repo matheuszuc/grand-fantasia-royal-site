@@ -41,7 +41,7 @@ const WikiRoyal = lazy(() => import('../pages/WikiRoyal'))
 const WikiRoyalItem = lazy(() => import('../pages/WikiRoyalItem'))
 
 function RouteFallback() {
-  return <div className="grid min-h-screen place-items-center bg-[var(--gfr-gradient-page)] text-[var(--gfr-color-white-soft)]"><Loading /></div>
+  return <div className="grid min-h-screen place-items-center bg-(--gfr-gradient-page) text-(--gfr-color-white-soft)"><Loading /></div>
 }
 
 export default function AppRoutes() {

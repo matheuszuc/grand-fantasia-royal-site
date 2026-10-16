@@ -136,7 +136,7 @@ export default function AdminManualRewardPurchase() {
     finishOperation(); setResult(null); setError('')
   }
 
-  const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-none transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
+  const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-2 outline-offset-2 outline-transparent transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
 
   return <div className="relative min-h-screen overflow-hidden bg-[#160919] px-4 pb-16 text-slate-100 sm:px-6">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(35,58,88,0.38),transparent_55%)]" />
@@ -146,7 +146,7 @@ export default function AdminManualRewardPurchase() {
           <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/10 font-serif text-xl font-bold text-amber-300">R</span>
           <span className="text-sm font-semibold tracking-wide text-slate-200 sm:text-base">Grand Fantasia <span className="text-amber-300">Royal</span></span>
         </div>
-        <button className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={async () => { await logout(); navigate('/login', { replace: true }) }} type="button">Sair</button>
+        <button className="rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-400" onClick={async () => { await logout(); navigate('/login', { replace: true }) }} type="button">Sair</button>
       </header>
 
       <main className="mx-auto max-w-2xl pt-12 sm:pt-16">
@@ -165,7 +165,7 @@ export default function AdminManualRewardPurchase() {
             <label className="block text-sm font-medium text-slate-200" htmlFor="player-search">E-mail ou login exato do jogo</label>
             <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end">
               <input id="player-search" className={`${fieldClass} min-w-0 flex-1`} minLength={3} onChange={e => setSearch(e.target.value)} required value={search} />
-              <button className="min-h-13 rounded-xl bg-amber-400 px-7 py-3.5 font-semibold text-[#27102c] shadow-[0_6px_24px_-10px_rgba(251,191,36,0.8)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">Buscar</button>
+              <button className="min-h-13 rounded-xl bg-amber-400 px-7 py-3.5 font-semibold text-[#27102c] shadow-[0_6px_24px_-10px_rgba(251,191,36,0.8)] transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">Buscar</button>
             </div>
           </form>
 
@@ -187,7 +187,7 @@ export default function AdminManualRewardPurchase() {
               </div>
               <label className="block text-sm font-medium text-slate-200">Confirme digitando o login<input className={fieldClass} onChange={e => setConfirmationText(e.target.value)} required value={confirmationText} /></label>
               <label className="block text-sm font-medium text-slate-200">Código de confirmação<input autoComplete="off" className={fieldClass} maxLength={200} onChange={e => setConfirmationCode(e.target.value)} required type="password" value={confirmationCode} /></label>
-              <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
+              <button className="w-full rounded-xl bg-amber-400 px-5 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#230f27] disabled:cursor-not-allowed disabled:opacity-60" disabled={busy} type="submit">{busy ? 'Processando...' : 'CREDITAR ROYAL COIN + ESCALA'}</button>
               {operationOpen && <div className="flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
                 <p>Operação em andamento sem entrega confirmada. Reenviar repete a MESMA operação e nunca credita duas vezes.</p>
                 <button className="shrink-0 rounded-lg border border-amber-300/50 px-4 py-2 font-semibold text-amber-200 hover:bg-amber-400/10 disabled:opacity-60" disabled={busy} onClick={startNewOperation} type="button">Nova recarga</button>
@@ -206,8 +206,8 @@ export default function AdminManualRewardPurchase() {
       <section className="space-y-4 rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-lg sm:p-8">
         <h2 className="text-lg font-semibold">Auditoria de Recargas</h2>
         <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setAuditPage(1); setAuditQuery(auditSearch.trim()) }}>
-          <input aria-label="Buscar login ou e-mail" className="min-w-0 flex-1 rounded bg-slate-800 p-3" onChange={event => setAuditSearch(event.target.value)} placeholder="Login ou e-mail" value={auditSearch} />
-          <button className="rounded bg-amber-500 px-4 font-semibold text-slate-950">Buscar</button>
+          <input aria-label="Buscar login ou e-mail" className="min-w-0 flex-1 rounded-sm bg-slate-800 p-3" onChange={event => setAuditSearch(event.target.value)} placeholder="Login ou e-mail" value={auditSearch} />
+          <button className="rounded-sm bg-amber-500 px-4 font-semibold text-slate-950">Buscar</button>
         </form>
         {auditError && <p role="alert">{auditError}</p>}
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Data/Hora</th><th>Conta</th><th>RC adicionado</th><th>Status</th><th>Ação</th></tr></thead><tbody>
@@ -229,8 +229,8 @@ export default function AdminManualRewardPurchase() {
           <p>RC após entrega: {selectedAudit.rcAfter === null ? 'aguardando confirmação' : `${points(selectedAudit.rcAfter)} RC`}</p>
           <p>Referência externa: {selectedAudit.externalReference}</p><p>Realizado por: {selectedAudit.performedBy}</p>
           <p>Status: {statusLabel[selectedAudit.status] ?? selectedAudit.status}</p>
-          {selectedAudit.status === 'unknown_external_outcome' && <p className="rounded bg-red-900 p-3">Resultado externo requer verificação. Não utilize este registro como confirmação de saldo até a reconciliação.</p>}
-          <button className="rounded bg-amber-500 px-4 py-2 text-slate-950" onClick={() => setSelectedAudit(null)}>Fechar</button>
+          {selectedAudit.status === 'unknown_external_outcome' && <p className="rounded-sm bg-red-900 p-3">Resultado externo requer verificação. Não utilize este registro como confirmação de saldo até a reconciliação.</p>}
+          <button className="rounded-sm bg-amber-500 px-4 py-2 text-slate-950" onClick={() => setSelectedAudit(null)}>Fechar</button>
         </section>
       </div>}
         </div>

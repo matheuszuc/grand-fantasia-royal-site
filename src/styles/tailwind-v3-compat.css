@@ -1,0 +1,47 @@
+/*
+  Padroes do preflight do Tailwind 3 que mudaram no v4. Importado em globals.css
+  logo depois do preflight e antes das utilities, como era no v3.
+*/
+
+/* v4 usa currentcolor como cor de borda padrao; v3 usava gray-200. */
+*,
+::after,
+::before,
+::backdrop,
+::file-selector-button {
+  border-color: var(--color-gray-200, currentcolor);
+}
+
+input::placeholder,
+textarea::placeholder {
+  opacity: 1;
+  color: var(--color-gray-400);
+}
+
+[type='search'] {
+  -webkit-appearance: textfield;
+  outline-offset: -2px;
+}
+
+button,
+[role='button'] {
+  cursor: pointer;
+}
+
+:disabled {
+  cursor: default;
+}
+
+/* v4 zera fundo e raio dos controles de formulario; v3 deixava o padrao do navegador. */
+input,
+optgroup,
+select,
+textarea {
+  background-color: revert;
+  border-radius: revert;
+}
+
+button,
+::file-selector-button {
+  border-radius: revert;
+}
