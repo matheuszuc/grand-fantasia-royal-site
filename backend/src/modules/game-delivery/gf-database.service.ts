@@ -73,15 +73,6 @@ export type GameCharacterProfileRow = {
   classId: number | null;
 };
 
-function pickNumber(row: Record<string, unknown>, keys: string[]): number | null {
-  for (const key of keys) {
-    const value = row[key];
-    const parsed = typeof value === "string" ? Number(value) : value;
-    if (typeof parsed === "number" && Number.isFinite(parsed)) return parsed;
-  }
-  return null;
-}
-
 export type GameCharacterIdRow = {
   id: number;
   account_name: string;
@@ -220,19 +211,16 @@ export class GfDatabaseService {
   }
 
   // Personagens ativos das contas do jogo vinculadas a um usuario do site, para o
-  // painel do jogador. Somente SELECT. A linha vem como jsonb para tolerar diferencas
-  // de nome de coluna entre versoes do gf_gs (level/lv, class/job); o servico escolhe
-  // apenas os campos publicos (nome, nivel, classe) e descarta o resto.
+  // painel do jogador. Somente SELECT; deletados (deleted_time <> 0) ficam de fora.
   async getCharacterProfilesByAccountLogins(logins: string[]): Promise<GameCharacterProfileRow[]> {
     if (logins.length === 0) return [];
-    const result = await this.getStatsPool().query<{ id: number; given_name: string; row: Record<string, unknown>; arena_class: number | null }>(
+    const result = await this.getStatsPool().query<{ id: number; given_name: string; level: number | null; class_id: number | null }>(
       `
-        SELECT pc.id, pc.given_name, to_jsonb(pc) AS row, bc.player_class AS arena_class
-        FROM player_characters pc
-        LEFT JOIN battlefield_career bc ON bc.player_name = pc.given_name
-        WHERE pc.deleted_time = 0
-          AND pc.account_name = ANY($1::text[])
-        ORDER BY pc.id ASC
+        SELECT id, given_name, level, class_id
+        FROM player_characters
+        WHERE deleted_time = 0
+          AND account_name = ANY($1::text[])
+        ORDER BY level DESC NULLS LAST, id ASC
         LIMIT 30
       `,
       [logins]
@@ -240,8 +228,8 @@ export class GfDatabaseService {
     return result.rows.map((row) => ({
       id: Number(row.id),
       name: row.given_name,
-      level: pickNumber(row.row, ["level", "lv", "player_level", "char_level"]),
-      classId: pickNumber(row.row, ["player_class", "class", "job", "class_id", "job_id"]) ?? (row.arena_class === null ? null : Number(row.arena_class))
+      level: row.level === null ? null : Number(row.level),
+      classId: row.class_id === null ? null : Number(row.class_id)
     }));
   }
 
@@ -250,7 +238,7 @@ export class GfDatabaseService {
   async getAccountNamesByCharacterIds(ids: number[]): Promise<Map<number, string>> {
     if (ids.length === 0) return new Map();
     const result = await this.getStatsPool().query<{ id: number; account_name: string }>(
-      "SELECT id, account_name FROM player_characters WHERE id = ANY($1::int4[])",
+      "SELECT id, account_name FROM player_characters WHERE deleted_time = 0 AND id = ANY($1::int4[])",
       [ids]
     );
     return new Map(result.rows.map((row) => [Number(row.id), row.account_name]));

@@ -1,6 +1,6 @@
 import { prisma } from "../../database/prisma.js";
 import { gfDatabaseService } from "../game-delivery/gf-database.service.js";
-import { getClassName } from "../ranking/class-map.js";
+import { findClassName } from "../ranking/class-map.js";
 import { isProfileAvatarKey, type ProfileAvatarKey } from "./profile.avatars.js";
 
 export type ProfileCharacter = {
@@ -37,7 +37,7 @@ export class ProfileService {
             id: row.id,
             name: row.name,
             level: row.level,
-            className: row.classId === null ? null : getClassName(row.classId)
+            className: findClassName(row.classId)
           }))
           .sort((a, b) => (b.level ?? 0) - (a.level ?? 0))
       };
