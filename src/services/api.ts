@@ -92,7 +92,12 @@ export class ApiError extends Error {
 }
 
 export function getApiBaseUrl() {
-  return (import.meta.env.VITE_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '')
+  const baseUrl = (import.meta.env.VITE_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '')
+  // Trava de seguranca: em dev nunca falar com a API de producao (ver .env.development).
+  if (import.meta.env.DEV && /^https?:\/\/([^/]*\.)?gfroyal\.com(\/|:|$)/i.test(baseUrl)) {
+    throw new Error('API de producao bloqueada em modo de desenvolvimento. Ajuste VITE_API_URL em .env.development.')
+  }
+  return baseUrl
 }
 
 function getSafeMessage(errorPayload: BackendErrorPayload | undefined, status: number) {
