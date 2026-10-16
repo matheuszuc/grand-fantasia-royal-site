@@ -486,14 +486,22 @@ export const adminUnlinkDiscordBodySchema = z
   .strict();
 
 // Criacao de API key. Emitida por um admin da allowlist para um userId (dono da key).
+// "*" ainda e aceito pelo parser so para que o servico responda com o erro explicito
+// API_KEY_WILDCARD_SCOPE_FORBIDDEN. `scope` (um so) continua aceito por compatibilidade
+// com clientes antigos; envie `scopes` OU `scope`, nunca os dois.
 export const createApiKeyBodySchema = z
   .object({
     userId: z.string().uuid(),
     label: z.string().trim().min(1).max(120),
-    scope: adminApiKeyScopeSchema,
+    scopes: z.array(adminApiKeyScopeSchema).min(1).max(adminApiKeyScopeSchema.options.length).optional(),
+    scope: adminApiKeyScopeSchema.optional(),
     expiresInDays: z.number().int().min(1).max(365).optional()
   })
-  .strict();
+  .strict()
+  .refine((body) => (body.scopes === undefined) !== (body.scope === undefined), {
+    message: "Informe scopes (lista) ou scope, exatamente um dos dois."
+  })
+  .transform(({ scope, scopes, ...rest }) => ({ ...rest, scopes: scopes ?? [scope!] }));
 
 export const apiKeyIdParamsSchema = z.object({
   id: z.string().uuid()

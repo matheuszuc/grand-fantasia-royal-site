@@ -11,7 +11,7 @@ function apiKeyFor(scope: string) {
   return {
     id: "00000000-0000-0000-0000-000000000201",
     userId: "00000000-0000-0000-0000-000000000202",
-    scope,
+    scopes: [scope],
     user: {
       id: "00000000-0000-0000-0000-000000000202",
       role: "ADMIN",

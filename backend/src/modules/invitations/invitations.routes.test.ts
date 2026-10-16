@@ -8,7 +8,7 @@ import { invitationsService } from "./invitations.service.js";
 const adminKey = {
   id: "00000000-0000-0000-0000-000000000501",
   userId: "00000000-0000-0000-0000-000000000502",
-  scope: "invitations_read",
+  scopes: ["invitations_read"],
   user: { id: "00000000-0000-0000-0000-000000000502", role: "ADMIN", status: "active" }
 };
 

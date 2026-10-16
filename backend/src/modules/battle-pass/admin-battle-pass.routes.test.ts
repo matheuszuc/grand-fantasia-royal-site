@@ -11,7 +11,7 @@ import { resetRateLimitsForTests } from "../security/rate-limit.js";
 const wrongScopeApiKey = {
   id: "00000000-0000-0000-0000-000000000001",
   userId: "00000000-0000-0000-0000-000000000002",
-  scope: "reward_scale",
+  scopes: ["reward_scale"],
   user: {
     id: "00000000-0000-0000-0000-000000000002",
     role: "ADMIN",
@@ -22,7 +22,7 @@ const wrongScopeApiKey = {
 const battlePassApiKey = {
   id: "00000000-0000-0000-0000-000000000011",
   userId: "00000000-0000-0000-0000-000000000012",
-  scope: "battle_pass",
+  scopes: ["battle_pass"],
   user: {
     id: "00000000-0000-0000-0000-000000000012",
     role: "ADMIN",

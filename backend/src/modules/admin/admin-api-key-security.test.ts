@@ -13,7 +13,7 @@ test("API key de ADMIN suspenso ou excluido e rejeitada a cada uso", async () =>
     mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
       id: `key-${status}`,
       userId: `user-${status}`,
-      scope: "orders_read",
+      scopes: ["orders_read"],
       user: { id: `user-${status}`, role: "ADMIN", status }
     }));
 
@@ -45,7 +45,7 @@ test("emissao rejeita ADMIN que nao esteja ativo", async () => {
     await assert.rejects(() => adminApiKeyService.createKey({
       userId: "00000000-0000-0000-0000-000000000001",
       label: "nao emitir",
-      scope: "orders_read",
+      scopes: ["orders_read"],
       createdByUserId: "00000000-0000-0000-0000-000000000002"
     }));
     assert.equal(createCalls, 0);
@@ -78,13 +78,13 @@ test("emissao de key com escopo \"*\" e recusada; escopo especifico sai sempre c
   const input = { userId: "00000000-0000-0000-0000-000000000001", label: "l", createdByUserId: "00000000-0000-0000-0000-000000000002" };
 
   await assert.rejects(
-    () => adminApiKeyService.createKey({ ...input, scope: "*" }),
+    () => adminApiKeyService.createKey({ ...input, scopes: ["*"] }),
     (error: unknown) => (error as { code?: string }).code === "API_KEY_WILDCARD_SCOPE_FORBIDDEN"
   );
   assert.equal(created.length, 0);
 
   const before = Date.now();
-  await adminApiKeyService.createKey({ ...input, scope: "orders_read" });
+  await adminApiKeyService.createKey({ ...input, scopes: ["orders_read"] });
   const expiresAt = created[0]?.expiresAt;
   assert.ok(expiresAt instanceof Date);
   const days = (expiresAt.getTime() - before) / 86_400_000;
@@ -93,11 +93,86 @@ test("emissao de key com escopo \"*\" e recusada; escopo especifico sai sempre c
 
 test("key \"*\" ja existente continua aceita pelo middleware (Life Admin Tool nao quebra)", async (t) => {
   t.mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
-    id: "legacy-wildcard", userId: "u", scope: "*", user: { id: "u", role: "ADMIN", status: "active" }
+    id: "legacy-wildcard", userId: "u", scopes: ["*"], user: { id: "u", role: "ADMIN", status: "active" }
   }));
   t.mock.method(adminApiKeyService, "touchLastUsed", async () => ({}));
   const { requireAdminApiKey } = await import("../../middlewares/require-admin-api-key.js");
   const request = { headers: { "x-admin-api-key": "suk_legacy" } } as never as Parameters<ReturnType<typeof requireAdminApiKey>>[0];
   await requireAdminApiKey("password_reset")(request);
-  assert.equal((request as unknown as { adminActor: { scope: string } }).adminActor.scope, "*");
+  const actor = (request as unknown as { adminActor: { scope: string; scopes: string[] } }).adminActor;
+  assert.equal(actor.scope, "password_reset");
+  assert.deepEqual(actor.scopes, ["*"]);
+});
+
+test("key com varios scopes autoriza cada um deles e nenhum outro", async (t) => {
+  t.mock.method(adminApiKeyService, "findActiveBySecret", async () => ({
+    id: "multi", userId: "u", scopes: ["orders_read", "reward_scale"], user: { id: "u", role: "ADMIN", status: "active" }
+  }));
+  t.mock.method(adminApiKeyService, "touchLastUsed", async () => ({}));
+  const { requireAdminApiKey } = await import("../../middlewares/require-admin-api-key.js");
+  const request = () => ({ headers: { "x-admin-api-key": "suk_multi" } }) as never as Parameters<ReturnType<typeof requireAdminApiKey>>[0];
+
+  for (const scope of ["orders_read", "reward_scale"]) {
+    const current = request();
+    await requireAdminApiKey(scope)(current);
+    assert.equal((current as unknown as { adminActor: { scope: string } }).adminActor.scope, scope);
+  }
+  await assert.rejects(() => requireAdminApiKey("password_reset")(request()), (error: unknown) =>
+    (error as { statusCode?: number }).statusCode === 403);
+});
+
+test("createKey grava scopes sem repeticao e em ordem estavel; lista vazia e recusada", async (t) => {
+  const created: Array<Record<string, unknown>> = [];
+  const originalFind = prisma.user.findUnique;
+  const originalCreate = prisma.adminApiKey.create;
+  prisma.user.findUnique = (async () => ({ role: "ADMIN", status: "active" })) as unknown as typeof prisma.user.findUnique;
+  prisma.adminApiKey.create = (async (args: { data: Record<string, unknown> }) => {
+    created.push(args.data);
+    return { ...args.data, id: "key", createdAt: new Date() } as never;
+  }) as unknown as typeof prisma.adminApiKey.create;
+  t.after(() => { prisma.user.findUnique = originalFind; prisma.adminApiKey.create = originalCreate; });
+  const input = { userId: "00000000-0000-0000-0000-000000000001", label: "l", createdByUserId: "00000000-0000-0000-0000-000000000002" };
+
+  await adminApiKeyService.createKey({ ...input, scopes: ["reward_scale", "orders_read", "reward_scale"] });
+  assert.deepEqual(created[0]?.scopes, ["orders_read", "reward_scale"]);
+  await assert.rejects(() => adminApiKeyService.createKey({ ...input, scopes: [] }));
+  await assert.rejects(
+    () => adminApiKeyService.createKey({ ...input, scopes: ["orders_read", "*"] }),
+    (error: unknown) => (error as { code?: string }).code === "API_KEY_WILDCARD_SCOPE_FORBIDDEN"
+  );
+  assert.equal(created.length, 1);
+});
+
+test("corpo de emissao aceita scopes OU scope (legado), nunca os dois nem nenhum", async () => {
+  const { createApiKeyBodySchema } = await import("./admin.schemas.js");
+  const base = { userId: "00000000-0000-4000-8000-000000000001", label: "l" };
+  assert.deepEqual(createApiKeyBodySchema.parse({ ...base, scopes: ["orders_read", "battle_pass"] }).scopes, ["orders_read", "battle_pass"]);
+  assert.deepEqual(createApiKeyBodySchema.parse({ ...base, scope: "orders_read" }).scopes, ["orders_read"]);
+  assert.equal(createApiKeyBodySchema.safeParse({ ...base }).success, false);
+  assert.equal(createApiKeyBodySchema.safeParse({ ...base, scope: "orders_read", scopes: ["orders_read"] }).success, false);
+  assert.equal(createApiKeyBodySchema.safeParse({ ...base, scopes: ["nao_existe"] }).success, false);
+});
+
+test("migration converte scope em scopes[] preservando keys antigas, inclusive \"*\"", () => {
+  const sql = readFileSync(
+    join(process.cwd(), "prisma/migrations/20261017000000_admin_api_key_scopes_array/migration.sql"),
+    "utf8"
+  );
+  assert.match(sql, /UPDATE "admin_api_keys" SET "scopes" = ARRAY\["scope"\];/);
+  assert.match(sql, /CHECK \(cardinality\("scopes"\) > 0\)/);
+  assert.ok(sql.indexOf('SET "scopes"') < sql.indexOf('DROP COLUMN "scope"'), "backfill antes do drop");
+});
+
+test("banco recusa key com lista de scopes vazia", async (t) => {
+  const userId = "00000000-0000-4000-8000-00000000a1a1";
+  await prisma.user.create({ data: { id: userId, name: "scopes-check", email: `${userId}@example.test`,
+    emailNormalized: `${userId}@example.test`, passwordHash: "x", role: "ADMIN", status: "active" } });
+  t.after(async () => {
+    await prisma.adminApiKey.deleteMany({ where: { userId } });
+    await prisma.user.deleteMany({ where: { id: userId } });
+  });
+  const data = { userId, createdByUserId: userId, label: "l", keyPrefix: "suk_test" };
+  await assert.rejects(() => prisma.adminApiKey.create({ data: { ...data, keyHash: "empty-scopes", scopes: [] } }));
+  const ok = await prisma.adminApiKey.create({ data: { ...data, keyHash: "two-scopes", scopes: ["orders_read", "reward_scale"] } });
+  assert.deepEqual(ok.scopes, ["orders_read", "reward_scale"]);
 });

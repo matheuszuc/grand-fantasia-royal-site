@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { env } from "../config/env.js";
-import { adminApiKeyService } from "../modules/admin/admin-api-key.service.js";
+import { adminApiKeyService, keyAllowsScope } from "../modules/admin/admin-api-key.service.js";
 import { AppError } from "../utils/safe-error.js";
 
 // Escopo exigido para ler o catalogo com a Wiki publica desligada.
@@ -19,10 +19,10 @@ export async function requireWikiAccess(request: FastifyRequest, reply: FastifyR
   const secret = request.headers["x-admin-api-key"];
   const provided = Array.isArray(secret) ? secret[0] : secret;
   const key = typeof provided === "string" ? await adminApiKeyService.findActiveBySecret(provided) : null;
-  const scopeAllowed = key ? key.scope === "*" || key.scope === WIKI_READ_SCOPE : false;
+  const scopeAllowed = key ? keyAllowsScope(key.scopes, WIKI_READ_SCOPE) : false;
   if (!key || !scopeAllowed || key.user.role !== "ADMIN" || key.user.status !== "active") {
     throw new AppError(404, "NOT_FOUND", "Recurso nao encontrado.");
   }
-  request.adminActor = { userId: key.userId, via: "api_key", apiKeyId: key.id, scope: key.scope };
+  request.adminActor = { userId: key.userId, via: "api_key", apiKeyId: key.id, scope: WIKI_READ_SCOPE, scopes: key.scopes };
   void adminApiKeyService.touchLastUsed(key.id).catch(() => {});
 }

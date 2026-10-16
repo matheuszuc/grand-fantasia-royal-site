@@ -161,7 +161,7 @@ async function buildProductionApp() {
 
 function mockApiKey(scope: string) {
   return mock.method(adminApiKeyService, "findActiveBySecret", async (secret: string) => secret === "suk_valid" ? ({
-    id: "key-audit", userId: "00000000-0000-4000-8000-0000000000aa", scope,
+    id: "key-audit", userId: "00000000-0000-4000-8000-0000000000aa", scopes: [scope],
     user: { id: "00000000-0000-4000-8000-0000000000aa", role: "ADMIN", status: "active" }
   }) as never : null);
 }

@@ -39,7 +39,7 @@ async function createAdminAndPlayer(t: TestContext) {
 function mockAuth(t: TestContext, adminId: string, scope = "password_reset") {
   t.mock.method(adminApiKeyService, "findActiveBySecret", async (secret: string) =>
     secret === API_KEY
-      ? { id: randomUUID(), userId: adminId, scope, user: { id: adminId, role: "ADMIN", status: "active" } }
+      ? { id: randomUUID(), userId: adminId, scopes: [scope], user: { id: adminId, role: "ADMIN", status: "active" } }
       : null);
   t.mock.method(adminApiKeyService, "touchLastUsed", async () => ({}));
 }

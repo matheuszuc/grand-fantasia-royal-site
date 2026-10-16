@@ -629,7 +629,7 @@ export async function postAdminCreateApiKeyController(
   const { record, secret } = await adminApiKeyService.createKey({
     userId: body.userId,
     label: body.label,
-    scope: body.scope,
+    scopes: body.scopes,
     createdByUserId: issuer.id,
     expiresInDays: body.expiresInDays
   });
@@ -645,7 +645,7 @@ export async function postAdminCreateApiKeyController(
     success: true,
     metadata: {
       label: record.label,
-      scope: record.scope,
+      scopes: record.scopes,
       keyPrefix: record.keyPrefix
     }
   });
@@ -658,7 +658,9 @@ export async function postAdminCreateApiKeyController(
       id: record.id,
       userId: record.userId,
       label: record.label,
-      scope: record.scope,
+      scopes: record.scopes,
+      // Compatibilidade com clientes que ainda leem um campo unico.
+      scope: record.scopes.join(","),
       keyPrefix: record.keyPrefix,
       createdAt: record.createdAt.toISOString(),
       expiresAt: record.expiresAt?.toISOString() ?? null
@@ -677,7 +679,8 @@ export async function getAdminApiKeysController(
       id: key.id,
       userId: key.userId,
       label: key.label,
-      scope: key.scope,
+      scopes: key.scopes,
+      scope: key.scopes.join(","),
       keyPrefix: key.keyPrefix,
       lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
       createdAt: key.createdAt.toISOString(),
@@ -714,7 +717,7 @@ export async function postAdminRevokeApiKeyController(
     success: true,
     metadata: {
       label: revoked.label,
-      scope: revoked.scope
+      scopes: revoked.scopes
     }
   });
 

@@ -12,7 +12,7 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
   const detail = t.mock.method(codexService, "getItemById", async () => ({ id: 1 }));
   t.mock.method(adminApiKeyService, "findActiveBySecret", async (secret: string) => {
     if (secret === "invalid") return null;
-    return { id: "key", userId: "admin", scope: secret, user: {
+    return { id: "key", userId: "admin", scopes: [secret], user: {
       role: secret === "player" ? "USER" : "ADMIN", status: secret === "inactive" ? "blocked" : "active"
     } };
   });

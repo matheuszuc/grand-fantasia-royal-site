@@ -172,7 +172,7 @@ model AdminApiKey {
   label           String
   keyHash         String    @unique @map("key_hash")
   keyPrefix       String    @map("key_prefix")
-  scope           String
+  scopes          String[]
   lastUsedAt      DateTime? @map("last_used_at")
   createdByUserId String    @map("created_by_user_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at")

@@ -9,7 +9,9 @@ declare module "fastify" {
       userId: string;
       via: "api_key";
       apiKeyId: string;
+      // Scope que autorizou a rota atual; scopes = lista completa da key.
       scope: string;
+      scopes: string[];
     };
   }
 }
