@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 // Vite's SPA fallback serves index.html (200, text/html) for any GET that
 // doesn't match a file on disk — including /icons/<name>.png requests made
@@ -42,7 +42,24 @@ function resolveBuildVersion() {
   }
 }
 
-export default defineConfig({
+// Em dev (npm run dev) a API precisa ser o backend local: chamar producao a partir de
+// uma maquina de desenvolvimento ja levou dados de teste para o site real.
+function assertDevApiIsLocal(mode: string) {
+  const apiUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_API_URL ?? ''
+  if (/(^|\.)gfroyal\.com$/i.test(safeHostname(apiUrl))) {
+    throw new Error(`VITE_API_URL aponta para producao (${apiUrl}) no modo "${mode}". Use o backend local em .env.development.`)
+  }
+}
+
+function safeHostname(value: string) {
+  try {
+    return new URL(value).hostname
+  } catch {
+    return ''
+  }
+}
+
+const config = {
   plugins: [react(), iconsNotFoundPlugin()],
   // Evita que o scanner de deps varra os index.html de .worktrees/ e design-preview/.
   optimizeDeps: { entries: ['index.html'] },
@@ -50,4 +67,9 @@ export default defineConfig({
   define: {
     __BUILD_VERSION__: JSON.stringify(resolveBuildVersion() ?? null),
   },
+}
+
+export default defineConfig(({ command, mode, isPreview }) => {
+  if (command === 'serve' && !isPreview) assertDevApiIsLocal(mode)
+  return config
 })
