@@ -9,6 +9,7 @@
 // several lines). We split those two apart; inline value codes are kept as-is.
 
 import { existsSync, readFileSync } from "node:fs";
+import { readIniText } from "../utils/read-ini-text.js";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,7 +58,7 @@ function readLogicalRecords(filePath: string) {
     throw new Error(`Arquivo nao encontrado: ${filePath}`);
   }
 
-  const content = readFileSync(filePath, "latin1");
+  const content = readIniText(filePath);
   const records: string[] = [];
   let currentRecord: string | undefined;
 
