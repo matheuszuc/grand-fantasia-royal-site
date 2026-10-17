@@ -1,3 +1,4 @@
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 
 const safeActivityTypes = [
@@ -47,7 +48,7 @@ export class DashboardRepository {
 
   getUserApSummary(userId: string) {
     return prisma.$transaction(async (tx) => {
-      const [walletBalance, activeCycle, paidOrders] = await Promise.all([
+      const [walletBalance, activeCycle, paidOrders, visibleTiers] = await Promise.all([
         tx.walletTransaction.aggregate({
           where: {
             userId,
@@ -81,6 +82,13 @@ export class DashboardRepository {
           _count: {
             _all: true
           }
+        }),
+        // Meta do card = ultimo rank visivel da Escala (mesma regra de getPublicTiers).
+        tx.rewardTier.findMany({
+          where: { isActive: true },
+          orderBy: { displayOrder: "asc" },
+          take: env.REWARD_SCALE_VISIBLE_TIERS_LIMIT,
+          select: { requiredUpTotal: true }
         })
       ]);
 
@@ -88,7 +96,8 @@ export class DashboardRepository {
         availableAp: walletBalance._sum.amount ?? 0,
         cycleAccumulatedAp: activeCycle?.accumulatedUp ?? 0,
         currentCycleNumber: activeCycle?.cycleNumber ?? null,
-        paidOrdersCount: paidOrders._count._all
+        paidOrdersCount: paidOrders._count._all,
+        scaleGoalPoints: visibleTiers.at(-1)?.requiredUpTotal ?? null
       };
     });
   }

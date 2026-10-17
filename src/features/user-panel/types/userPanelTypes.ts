@@ -16,6 +16,7 @@ export type ApBalanceSummary = {
   cycleAccumulatedAp: number
   currentCycleNumber: number | null
   paidOrdersCount: number
+  scaleGoalPoints: number | null
 }
 
 export type UserOrderSummary = {

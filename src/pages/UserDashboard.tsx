@@ -15,8 +15,6 @@ import AuthenticatedLayout from '../layouts/AuthenticatedLayout'
 import { ApiError, getApiErrorMessage } from '../services/api'
 import styles from './UserDashboard.module.css'
 
-const SCALE_CAP = 40000
-
 type DashboardCopy = Translations['panel']['dashboard']
 
 function accountStatusLabel(data: UserPanelData, copy: DashboardCopy) {
@@ -217,7 +215,9 @@ export default function UserDashboard() {
   }, [setUser])
 
   const accumulated = panelData?.balances.cycleAccumulatedAp ?? 0
-  const scalePercent = Math.min(100, Math.round((accumulated / SCALE_CAP) * 100))
+  // Meta = limite do ultimo rank visivel da Escala, vindo do backend (configuracao do banco).
+  const scaleGoal = panelData?.balances.scaleGoalPoints ?? null
+  const scalePercent = scaleGoal ? Math.min(100, Math.round((accumulated / scaleGoal) * 100)) : 0
 
   return (
     <AuthenticatedLayout title={t.panel.dashboard.title} subtitle={t.panel.dashboard.subtitle}>
@@ -272,7 +272,9 @@ export default function UserDashboard() {
             {panelData.features.rewardsEnabled && (
               <SummaryCard
                 accent="gold"
-                helper={`${formatAmount(accumulated)} / ${formatAmount(SCALE_CAP)} ${t.panel.dashboard.points}`}
+                helper={scaleGoal
+                  ? `${formatAmount(accumulated)} / ${formatAmount(scaleGoal)} ${t.panel.dashboard.points}`
+                  : `${formatAmount(accumulated)} ${t.panel.dashboard.points}`}
                 label={t.panel.dashboard.scale}
                 mono
                 value={`${scalePercent}%`}

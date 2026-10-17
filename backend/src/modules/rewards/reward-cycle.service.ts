@@ -7,6 +7,7 @@ import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { addHours, addMinutes, hashRequest } from "../idempotency/idempotency.utils.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { resolveRewardScaleOptionForClaim } from "./reward-scale.logic.js";
+import { SEASON_REWARD_RANKS } from "./season-config.js";
 
 type RewardTx = Prisma.TransactionClient;
 
@@ -36,15 +37,7 @@ type ClaimInput = {
 const rewardTierClaimScope = "reward_tier_claim";
 const defaultOptionKey = "DEFAULT";
 const defaultOptionLabel = "Recompensa padrao";
-const fixedRewardRanks = [
-  { rankKey: "rank_1", rankNumber: 1, label: "Rank 1", requiredPoints: 1000, defaultBoxItemId: 60117 },
-  { rankKey: "rank_2", rankNumber: 2, label: "Rank 2", requiredPoints: 3000, defaultBoxItemId: 60118 },
-  { rankKey: "rank_3", rankNumber: 3, label: "Rank 3", requiredPoints: 7000, defaultBoxItemId: 60119 },
-  { rankKey: "rank_4", rankNumber: 4, label: "Rank 4", requiredPoints: 12000, defaultBoxItemId: 60120 },
-  { rankKey: "rank_5", rankNumber: 5, label: "Rank 5", requiredPoints: 20000, defaultBoxItemId: 60121 },
-  { rankKey: "rank_6", rankNumber: 6, label: "Rank 6", requiredPoints: 30000, defaultBoxItemId: 60122 },
-  { rankKey: "rank_7", rankNumber: 7, label: "Rank 7", requiredPoints: 40000, defaultBoxItemId: 62572 }
-] as const;
+const fixedRewardRanks = SEASON_REWARD_RANKS;
 const fixedRewardRankKeys = fixedRewardRanks.map((rank) => rank.rankKey);
 
 type FixedRewardRankKey = (typeof fixedRewardRanks)[number]["rankKey"];
