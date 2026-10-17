@@ -19,13 +19,14 @@ const expectedPackages = [
   { code: "royal_coin_2700", priceCents: 2500, upAmount: 2700, bonusAmount: 200 },
   { code: "royal_coin_5300", priceCents: 5000, upAmount: 5300, bonusAmount: 300 },
   { code: "royal_coin_10500", priceCents: 10000, upAmount: 10500, bonusAmount: 500 },
+  { code: "royal_coin_15750", priceCents: 15000, upAmount: 15750, bonusAmount: 750 },
   { code: "royal_coin_21000", priceCents: 20000, upAmount: 21000, bonusAmount: 1000 },
-  { code: "royal_coin_31500", priceCents: 30000, upAmount: 31500, bonusAmount: 1500 },
-  { code: "royal_coin_37000", priceCents: 35000, upAmount: 37000, bonusAmount: 2000 },
-  { code: "royal_coin_44000", priceCents: 40000, upAmount: 44000, bonusAmount: 4000 }
+  { code: "royal_coin_26500", priceCents: 25000, upAmount: 26500, bonusAmount: 1500 },
+  { code: "royal_coin_32000", priceCents: 30000, upAmount: 32000, bonusAmount: 2000 }
 ];
 
-const legacyPackageCodes = ["ap_100", "ap_2700", "ap_5300", "ap_10800", "ap_22000", "ap_34000"];
+// Retirados na nova temporada: continuam no banco (historico), mas inativos.
+const legacyPackageCodes = ["royal_coin_31500", "royal_coin_37000", "royal_coin_44000", "ap_100", "ap_2700", "ap_5300", "ap_10800", "ap_22000", "ap_34000"];
 
 test("GET /api/store/packages retorna exatamente os 10 novos pacotes de Royal Coin", async () => {
   const app = await buildApp();
@@ -48,6 +49,7 @@ test("GET /api/store/packages retorna exatamente os 10 novos pacotes de Royal Co
     }>;
 
     assert.equal(packages.length, 10);
+    assert.deepEqual(packages.map((pkg) => pkg.code), expectedPackages.map((pkg) => pkg.code));
 
     const byCode = new Map(packages.map((pkg) => [pkg.code, pkg]));
 

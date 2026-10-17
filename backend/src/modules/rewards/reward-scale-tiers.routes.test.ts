@@ -26,16 +26,16 @@ test("GET /api/rewards/tiers/public expoe os sete ranks definitivos", async () =
       options: Array<{ boxItemId: number; contents: Array<{ itemId: number; quantity: number }> }>;
     }>;
     assert.equal(tiers.length, 7);
-    assert.deepEqual(tiers.map((tier) => tier.requiredUpTotal), [1000, 3000, 7000, 12000, 20000, 30000, 40000]);
-    assert.deepEqual(tiers.map((tier) => tier.options[0]?.boxItemId), [60117, 60118, 60119, 60120, 60121, 60122, 62572]);
+    assert.deepEqual(tiers.map((tier) => tier.requiredUpTotal), [3000, 6000, 9000, 13000, 17000, 23000, 30000]);
+    assert.deepEqual(tiers.map((tier) => tier.options[0]?.boxItemId), [62573, 62574, 62575, 62576, 62577, 62578, 62579]);
     assert.deepEqual(tiers.map((tier) => tier.options[0]?.contents.map(({ itemId, quantity }) => [itemId, quantity])), [
-      [[62559, 1], [40185, 5], [40371, 5], [40189, 5], [62560, 1], [40362, 30]],
-      [[1009, 2], [62561, 1], [62562, 3], [43968, 1], [41196, 75], [60125, 5]],
-      [[62563, 1], [62564, 5], [62565, 1], [41539, 10], [41540, 10], [40362, 35]],
-      [[62566, 6], [62567, 6], [62585, 1], [62580, 4], [1009, 2], [60125, 7]],
-      [[62568, 1], [60125, 8], [60124, 1], [62586, 4], [1009, 2], [40362, 40]],
-      [[62569, 1], [62183, 1], [1329, 1], [1330, 1], [60104, 1], [60125, 10], [40362, 45]],
-      [[62570, 1], [1005, 1], [40362, 50]]
+      [[62559, 1], [40189, 3], [41539, 5], [41540, 5], [40184, 5], [40687, 2], [40371, 3]],
+      [[62730, 6], [40189, 3], [41539, 5], [41540, 5], [40184, 5], [40687, 3], [40371, 2]],
+      [[40362, 50], [62731, 1], [62732, 6], [62733, 4], [41197, 100], [43852, 100], [41495, 6]],
+      [[40362, 50], [62565, 1], [62734, 3], [62735, 1], [62582, 1], [62587, 1], [1009, 6], [42170, 150]],
+      [[40362, 75], [62736, 6], [62737, 6], [62582, 2], [62587, 2], [42170, 200], [62739, 1]],
+      [[40362, 100], [1958, 5], [60104, 1], [62582, 2], [62587, 2], [42170, 250], [1975, 1], [1976, 1]],
+      [[62738, 1], [1005, 1], [1971, 1], [62569, 1]]
     ]);
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
@@ -94,7 +94,7 @@ test("GET /api/rewards/tiers/public passa a expor o Rank 7 quando REWARD_SCALE_V
     const rank7 = tiers.find((tier) => tier.code === "rank_7");
 
     assert.ok(rank7);
-    assert.equal(rank7?.requiredUpTotal, 40000);
+    assert.equal(rank7?.requiredUpTotal, 30000);
     assert.equal(rank7?.displayOrder, 7);
   } finally {
     env.REWARD_SCALE_VISIBLE_TIERS_LIMIT = previousLimit;
