@@ -19,6 +19,7 @@
 // confirmed. C_DropItem.ini (monster drops) is out of scope for this importer.
 
 import { existsSync, readFileSync } from "node:fs";
+import { readIniText } from "../utils/read-ini-text.js";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,7 +42,7 @@ function readLogicalRecords(filePath: string): string[][] {
     return [];
   }
 
-  const content = readFileSync(filePath, "latin1");
+  const content = readIniText(filePath);
   const records: string[] = [];
   let current: string | undefined;
 
