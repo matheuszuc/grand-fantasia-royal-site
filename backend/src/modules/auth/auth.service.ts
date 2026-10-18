@@ -354,7 +354,7 @@ export class AuthService {
 
     const gameLogin = normalizeGameLogin(parsedInput.name);
     if (passwordMatchesIdentifier(parsedInput.password, gameLogin, emailNormalized)) {
-      throw new AppError(400, "BAD_REQUEST", "A senha não pode ser igual ao seu login ou e-mail.");
+      throw new AppError(400, "PASSWORD_MATCHES_IDENTIFIER", "A senha não pode ser igual ao seu login ou e-mail.");
     }
 
     const existingUser = await usersRepository.findByNormalizedEmail(emailNormalized);
