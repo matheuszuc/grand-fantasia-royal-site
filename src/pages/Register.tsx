@@ -16,10 +16,10 @@ import RecaptchaV2, { isRecaptchaV2Required, type RecaptchaV2Handle } from '../c
 import { RoyalButton } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
-import { registerSchema } from '../features/auth/schemas/registerSchema'
+import { PASSWORD_MATCHES_IDENTIFIER, passwordMatchesIdentifier, registerSchema } from '../features/auth/schemas/registerSchema'
 import { getPasswordRuleStatus } from '../features/auth/schemas/passwordPolicy'
 import { authApi, isChallenge, isPendingVerification } from '../features/auth/services/authApi'
-import { getLocalizedRegisterError, getLocalizedRegisterErrorCode } from '../features/auth/registerErrors'
+import { getLocalizedRegisterError, getLocalizedRegisterErrorCode, getRegisterErrorField } from '../features/auth/registerErrors'
 import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/authTypes'
 
 export default function Register() {
@@ -42,6 +42,8 @@ export default function Register() {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    setError,
+    setFocus,
     watch,
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -101,7 +103,16 @@ export default function Register() {
     } catch (error) {
       setChallenge(undefined)
       recaptchaRef.current?.reset()
-      setErrorMessage(getLocalizedRegisterError(error, t.register.errors))
+      const message = getLocalizedRegisterError(error, t.register.errors)
+      const field = getRegisterErrorField(error)
+      if (field) {
+        // Show field errors next to the field (not only at the top) so the user doesn't blame the captcha.
+        setError(field, { type: 'server', message })
+        setFocus(field)
+        document.getElementById(field)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else {
+        setErrorMessage(message)
+      }
     } finally {
       submissionInFlightRef.current = false
       setIsSubmittingRecaptcha(false)
@@ -150,10 +161,15 @@ export default function Register() {
 
   const passwordValue = watch('password') ?? ''
   const passwordStatus = getPasswordRuleStatus(passwordValue)
+  const matchesIdentifier = passwordMatchesIdentifier(passwordValue, watch('username') ?? '', watch('email') ?? '')
+  const passwordError = errors.password?.message === PASSWORD_MATCHES_IDENTIFIER
+    ? t.register.errors.passwordMatchesIdentifier
+    : errors.password?.message
   const passwordRules = [
     { label: t.auth.passwordRuleMin, met: passwordStatus.minLength },
     { label: t.auth.passwordRuleLetter, met: passwordStatus.letter },
     { label: t.auth.passwordRuleNumber, met: passwordStatus.number },
+    { label: t.auth.passwordRuleNotIdentifier, met: passwordValue.length > 0 && !matchesIdentifier },
   ]
 
   return (
@@ -209,7 +225,7 @@ export default function Register() {
 
             <AuthPasswordField
               autoComplete="new-password"
-              error={errors.password?.message}
+              error={passwordError}
               id="password"
               label={t.auth.password}
               maxLength={20}

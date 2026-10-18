@@ -75,6 +75,7 @@ const enUS: Translations = {
     passwordRuleMin: 'Between 8 and 20 characters',
     passwordRuleLetter: 'At least one letter (a-z or A-Z)',
     passwordRuleNumber: 'At least one number (0-9)',
+    passwordRuleNotIdentifier: 'Different from your login and e-mail',
     passwordInvalidSymbol: 'The only accepted symbols are @ and !',
   },
 
@@ -125,6 +126,10 @@ const enUS: Translations = {
       recaptchaExecutionFailed: 'We could not start the security verification. Try again.',
       recaptchaUnavailable: 'The security service is temporarily unavailable.',
       recaptchaExpired: 'The security verification expired. Try again.',
+      passwordMatchesIdentifier: 'Your password cannot be the same as your login or e-mail.',
+      passwordFormatInvalid: 'The password does not meet the requirements.',
+      passwordConfirmationMismatch: 'The password confirmation must match the password.',
+      invalidEmail: 'This e-mail address is not allowed.',
       emailDeliveryFailed: 'We could not send the verification email. Try resending the code.',
       verificationRequired: 'Verify your email to continue.',
       unknown: 'We could not complete registration. Try again.',

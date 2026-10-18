@@ -25,7 +25,7 @@ export type Translations = {
     confirmNewPasswordPlaceholder: string
     recaptchaRequired: string; recaptchaLoadFailed: string; recaptchaRetry: string
     passwordRequirements: string; passwordRuleMin: string; passwordRuleLetter: string
-    passwordRuleNumber: string; passwordInvalidSymbol: string
+    passwordRuleNumber: string; passwordRuleNotIdentifier: string; passwordInvalidSymbol: string
   }
   login: {
     title: string; subtitle: string; forgotPassword: string
@@ -48,6 +48,8 @@ export type Translations = {
       unknown: string; invalidOrExpiredToken: string; rateLimit: string
       emailAlreadyVerified: string; recaptchaExecutionFailed: string
       recaptchaUnavailable: string; recaptchaExpired: string
+      passwordMatchesIdentifier: string; passwordFormatInvalid: string
+      passwordConfirmationMismatch: string; invalidEmail: string
     }
     verification: { resendCode: string; pendingTitle: string; pendingDescription: string }
   }
@@ -338,6 +340,7 @@ const ptBR: Translations = {
     passwordRuleMin: 'Entre 8 e 20 caracteres',
     passwordRuleLetter: 'Pelo menos uma letra (a-z ou A-Z)',
     passwordRuleNumber: 'Pelo menos um número (0-9)',
+    passwordRuleNotIdentifier: 'Diferente do login e do e-mail',
     passwordInvalidSymbol: 'Os únicos símbolos aceitos são @ e !',
   },
 
@@ -388,6 +391,10 @@ const ptBR: Translations = {
       recaptchaExecutionFailed: 'Não foi possível iniciar a verificação de segurança. Tente novamente.',
       recaptchaUnavailable: 'O serviço de segurança está temporariamente indisponível.',
       recaptchaExpired: 'A verificação de segurança expirou. Tente novamente.',
+      passwordMatchesIdentifier: 'A senha não pode ser igual ao seu login ou e-mail.',
+      passwordFormatInvalid: 'A senha não atende aos requisitos.',
+      passwordConfirmationMismatch: 'A confirmação de senha deve ser igual à senha.',
+      invalidEmail: 'Este endereço de e-mail não é permitido.',
       emailDeliveryFailed: 'Não foi possível enviar o e-mail de verificação. Tente reenviar o código.',
       verificationRequired: 'Verifique seu e-mail para continuar.',
       unknown: 'Não foi possível concluir o cadastro. Tente novamente.',
