@@ -24,7 +24,7 @@ import type { AuthChallenge, RegisterFormValues } from '../features/auth/types/a
 
 export default function Register() {
   const { register: registerAccount } = useAuth()
-  const { t } = useTranslation()
+  const { t, lang } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const invitationCode = searchParams.get('convite')?.trim() ?? ''
@@ -78,7 +78,7 @@ export default function Register() {
         return
       }
 
-      const outcome = await registerAccount({ ...values, recaptchaToken })
+      const outcome = await registerAccount({ ...values, recaptchaToken }, lang)
 
       if (isChallenge(outcome)) {
         setChallenge(outcome.challenge)

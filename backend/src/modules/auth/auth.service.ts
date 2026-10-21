@@ -281,6 +281,8 @@ function normalizeGameLogin(gameLogin: string) {
 // Safe diagnostic log for the verification-resend flow. Never logs code, hash,
 // token, password, secret or cookie. The e-mail is included only outside
 // production to help dev/staging debugging.
+const EXISTING_ACCOUNT_NOTICE_COOLDOWN_MS = 30 * 60 * 1000;
+
 function logResendEvent(event: string, emailNormalized?: string) {
   if (isProduction || !emailNormalized) {
     console.info(`[auth] ${event}`);
@@ -387,7 +389,11 @@ export class AuthService {
       }
 
       // E-mail ja cadastrado: responde igual a um cadastro pendente para nao
-      // confirmar publicamente que o e-mail existe (anti-enumeracao).
+      // confirmar publicamente que o e-mail existe (anti-enumeracao). O dono de
+      // uma conta ativa recebe um aviso por e-mail com o login.
+      if (existingUser.status === "active") {
+        await this.notifyExistingAccount(existingUser, parsedInput.lang ?? "pt-BR", requestInfo);
+      }
       return existingEmailRegistrationResult();
     }
 
@@ -409,6 +415,42 @@ export class AuthService {
     );
 
     return getSafeUser(user);
+  }
+
+  // No maximo um aviso por conta a cada EXISTING_ACCOUNT_NOTICE_COOLDOWN_MS;
+  // falhas de envio nunca alteram a resposta publica do cadastro.
+  private async notifyExistingAccount(user: User, lang: SupportedLanguage, requestInfo: RequestInfo) {
+    const recentlySent = await prisma.securityEvent.findFirst({
+      where: {
+        userId: user.id,
+        eventType: "REGISTER_EXISTING_ACCOUNT_NOTICE",
+        createdAt: { gt: new Date(Date.now() - EXISTING_ACCOUNT_NOTICE_COOLDOWN_MS) },
+        metadata: { path: ["noticeSent"], equals: true }
+      },
+      select: { id: true }
+    });
+
+    let noticeSent = false;
+    if (!recentlySent) {
+      try {
+        await emailService.sendExistingAccountEmail(user.email, {
+          login: user.name,
+          loginLink: new URL("/login", env.APP_PUBLIC_URL).toString(),
+          forgotPasswordLink: new URL("/forgot-password", env.APP_PUBLIC_URL).toString()
+        }, lang);
+        noticeSent = true;
+      } catch {
+        console.info("[auth] existing account notice delivery failed");
+      }
+    }
+
+    await securityEventsService.record({
+      userId: user.id,
+      eventType: "REGISTER_EXISTING_ACCOUNT_NOTICE",
+      ip: requestInfo.ip,
+      userAgent: requestInfo.userAgent,
+      metadata: { noticeSent, throttled: Boolean(recentlySent) }
+    });
   }
 
   private async resumePendingRegistration(

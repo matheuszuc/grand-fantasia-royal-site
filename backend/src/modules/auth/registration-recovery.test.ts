@@ -107,6 +107,8 @@ test("an existing active e-mail is indistinguishable from a pending registration
   }));
   stubDelegate(t, prisma.gameAccount, "findUnique", async () => null);
   stubDelegate(t, prisma.pendingGameAccount, "findUnique", async () => null);
+  stubDelegate(t, prisma.securityEvent, "findFirst", async () => null);
+  const notice = t.mock.method(emailService, "sendExistingAccountEmail", async () => {});
 
   const result = await authService.register(input, {});
   assert.deepEqual(result, {
@@ -114,6 +116,7 @@ test("an existing active e-mail is indistinguishable from a pending registration
     code: "PENDING_VERIFICATION",
     retryAfterSeconds: env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS
   });
+  assert.equal(notice.mock.callCount(), 1);
 });
 
 test("pending account with a different password gets the same generic pending response", async (t) => {

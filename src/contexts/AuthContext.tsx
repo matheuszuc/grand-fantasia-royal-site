@@ -1,3 +1,4 @@
+import type { Language } from '../i18n'
 import {
   createContext,
   useCallback,
@@ -28,7 +29,7 @@ type AuthContextValue = {
   isLoading: boolean
   // Resolves to a user (session started) or a challenge (reCAPTCHA fallback).
   login: (payload: LoginFormValues) => Promise<LoginOutcome>
-  register: (payload: RegisterFormValues) => Promise<RegisterOutcome>
+  register: (payload: RegisterFormValues, lang?: Language) => Promise<RegisterOutcome>
   // Completes a login held behind a reCAPTCHA challenge and starts the session.
   completeLoginFallback: (challengeToken: string, code: string) => Promise<AuthUser>
   logout: () => Promise<void>
@@ -99,8 +100,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return outcome
   }, [])
 
-  const register = useCallback(async (payload: RegisterFormValues) => {
-    return authApi.register(payload)
+  const register = useCallback(async (payload: RegisterFormValues, lang?: Language) => {
+    return authApi.register(payload, lang)
   }, [])
 
   const completeLoginFallback = useCallback(

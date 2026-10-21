@@ -83,7 +83,7 @@ export const authApi = {
     })
   },
 
-  async register(payload: RegisterFormValues): Promise<RegisterOutcome> {
+  async register(payload: RegisterFormValues, lang?: Language): Promise<RegisterOutcome> {
     return apiRequest<RegisterOutcome>('/auth/register', {
       method: 'POST',
       body: {
@@ -93,6 +93,7 @@ export const authApi = {
         termsAccepted: payload.terms,
         recaptchaToken: payload.recaptchaToken,
         invitationCode: payload.invitationCode || undefined,
+        lang,
       },
     })
   },
