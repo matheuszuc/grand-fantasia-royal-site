@@ -50,6 +50,9 @@ const nameSchema = z
     "Use apenas letras minúsculas (a-z) e números."
   );
 
+export const SUPPORTED_LANGUAGES = ["pt-BR", "en-US", "es", "fr"] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
 export const registerSchema = z.object({
   name: nameSchema,
   email: emailSchema,
@@ -58,7 +61,8 @@ export const registerSchema = z.object({
     error: "Você precisa aceitar os Termos de Uso e a Política de Privacidade."
   }),
   recaptchaToken: z.string().optional(),
-  invitationCode: z.string().trim().max(128).optional()
+  invitationCode: z.string().trim().max(128).optional(),
+  lang: z.enum(SUPPORTED_LANGUAGES).optional()
 });
 
 export const loginSchema = z.object({
@@ -71,9 +75,6 @@ export const loginSchema = z.object({
 export const emailOnlySchema = z.object({
   email: emailSchema
 });
-
-export const SUPPORTED_LANGUAGES = ["pt-BR", "en-US", "es", "fr"] as const;
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 export const resendVerificationSchema = z.object({
   email: emailSchema,

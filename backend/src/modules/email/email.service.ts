@@ -61,6 +61,93 @@ function buildPasswordResetEmail(resetLink: string, lang: SupportedLanguage) {
   };
 }
 
+type ExistingAccountTexts = {
+  subject: string;
+  heading: string;
+  intro: string;
+  loginLabel: string;
+  signIn: string;
+  forgot: string;
+  ignore: string;
+};
+
+const EXISTING_ACCOUNT_TEXTS: Record<SupportedLanguage, ExistingAccountTexts> = {
+  "pt-BR": {
+    subject: "Você já tem uma conta no GF Royal",
+    heading: "Você já tem uma conta no GF Royal",
+    intro: "Alguém tentou criar uma nova conta com este e-mail, mas ele já pertence a uma conta ativa.",
+    loginLabel: "Seu login",
+    signIn: "Entrar",
+    forgot: "Esqueci a senha",
+    ignore: "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita na sua conta."
+  },
+  "en-US": {
+    subject: "You already have a GF Royal account",
+    heading: "You already have a GF Royal account",
+    intro: "Someone tried to create a new account with this e-mail, but it already belongs to an active account.",
+    loginLabel: "Your login",
+    signIn: "Sign in",
+    forgot: "Forgot password",
+    ignore: "If this wasn't you, ignore this e-mail. Nothing was changed on your account."
+  },
+  es: {
+    subject: "Ya tienes una cuenta en GF Royal",
+    heading: "Ya tienes una cuenta en GF Royal",
+    intro: "Alguien intentó crear una cuenta nueva con este correo, pero ya pertenece a una cuenta activa.",
+    loginLabel: "Tu login",
+    signIn: "Iniciar sesión",
+    forgot: "Olvidé mi contraseña",
+    ignore: "Si no fuiste tú, ignora este correo. No se hizo ningún cambio en tu cuenta."
+  },
+  fr: {
+    subject: "Vous avez déjà un compte sur GF Royal",
+    heading: "Vous avez déjà un compte sur GF Royal",
+    intro: "Quelqu'un a essayé de créer un nouveau compte avec cet e-mail, mais il appartient déjà à un compte actif.",
+    loginLabel: "Votre identifiant",
+    signIn: "Se connecter",
+    forgot: "Mot de passe oublié",
+    ignore: "Si ce n'était pas vous, ignorez cet e-mail. Aucune modification n'a été apportée à votre compte."
+  }
+};
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+// Sent when someone registers with an e-mail that already has an active
+// account; the public register response stays the generic pending one.
+export function buildExistingAccountEmail(
+  input: { login: string; loginLink: string; forgotPasswordLink: string },
+  lang: SupportedLanguage
+) {
+  const texts = EXISTING_ACCOUNT_TEXTS[lang];
+
+  return {
+    subject: texts.subject,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
+        <h1 style="margin: 0 0 16px;">${texts.heading}</h1>
+        <p>${texts.intro}</p>
+        <p>${texts.loginLabel}: <strong>${escapeHtml(input.login)}</strong></p>
+        <p><a href="${input.loginLink}">${texts.signIn}</a> · <a href="${input.forgotPasswordLink}">${texts.forgot}</a></p>
+        <p>${texts.ignore}</p>
+      </div>
+    `,
+    text: [
+      texts.heading,
+      "",
+      texts.intro,
+      "",
+      `${texts.loginLabel}: ${input.login}`,
+      "",
+      `${texts.signIn}: ${input.loginLink}`,
+      `${texts.forgot}: ${input.forgotPasswordLink}`,
+      "",
+      texts.ignore
+    ].join("\n")
+  };
+}
+
 type RegistrationResumeTexts = {
   subject: string;
   heading: string;
@@ -406,6 +493,36 @@ export class EmailService {
 
     try {
       const message = buildRegistrationResumeEmail(resumeLink, lang);
+      const result = await this.getResendClient().emails.send({
+        from: env.EMAIL_FROM,
+        to: email,
+        subject: message.subject,
+        html: message.html,
+        text: message.text
+      });
+
+      if (result.error) {
+        handleResendError(result.error);
+      }
+    } catch (error) {
+      handleResendError(error);
+    }
+  }
+
+  async sendExistingAccountEmail(
+    email: string,
+    input: { login: string; loginLink: string; forgotPasswordLink: string },
+    lang: SupportedLanguage = "pt-BR"
+  ) {
+    assertEmailProviderAllowed();
+
+    if (env.EMAIL_PROVIDER === "console") {
+      console.info("[dev-email] Existing account notice", { to: email, ...input, lang });
+      return;
+    }
+
+    try {
+      const message = buildExistingAccountEmail(input, lang);
       const result = await this.getResendClient().emails.send({
         from: env.EMAIL_FROM,
         to: email,
