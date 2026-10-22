@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { assertResetConfirmationCode } from "../admin/admin.controller.js";
 import { rankingService } from "./ranking.service.js";
+import { getPublicRecords } from "./ranking-records.service.js";
 import { rankingSeasonService } from "./ranking-season.service.js";
 
 // Corpo do disparo manual do snapshot mensal. confirmationCode: mesma protecao dos
@@ -65,6 +66,10 @@ export async function getMonthlyMvpRankingController(
   const result = await rankingService.getMonthlyRanking(getSearchParam(request.query));
 
   reply.send(result);
+}
+
+export async function getRecordsController(_request: FastifyRequest, reply: FastifyReply) {
+  reply.send({ records: await getPublicRecords() });
 }
 
 export async function getAdminChampionsController(

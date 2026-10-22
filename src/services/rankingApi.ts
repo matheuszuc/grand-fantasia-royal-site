@@ -38,3 +38,18 @@ export async function getMvpRanking(search?: string) {
 export async function getMonthlyMvpRanking(search?: string) {
   return apiRequest<MonthlyRankingResult>(`/api/ranking/mvp/monthly${searchQuery(search)}`)
 }
+
+export type RecordCategory = 'kill' | 'damage' | 'altar_damage' | 'cure' | 'score'
+
+export type RecordEntry = {
+  category: RecordCategory
+  // null = ninguem tem recorde nesta categoria ainda.
+  holder: { playerName: string; className: string; value: number } | null
+}
+
+// Recordes de todos os tempos: um detentor por categoria (nao e ranking).
+export async function getRankingRecords() {
+  const response = await apiRequest<{ records: RecordEntry[] }>('/api/ranking/records')
+
+  return response.records
+}

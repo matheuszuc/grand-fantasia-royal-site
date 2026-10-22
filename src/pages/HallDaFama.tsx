@@ -3,7 +3,9 @@ import PublicLayout from '../components/layout/PublicLayout'
 import { ContextBackLink } from '../components/navigation'
 import { useTranslation } from '../i18n'
 import PlayerAvatar from '../features/profile/components/PlayerAvatar'
-import { getMonthlyMvpRanking, type RankingEntry } from '../services/rankingApi'
+import { getMonthlyMvpRanking, getRankingRecords, type RankingEntry, type RecordCategory, type RecordEntry } from '../services/rankingApi'
+
+const RECORD_ICONS: Record<RecordCategory, string> = { kill: '⚔', damage: '✦', altar_damage: '◆', cure: '✚', score: '★' }
 
 export default function HallDaFama() {
   const { t, formatAmount } = useTranslation()
@@ -11,12 +13,24 @@ export default function HallDaFama() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [entries, setEntries] = useState<RankingEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [records, setRecords] = useState<RecordEntry[] | null>(null)
 
   // Debounce de 300ms: evita disparar uma requisicao a cada tecla digitada.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300)
     return () => clearTimeout(timer)
   }, [search])
+
+  // Recordes nao dependem da busca: carregados uma vez por visita.
+  useEffect(() => {
+    let active = true
+    getRankingRecords()
+      .then((result) => { if (active) setRecords(result) })
+      .catch(() => { if (active) setRecords([]) })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -123,6 +137,28 @@ export default function HallDaFama() {
             </div>
           )}
         </section>
+
+        {records && records.length > 0 && (
+          <section className="hall-records" aria-labelledby="hall-records-title">
+            <header className="hall-royal-header">
+              <h2 id="hall-records-title">{tr.recordsTitle}</h2>
+              <p>{tr.recordsSubtitle}</p>
+            </header>
+            <div className="hall-records-grid">
+              {records.map(({ category, holder }) => (
+                <article key={category} className={`hall-record-card${holder ? '' : ' is-vacant'}`}>
+                  <span className="hall-record-icon" aria-hidden="true">{RECORD_ICONS[category]}</span>
+                  <h3>{tr.recordCategories[category]}</h3>
+                  {holder ? <>
+                    <strong className="hall-record-value">{formatAmount(holder.value)}</strong>
+                    <span className="hall-record-player">{holder.playerName}</span>
+                    <span className="hall-record-class">{holder.className}</span>
+                  </> : <span className="hall-record-none">{tr.recordsNone}</span>}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </PublicLayout>
   )
