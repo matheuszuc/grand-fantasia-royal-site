@@ -16,6 +16,8 @@ export type Translations = {
     colPoints: string; mvpLabel: string; colWins: string; colLosses: string
     tabGeneral: string; tabMonthly: string; monthlyUnavailable: string
     royalTitle: string; royalSubtitle: string; ascensionTitle: string; ascensionSubtitle: string; vacantPosition: string
+    recordsTitle: string; recordsSubtitle: string; recordsNone: string
+    recordCategories: { kill: string; damage: string; altar_damage: string; cure: string; score: string }
   }
   underConstruction: { title: string; description: string; backHome: string }
   auth: {
@@ -316,6 +318,10 @@ const ptBR: Translations = {
     ascensionTitle: 'Ascensão',
     ascensionSubtitle: 'Guerreiros próximos de conquistar o Ranking Royal.',
     vacantPosition: 'Posição aguardando desafiante',
+    recordsTitle: 'Recordes',
+    recordsSubtitle: 'Marcas de todos os tempos numa única partida. Ficam até alguém superar.',
+    recordsNone: 'Sem recorde ainda',
+    recordCategories: { kill: 'Recorde de kills', damage: 'Maior dano em player', altar_damage: 'Maior dano no cristal', cure: 'Maior cura', score: 'Maior pontuação' },
   },
   underConstruction: {
     title: 'Em Construção',

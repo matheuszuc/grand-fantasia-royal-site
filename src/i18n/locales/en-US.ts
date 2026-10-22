@@ -51,6 +51,10 @@ const enUS: Translations = {
     ascensionTitle: 'Ascension',
     ascensionSubtitle: 'Warriors close to claiming the Royal Ranking.',
     vacantPosition: 'Position awaiting a challenger',
+    recordsTitle: 'Records',
+    recordsSubtitle: 'All-time single-match marks. They stand until someone beats them.',
+    recordsNone: 'No record yet',
+    recordCategories: { kill: 'Most kills', damage: 'Highest player damage', altar_damage: 'Highest crystal damage', cure: 'Highest healing', score: 'Highest score' },
   },
   underConstruction: {
     title: 'Under Construction',

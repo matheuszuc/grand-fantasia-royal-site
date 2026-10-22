@@ -51,6 +51,10 @@ const es: Translations = {
     ascensionTitle: 'Ascenso',
     ascensionSubtitle: 'Guerreros cerca de conquistar el Ranking Royal.',
     vacantPosition: 'Posición esperando un desafiante',
+    recordsTitle: 'Récords',
+    recordsSubtitle: 'Marcas históricas en una sola partida. Se mantienen hasta que alguien las supere.',
+    recordsNone: 'Aún sin récord',
+    recordCategories: { kill: 'Récord de kills', damage: 'Mayor daño a jugadores', altar_damage: 'Mayor daño al cristal', cure: 'Mayor curación', score: 'Mayor puntuación' },
   },
   underConstruction: {
     title: 'En Construcción',

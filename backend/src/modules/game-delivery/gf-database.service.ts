@@ -100,6 +100,33 @@ export type CharacterActivityRow = {
   totalGold: bigint;
 };
 
+export type BattlefieldRecordRow = {
+  category: string;
+  character_id: number;
+  player_name: string;
+  player_class: number;
+  value: string | number;
+};
+
+// Um detentor por categoria: maior valor numa unica partida (colunas hight_* de
+// battlefield_career), so personagens nao deletados, join por id (nunca por nome).
+// Valor 0/nulo nao conta como recorde. Empate: menor player_id. Contas da equipe
+// entram normalmente. Nao usa battlefield_month nem depende do reset da arena.
+export const BATTLEFIELD_RECORDS_SQL = `
+  WITH career AS (
+    SELECT pc.id AS character_id, pc.given_name AS player_name, COALESCE(bc.player_class, 0) AS player_class,
+      bc.hight_kill, bc.hight_damage, bc.hight_altar_damage, bc.hight_cure, bc.hight_score
+    FROM battlefield_career bc
+    JOIN player_characters pc ON pc.id = bc.player_id
+    WHERE pc.deleted_time = 0
+  )
+  ${(["kill", "damage", "altar_damage", "cure", "score"] as const).map((column) => `(
+    SELECT '${column}' AS category, character_id, player_name, player_class, hight_${column} AS value
+    FROM career WHERE hight_${column} > 0
+    ORDER BY hight_${column} DESC, character_id ASC LIMIT 1
+  )`).join(" UNION ALL ")}
+`;
+
 function isGfDatabaseConfigured() {
   return Boolean(env.GF_DB_HOST && env.GF_DB_USER && env.GF_DB_PASSWORD);
 }
@@ -186,6 +213,12 @@ export class GfDatabaseService {
       [search, limit]
     );
 
+    return result.rows;
+  }
+
+  // Recordes de todos os tempos (Hall da Fama). Somente SELECT; ver BATTLEFIELD_RECORDS_SQL.
+  async getBattlefieldRecords() {
+    const result = await this.getStatsPool().query<BattlefieldRecordRow>(BATTLEFIELD_RECORDS_SQL);
     return result.rows;
   }
 

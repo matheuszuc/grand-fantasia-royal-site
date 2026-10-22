@@ -12,6 +12,7 @@ import {
   getAdminRankingHistoryController,
   getMonthlyMvpRankingController,
   getMvpRankingController,
+  getRecordsController,
   postAdminRankingSnapshotController,
   postAdminSnapshotRankingController
 } from "./ranking.controller.js";
@@ -33,6 +34,15 @@ export async function rankingRoutes(app: FastifyInstance) {
       preHandler: [rankingRateLimit]
     },
     getMonthlyMvpRankingController
+  );
+
+  // Recordes de todos os tempos (um detentor por categoria). Somente leitura.
+  app.get(
+    "/records",
+    {
+      preHandler: [rankingRateLimit]
+    },
+    getRecordsController
   );
 }
 

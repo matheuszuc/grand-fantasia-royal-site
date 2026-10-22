@@ -2482,6 +2482,17 @@ button, input, textarea, select { font: inherit; }
 .hall-podium-crown { color: var(--gold-bright); font-size: 2rem; line-height: 1; filter: drop-shadow(0 0 10px rgba(243, 193, 75, .6)); }
 .hall-podium-card.is-vacant { opacity: .5; }
 @media (max-width: 760px) { .hall-podium { grid-template-columns: 1fr; } .hall-podium-1 { order: -1; } }
+.hall-records { display: grid; gap: 20px; width: min(100%, 1180px); margin: 40px auto 0; }
+.hall-records-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.hall-record-card { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; border: 1px solid rgba(243, 193, 75, .25); border-radius: 16px; padding: 20px 14px; background: linear-gradient(180deg, rgba(36, 19, 31, .92), rgba(20, 10, 20, .95)); box-shadow: 0 20px 50px rgba(0, 0, 0, .4); text-align: center; }
+.hall-record-icon { color: var(--gold-bright); font-size: 1.8rem; line-height: 1; filter: drop-shadow(0 0 10px rgba(243, 193, 75, .5)); }
+.hall-record-card h3 { margin: 0; color: var(--parchment-dim); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+.hall-record-value { color: var(--gold-bright); font-family: Cinzel, Georgia, serif; font-size: 1.5rem; }
+.hall-record-player { max-width: 100%; color: var(--parchment); font-weight: 700; overflow-wrap: anywhere; }
+.hall-record-class { color: var(--parchment-dim); font-size: .85rem; }
+.hall-record-none { color: rgba(255,255,255,.45); font-style: italic; }
+.hall-record-card.is-vacant { opacity: .6; }
+@media (max-width: 420px) { .hall-records-grid { grid-template-columns: 1fr 1fr; } .hall-record-card { padding: 16px 10px; } .hall-record-value { font-size: 1.2rem; } }
 
 /* CAP 70: Download */
 .download-page { position: relative; overflow-x: hidden; isolation: isolate; }
