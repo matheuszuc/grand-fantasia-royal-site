@@ -108,17 +108,22 @@ export type BattlefieldRecordRow = {
   value: string | number;
 };
 
+// player_characters.privilege a partir do qual o personagem e GM. Personagens de GM
+// ficam fora dos recordes (valores de teste/eventos distorcem o Hall da Fama);
+// niveis abaixo (ex.: 1, equipe [GS]) continuam contando.
+export const GM_PRIVILEGE_MIN = 5;
+
 // Um detentor por categoria: maior valor numa unica partida (colunas hight_* de
-// battlefield_career), so personagens nao deletados, join por id (nunca por nome).
+// battlefield_career), so personagens nao deletados e nao GM, join por id (nunca por nome).
 // Valor 0/nulo nao conta como recorde. Empate: menor player_id. Contas da equipe
-// entram normalmente. Nao usa battlefield_month nem depende do reset da arena.
+// abaixo de GM entram normalmente. Nao usa battlefield_month nem depende do reset da arena.
 export const BATTLEFIELD_RECORDS_SQL = `
   WITH career AS (
     SELECT pc.id AS character_id, pc.given_name AS player_name, COALESCE(bc.player_class, 0) AS player_class,
       bc.hight_kill, bc.hight_damage, bc.hight_altar_damage, bc.hight_cure, bc.hight_score
     FROM battlefield_career bc
     JOIN player_characters pc ON pc.id = bc.player_id
-    WHERE pc.deleted_time = 0
+    WHERE pc.deleted_time = 0 AND pc.privilege < ${GM_PRIVILEGE_MIN}
   )
   ${(["kill", "damage", "altar_damage", "cure", "score"] as const).map((column) => `(
     SELECT '${column}' AS category, character_id, player_name, player_class, hight_${column} AS value
