@@ -3,7 +3,7 @@ import test, { mock } from "node:test";
 import pg from "pg";
 
 import { env } from "../../config/env.js";
-import { BATTLEFIELD_RECORDS_SQL, gfDatabaseService } from "../game-delivery/gf-database.service.js";
+import { BATTLEFIELD_RECORDS_SQL, GM_PRIVILEGE_MIN, gfDatabaseService } from "../game-delivery/gf-database.service.js";
 import { rankingRecordsService, toRecordEntries } from "./ranking-records.service.js";
 
 // Executa o SQL real num schema temporario do Postgres de teste (nunca no GF DB).
@@ -15,7 +15,8 @@ async function withGfSchema(seed: string, run: (client: pg.PoolClient) => Promis
     await client.query(`CREATE SCHEMA ${schema}`);
     await client.query(`SET search_path TO ${schema}`);
     await client.query(`
-      CREATE TABLE player_characters (id integer PRIMARY KEY, given_name text NOT NULL, deleted_time integer NOT NULL DEFAULT 0);
+      CREATE TABLE player_characters (id integer PRIMARY KEY, given_name text NOT NULL, deleted_time integer NOT NULL DEFAULT 0,
+        privilege integer NOT NULL DEFAULT 0);
       CREATE TABLE battlefield_career (player_id integer, player_name text, player_class integer,
         hight_kill integer, hight_damage bigint, hight_altar_damage bigint, hight_cure bigint, hight_score integer);
     `);
@@ -107,6 +108,22 @@ test("recordes: contas da equipe aparecem normalmente", async () => {
     const entries = await records(client);
     assert.equal(holder(entries, "kill")?.playerName, "[GS]Mestre");
     assert.equal(holder(entries, "damage")?.playerName, "[DEV]Ana");
+  });
+});
+
+test("recordes: GM e ignorado mesmo com valor maior; privilege abaixo de GM conta", async () => {
+  await withGfSchema(`
+    INSERT INTO player_characters VALUES (1, 'SaveRo', 0, ${GM_PRIVILEGE_MIN}), (2, 'LoboMau', 0, 0), (3, '[GS]Mestre', 0, 1);
+    INSERT INTO battlefield_career VALUES
+      (1, 'SaveRo', 1, 999, 10600666, 999, 999, 999),
+      (2, 'LoboMau', 1, 5, 383854, 5, 5, 5),
+      (3, '[GS]Mestre', 1, 50, 1, 1, 1, 1);
+  `, async (client) => {
+    const entries = await records(client);
+    assert.equal(holder(entries, "damage")?.playerName, "LoboMau");
+    assert.equal(holder(entries, "damage")?.value, 383_854);
+    assert.equal(holder(entries, "kill")?.playerName, "[GS]Mestre");
+    for (const entry of entries) assert.notEqual(entry.holder?.playerName, "SaveRo");
   });
 });
 
