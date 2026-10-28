@@ -3,11 +3,9 @@ dist/
 backend/backups/
 .vite/
 .env
-.env.local
-.env.test
-.env.development
-.env.production
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
 .test-postgres/
 .worktrees/
 *.log
@@ -21,3 +19,5 @@ backend/secrets/inter/
 .DS_Store
 .vscode/
 
+# Visual SourceSafe
+*.scc
