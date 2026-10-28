@@ -489,15 +489,12 @@ export const adminUnlinkDiscordBodySchema = z
 // "*" ainda e aceito pelo parser so para que o servico responda com o erro explicito
 // API_KEY_WILDCARD_SCOPE_FORBIDDEN. `scope` (um so) continua aceito por compatibilidade
 // com clientes antigos; envie `scopes` OU `scope`, nunca os dois.
-// "*" segue no enum (keys antigas ainda o carregam), mas nunca e aceito na emissao.
-const issuableApiKeyScopeSchema = adminApiKeyScopeSchema.exclude(["*"]);
-
 export const createApiKeyBodySchema = z
   .object({
     userId: z.string().uuid(),
     label: z.string().trim().min(1).max(120),
-    scopes: z.array(issuableApiKeyScopeSchema).min(1).max(issuableApiKeyScopeSchema.options.length).optional(),
-    scope: issuableApiKeyScopeSchema.optional(),
+    scopes: z.array(adminApiKeyScopeSchema).min(1).max(adminApiKeyScopeSchema.options.length).optional(),
+    scope: adminApiKeyScopeSchema.optional(),
     expiresInDays: z.number().int().min(1).max(365).optional()
   })
   .strict()

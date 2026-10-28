@@ -236,10 +236,10 @@ test("validade acima de 365 dias e recusada com 400 na rota, na emissao e na ren
   assert.equal(unchanged.expiresAt?.getTime(), record.expiresAt?.getTime());
 });
 
-test("escopo \"*\" e recusado com 400 na rota e na emissao, sozinho ou junto de outros", async (t) => {
+test("escopo \"*\" e recusado com 400 API_KEY_WILDCARD_SCOPE_FORBIDDEN, sozinho ou junto de outros", async (t) => {
   const userId = await createActiveAdmin(t);
-  assert.equal(createApiKeyBodySchema.safeParse({ userId, label: "w", scopes: ["*"] }).success, false);
-  assert.equal(createApiKeyBodySchema.safeParse({ userId, label: "w", scope: "*" }).success, false);
+  // O parser da rota aceita "*" de proposito: quem responde e o servico, com o codigo explicito.
+  assert.equal(createApiKeyBodySchema.safeParse({ userId, label: "w", scopes: ["*"] }).success, true);
   for (const scopes of [["*"], ["orders_read", "*"]]) {
     await assert.rejects(
       () => adminApiKeyService.createKey({ userId, label: "w", scopes, createdByUserId: userId }),
