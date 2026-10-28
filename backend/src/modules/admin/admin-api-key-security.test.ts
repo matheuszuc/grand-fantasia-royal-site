@@ -5,7 +5,13 @@ import test, { mock } from "node:test";
 
 import { buildApp } from "../../app.js";
 import { prisma } from "../../database/prisma.js";
-import { adminApiKeyService } from "./admin-api-key.service.js";
+import { randomUUID } from "node:crypto";
+
+import { requireAdminApiKey } from "../../middlewares/require-admin-api-key.js";
+import { AppError } from "../../utils/safe-error.js";
+import { ADMIN_API_KEY_MAX_TTL_DAYS, adminApiKeyService } from "./admin-api-key.service.js";
+import { getAdminApiKeysController } from "./admin.controller.js";
+import { createApiKeyBodySchema, renewApiKeyBodySchema } from "./admin.schemas.js";
 
 test("API key de ADMIN suspenso ou excluido e rejeitada a cada uso", async () => {
   for (const status of ["suspended", "deleted"]) {
@@ -175,4 +181,111 @@ test("banco recusa key com lista de scopes vazia", async (t) => {
   await assert.rejects(() => prisma.adminApiKey.create({ data: { ...data, keyHash: "empty-scopes", scopes: [] } }));
   const ok = await prisma.adminApiKey.create({ data: { ...data, keyHash: "two-scopes", scopes: ["orders_read", "reward_scale"] } });
   assert.deepEqual(ok.scopes, ["orders_read", "reward_scale"]);
+});
+
+async function createActiveAdmin(t: { after: (fn: () => Promise<void>) => void }) {
+  const userId = randomUUID();
+  await prisma.user.create({ data: { id: userId, name: `ak${userId.slice(0, 8)}`, email: `${userId}@example.test`,
+    emailNormalized: `${userId}@example.test`, passwordHash: "x", role: "ADMIN", status: "active" } });
+  t.after(async () => {
+    await prisma.adminApiKey.deleteMany({ where: { userId } });
+    await prisma.user.deleteMany({ where: { id: userId } });
+  });
+  return userId;
+}
+
+function isBadRequest(error: unknown) {
+  return error instanceof AppError && error.statusCode === 400;
+}
+
+test("criacao sem expiresInDays usa o padrao de 90 dias; 365 e o maximo aceito", async (t) => {
+  const userId = await createActiveAdmin(t);
+  const before = Date.now();
+  const { record } = await adminApiKeyService.createKey({ userId, label: "padrao", scopes: ["orders_read"], createdByUserId: userId });
+  assert.ok(record.expiresAt instanceof Date);
+  const days = (record.expiresAt.getTime() - before) / 86_400_000;
+  assert.ok(days > 89.9 && days <= 90.01, `expiracao padrao deveria ser 90 dias, foi ${days}`);
+
+  const { record: max } = await adminApiKeyService.createKey({
+    userId, label: "maximo", scopes: ["orders_read"], createdByUserId: userId, expiresInDays: ADMIN_API_KEY_MAX_TTL_DAYS
+  });
+  assert.ok(max.expiresAt instanceof Date);
+});
+
+test("validade acima de 365 dias e recusada com 400 na rota, na emissao e na renovacao", async (t) => {
+  const userId = await createActiveAdmin(t);
+  const body = { userId, label: "longa", scopes: ["orders_read"], expiresInDays: ADMIN_API_KEY_MAX_TTL_DAYS + 1 };
+  assert.equal(createApiKeyBodySchema.safeParse(body).success, false);
+  assert.equal(renewApiKeyBodySchema.safeParse({ expiresInDays: ADMIN_API_KEY_MAX_TTL_DAYS + 1 }).success, false);
+
+  await assert.rejects(
+    () => adminApiKeyService.createKey({ ...body, createdByUserId: userId }),
+    isBadRequest
+  );
+  for (const invalid of [0, -1, 1.5]) {
+    await assert.rejects(
+      () => adminApiKeyService.createKey({ ...body, createdByUserId: userId, expiresInDays: invalid }),
+      isBadRequest
+    );
+  }
+  assert.equal(await prisma.adminApiKey.count({ where: { userId } }), 0);
+
+  const { record } = await adminApiKeyService.createKey({ userId, label: "ok", scopes: ["orders_read"], createdByUserId: userId });
+  await assert.rejects(() => adminApiKeyService.renew(record.id, ADMIN_API_KEY_MAX_TTL_DAYS + 1), isBadRequest);
+  const unchanged = await prisma.adminApiKey.findUniqueOrThrow({ where: { id: record.id } });
+  assert.equal(unchanged.expiresAt?.getTime(), record.expiresAt?.getTime());
+});
+
+test("escopo \"*\" e recusado com 400 na rota e na emissao, sozinho ou junto de outros", async (t) => {
+  const userId = await createActiveAdmin(t);
+  assert.equal(createApiKeyBodySchema.safeParse({ userId, label: "w", scopes: ["*"] }).success, false);
+  assert.equal(createApiKeyBodySchema.safeParse({ userId, label: "w", scope: "*" }).success, false);
+  for (const scopes of [["*"], ["orders_read", "*"]]) {
+    await assert.rejects(
+      () => adminApiKeyService.createKey({ userId, label: "w", scopes, createdByUserId: userId }),
+      (error: unknown) => isBadRequest(error) && (error as AppError).code === "API_KEY_WILDCARD_SCOPE_FORBIDDEN"
+    );
+  }
+  assert.equal(await prisma.adminApiKey.count({ where: { userId } }), 0);
+});
+
+test("key expirada e recusada com 401; key antiga sem expiracao continua aceita", async (t) => {
+  const userId = await createActiveAdmin(t);
+  const { record, secret } = await adminApiKeyService.createKey({ userId, label: "exp", scopes: ["password_reset"], createdByUserId: userId });
+  const call = () => {
+    const request = { headers: { "x-admin-api-key": secret } } as never as Parameters<ReturnType<typeof requireAdminApiKey>>[0];
+    return requireAdminApiKey("password_reset")(request);
+  };
+
+  await call();
+
+  await prisma.adminApiKey.update({ where: { id: record.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  await assert.rejects(call, (error: unknown) => error instanceof AppError && error.statusCode === 401);
+  assert.equal(await adminApiKeyService.renew(record.id), null, "key expirada nao pode ser renovada");
+
+  await prisma.adminApiKey.update({ where: { id: record.id }, data: { expiresAt: null } });
+  await call();
+});
+
+test("listagem sinaliza keys sem expiracao, expiradas e validas", async (t) => {
+  const base = { userId: "u", label: "l", scopes: ["orders_read"], keyPrefix: "suk_x", lastUsedAt: null,
+    createdAt: new Date(), revokedAt: null, revokedReason: null };
+  t.mock.method(adminApiKeyService, "list", async () => [
+    { ...base, id: "legacy", scopes: ["*"], expiresAt: null },
+    { ...base, id: "expired", expiresAt: new Date(Date.now() - 60_000) },
+    { ...base, id: "valid", expiresAt: new Date(Date.now() + 86_400_000) }
+  ]);
+  let sent: { apiKeys: Array<{ id: string; neverExpires: boolean; expirationStatus: string; expiresAt: string | null }> } | undefined;
+  const reply = { send: (payload: typeof sent) => { sent = payload; } };
+
+  await getAdminApiKeysController({} as never, reply as never);
+
+  assert.deepEqual(
+    sent?.apiKeys.map(({ id, neverExpires, expirationStatus, expiresAt }) => ({ id, neverExpires, expirationStatus, hasDate: expiresAt !== null })),
+    [
+      { id: "legacy", neverExpires: true, expirationStatus: "never", hasDate: false },
+      { id: "expired", neverExpires: false, expirationStatus: "expired", hasDate: true },
+      { id: "valid", neverExpires: false, expirationStatus: "valid", hasDate: true }
+    ]
+  );
 });

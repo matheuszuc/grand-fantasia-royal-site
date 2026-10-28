@@ -19,6 +19,18 @@ export function normalizeScopes(scopes: readonly string[]) {
   return [...new Set(scopes)].sort();
 }
 
+// Toda key nova (e toda renovacao) sai com validade entre 1 e 365 dias. Keys antigas
+// com expires_at null continuam aceitas e aparecem como "sem expiracao" na listagem.
+export const ADMIN_API_KEY_MAX_TTL_DAYS = 365;
+
+function resolveExpiresInDays(expiresInDays: number | undefined) {
+  const days = expiresInDays ?? env.ADMIN_API_KEY_DEFAULT_TTL_DAYS;
+  if (!Number.isInteger(days) || days < 1 || days > ADMIN_API_KEY_MAX_TTL_DAYS) {
+    throw new AppError(400, "BAD_REQUEST", `A validade da key deve ser de 1 a ${ADMIN_API_KEY_MAX_TTL_DAYS} dias.`);
+  }
+  return days;
+}
+
 export class AdminApiKeyService {
   // Gera uma nova key: retorna o segredo em texto puro UMA UNICA VEZ (nunca persistido)
   // e o registro com apenas o hash SHA-256 armazenado.
@@ -38,6 +50,7 @@ export class AdminApiKeyService {
     if (scopes.includes(WILDCARD_SCOPE)) {
       throw new AppError(400, "API_KEY_WILDCARD_SCOPE_FORBIDDEN", "Escopo \"*\" nao pode ser emitido; escolha um escopo especifico.");
     }
+    const expiresInDays = resolveExpiresInDays(input.expiresInDays);
 
     const owner = await prisma.user.findUnique({
       where: { id: input.userId },
@@ -56,9 +69,7 @@ export class AdminApiKeyService {
         keyHash: tokenService.hashToken(secret),
         keyPrefix: secret.slice(0, KEY_PREFIX_DISPLAY_LENGTH),
         createdByUserId: input.createdByUserId,
-        expiresAt: new Date(
-          Date.now() + (input.expiresInDays ?? env.ADMIN_API_KEY_DEFAULT_TTL_DAYS) * 86_400_000
-        )
+        expiresAt: new Date(Date.now() + expiresInDays * 86_400_000)
       }
     });
 
@@ -142,7 +153,8 @@ export class AdminApiKeyService {
     });
   }
 
-  async renew(id: string, expiresInDays = env.ADMIN_API_KEY_DEFAULT_TTL_DAYS) {
+  async renew(id: string, expiresInDays?: number) {
+    const days = resolveExpiresInDays(expiresInDays);
     const now = new Date();
     const existing = await prisma.adminApiKey.findUnique({ where: { id } });
     if (!existing || existing.revokedAt || (existing.expiresAt && existing.expiresAt <= now)) {
@@ -150,7 +162,7 @@ export class AdminApiKeyService {
     }
     return prisma.adminApiKey.update({
       where: { id },
-      data: { expiresAt: new Date(now.getTime() + expiresInDays * 86_400_000) }
+      data: { expiresAt: new Date(now.getTime() + days * 86_400_000) }
     });
   }
 }
