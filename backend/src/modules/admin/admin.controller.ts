@@ -673,6 +673,7 @@ export async function getAdminApiKeysController(
   reply: FastifyReply
 ) {
   const keys = await adminApiKeyService.list();
+  const now = Date.now();
 
   reply.send({
     apiKeys: keys.map((key) => ({
@@ -686,7 +687,12 @@ export async function getAdminApiKeysController(
       createdAt: key.createdAt.toISOString(),
       revokedAt: key.revokedAt?.toISOString() ?? null,
       revokedReason: key.revokedReason ?? null,
-      expiresAt: key.expiresAt?.toISOString() ?? null
+      expiresAt: key.expiresAt?.toISOString() ?? null,
+      // Keys antigas sem validade continuam valendo; o painel as destaca para renovar.
+      neverExpires: key.expiresAt === null,
+      expirationStatus: key.expiresAt === null
+        ? "never"
+        : key.expiresAt.getTime() <= now ? "expired" : "valid"
     }))
   });
 }
