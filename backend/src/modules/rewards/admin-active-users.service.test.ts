@@ -51,11 +51,10 @@ test("active-users filtra ciclos zerados antes de busca, contagem e paginacao", 
     }
   };
 
-  const transaction = mock.method(
-    prisma,
-    "$transaction",
-    async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)
-  );
+  // O PrismaClient expoe $transaction por proxy (o descritor proprio tem value
+  // undefined), entao mock.method recusa; mock.property troca o valor e restaura.
+  const transaction = mock.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx));
+  mock.property(prisma, "$transaction", transaction as unknown as typeof prisma.$transaction);
 
   try {
     const result = await userRewardCycleService.getAdminActiveRewardUsers({
