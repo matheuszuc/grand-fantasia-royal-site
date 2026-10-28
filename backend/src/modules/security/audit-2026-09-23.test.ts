@@ -153,6 +153,11 @@ test("SEC-08 concurrent verification sends count consumed tokens and enforce the
   t.after(() => { env.EMAIL_VERIFICATION_MAX_PER_HOUR = oldCap; env.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS = oldCooldown; });
   const send = t.mock.method(emailService, "sendVerificationEmail", async () => {});
   t.mock.method(securityEventsService, "record", async () => {});
+  // created_at vem do relogio do Postgres (DEFAULT CURRENT_TIMESTAMP) e o cooldown
+  // compara com Date.now() do Node. Com cooldown 0, alguns ms de diferenca entre os
+  // dois relogios faziam um pedido ser recusado com retryAfter=1 (intermitente na
+  // suite completa). O relogio do Node fica fixo 1s a frente: so o limite por hora decide.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 1000 });
   const results = await Promise.all(Array.from({ length: 8 }, () => authService.requestEmailVerificationForUser(user, {})));
   assert.equal(results.filter(result => result.sent).length, 3);
   assert.equal(send.mock.callCount(), 3);
