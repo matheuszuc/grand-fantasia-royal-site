@@ -145,16 +145,18 @@ test("sem API key ou com scope insuficiente a rota recusa", async (t) => {
   assert.equal((await post(body)).statusCode, 403);
 });
 
-test("alvo ADMIN e recusado com TARGET_IS_ADMIN, sem trocar senha, e a tentativa e auditada", async (t) => {
+test("alvo ADMIN e recusado com 403 generico, sem trocar senha, com security event e auditoria", async (t) => {
   const { adminId, playerId, gameLogin } = await createAdminAndPlayer(t);
   await prisma.user.update({ where: { id: playerId }, data: { role: "ADMIN" } });
   mockAuth(t, adminId);
   const game = mockGame(t);
+  const record = t.mock.method(securityEventsService, "record", async () => {});
 
   const response = await post({ gameLogin, newPassword: NEW_PASSWORD, confirmationCode: CONFIRMATION_CODE });
 
   assert.equal(response.statusCode, 403);
-  assert.equal(response.json().error.code, "TARGET_IS_ADMIN");
+  assert.equal(response.json().error.code, "FORBIDDEN");
+  assert.doesNotMatch(response.json().error.message, /admin/i);
   assert.equal(game.mock.callCount(), 0);
   const updated = await prisma.user.findUniqueOrThrow({ where: { id: playerId } });
   assert.equal(await passwordService.verifyPassword(updated.passwordHash, NEW_PASSWORD), false);
@@ -164,6 +166,14 @@ test("alvo ADMIN e recusado com TARGET_IS_ADMIN, sem trocar senha, e a tentativa
   assert.equal(audits[0]?.targetId, playerId);
   assert.deepEqual(
     { success: (audits[0]?.metadata as Record<string, unknown>).success, errorCode: (audits[0]?.metadata as Record<string, unknown>).errorCode },
-    { success: false, errorCode: "TARGET_IS_ADMIN" }
+    { success: false, errorCode: "FORBIDDEN" }
   );
+  assert.equal((audits[0]?.metadata as Record<string, unknown>).blockedReason, "TARGET_IS_ADMIN");
+  const blocked = record.mock.calls
+    .map((call) => call.arguments[0])
+    .filter((event) => event?.eventType === "ADMIN_TARGET_RESET_BLOCKED");
+  assert.equal(blocked.length, 1);
+  assert.equal(blocked[0]?.userId, playerId);
+  assert.equal((blocked[0]?.metadata as Record<string, unknown>).source, "LIFE_ADMIN_API_KEY");
+  assert.equal((blocked[0]?.metadata as Record<string, unknown>).actorUserId, adminId);
 });

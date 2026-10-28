@@ -55,7 +55,8 @@ export function isProtectedTransferTarget(user: { id: string; role: string }) {
 }
 
 function targetIsAdminError() {
-  return new AppError(403, "TARGET_IS_ADMIN", "Contas de administrador nao podem ser transferidas.");
+  // Mensagem generica: o motivo real (TARGET_IS_ADMIN) fica so no security event.
+  return new AppError(403, "FORBIDDEN", "Esta conta nao pode ser transferida.");
 }
 
 function emailInUseError() {
