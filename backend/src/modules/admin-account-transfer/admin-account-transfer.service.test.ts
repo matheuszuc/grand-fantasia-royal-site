@@ -116,15 +116,18 @@ async function lastTransferFailureReason(userId: string) {
   return (event?.metadata as Record<string, unknown> | null)?.reason;
 }
 
-test("alvo ADMIN nao pode ser transferido: TARGET_IS_ADMIN, nada muda e a tentativa e registrada", async (t) => {
+test("alvo ADMIN nao pode ser transferido: erro generico, nada muda e TARGET_IS_ADMIN fica no security event", async (t) => {
   const game = mockGame(t);
   const sent = captureEmails(t);
   const admin = await createAdmin();
   const { user, gameAccountId } = await createPlayer("tadmin", game, { role: "ADMIN" });
 
-  await expectAppError(
+  await assert.rejects(
     adminAccountTransferService.transfer(body(user.id, `novo-${randomUUID()}@example.com`), admin.id, requestInfo),
-    "TARGET_IS_ADMIN"
+    (error) => error instanceof AppError
+      && error.statusCode === 403
+      && error.code === "FORBIDDEN"
+      && !/admin/i.test(error.message)
   );
 
   await assertUntouched(user.id, user, game, gameAccountId);
@@ -144,7 +147,7 @@ test("emissor de API key (ADMIN_API_KEY_ISSUER_USER_IDS) tambem e protegido", as
 
   await expectAppError(
     adminAccountTransferService.transfer(body(user.id, `novo-${randomUUID()}@example.com`), admin.id, requestInfo),
-    "TARGET_IS_ADMIN"
+    "FORBIDDEN"
   );
   await assertUntouched(user.id, user, game, gameAccountId);
   assert.equal(await lastTransferFailureReason(user.id), "TARGET_IS_ADMIN");

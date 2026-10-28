@@ -4,6 +4,7 @@ import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { passwordSynchronizationService } from "../security/password-synchronization.service.js";
 import { passwordPolicyErrorMessage, validatePasswordPolicy } from "../security/password-policy.js";
+import { securityEventsService } from "../security/security-events.service.js";
 import { assertResetConfirmationCode } from "./admin.controller.js";
 import { lifeAdminPasswordResetBodySchema } from "./admin.schemas.js";
 
@@ -38,6 +39,7 @@ export async function postLifeAdminPasswordResetController(
   const reason = body.reason || "Solicitacao administrativa";
   const actor = request.adminActor;
   let targetUserId: string | null = null;
+  let blockedReason: string | null = null;
 
   const audit = (success: boolean, extra: Record<string, unknown>) =>
     prisma.adminAuditLog.create({
@@ -75,9 +77,24 @@ export async function postLifeAdminPasswordResetController(
     }
 
     // Contas ADMIN nunca sao redefinidas por API key: o dono usa "Esqueci a senha".
+    // Erro generico (nao revela que o login e de um admin); o motivo real fica so
+    // em security_events e na auditoria.
     const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { role: true } });
     if (target?.role === "ADMIN") {
-      throw new AppError(403, "TARGET_IS_ADMIN", "Contas de administrador nao podem ser alteradas por esta ferramenta.");
+      blockedReason = "TARGET_IS_ADMIN";
+      await securityEventsService.record({
+        userId: targetUserId,
+        eventType: "ADMIN_TARGET_RESET_BLOCKED",
+        ip: request.ip,
+        userAgent: request.headers["user-agent"],
+        metadata: {
+          source: "LIFE_ADMIN_API_KEY",
+          actorUserId: actor?.userId ?? null,
+          apiKeyId: actor?.apiKeyId ?? null,
+          requestId: request.id
+        }
+      });
+      throw new AppError(403, "FORBIDDEN", "Operacao nao permitida para esta conta.");
     }
 
     const result = await passwordSynchronizationService.synchronize({
@@ -96,7 +113,8 @@ export async function postLifeAdminPasswordResetController(
     });
   } catch (error) {
     await audit(false, {
-      errorCode: error instanceof AppError ? error.code : "unexpected_error"
+      errorCode: error instanceof AppError ? error.code : "unexpected_error",
+      ...(blockedReason ? { blockedReason } : {})
     }).catch(() => {});
     throw error;
   }
