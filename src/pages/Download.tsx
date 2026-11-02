@@ -1,14 +1,9 @@
 import PublicLayout from '../components/layout/PublicLayout'
 import { RoyalIcon } from '../components/icons/RoyalIcon'
-import { supportDiscordUrl } from '../data/siteLinks'
+import { gameClientDownloadUrl, supportDiscordUrl } from '../data/siteLinks'
 import { useTranslation } from '../i18n'
 
-const downloadMirrors = [
-  'https://drive.google.com/uc?export=download&id=1TO4Yj4hUYO9BaZA7upOYeOt8NyidvPUP',
-  'https://drive.google.com/uc?export=download&id=14fYQO0fwkbmKOQIA7T8TNsaU6HD3Qm2u',
-  'https://drive.google.com/uc?export=download&id=10vVbaR4zOyyVs2pZ60GjiMRZLqKkT3bR',
-  'https://drive.google.com/uc?export=download&id=1gB6cbzGeNYKQi7YhBsWRP15phklV41mm',
-]
+const downloadMirrors = [gameClientDownloadUrl]
 
 export default function Download() {
   const { t } = useTranslation()
