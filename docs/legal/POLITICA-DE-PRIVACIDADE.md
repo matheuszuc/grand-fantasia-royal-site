@@ -178,11 +178,12 @@ O GF Royal não vende dados pessoais. O código atual realiza os seguintes compa
 | **Google reCAPTCHA** | Token do desafio, chave do site, ação e dados técnicos produzidos pelo navegador | Verificação contra abuso e automação |
 | **Google Fonts / Google Static** | Requisição do navegador, que normalmente inclui IP e dados técnicos | Carregar fontes visuais do site |
 | **YouTube (`youtube-nocookie.com`)** | Requisição do navegador e interação com o vídeo | Exibir vídeos incorporados na Home |
+| **Google Drive** | Requisição do navegador ao abrir o link de download do cliente, que normalmente inclui IP e dados técnicos | Disponibilizar o cliente do jogo na página do Drive |
 | **Discord CDN e links de mensagens** | Requisição do navegador ao carregar imagem remota ou abrir o link | Exibir imagens e permitir leitura da publicação original |
 
 Esses fornecedores podem tratar IP, navegador, referenciador e cookies conforme suas próprias políticas. O código do GF Royal não permite confirmar a lista exata de cookies que cada terceiro poderá definir.
 
-Boxicons é empacotado e servido pelo próprio site, sem carregamento atual por unpkg. Os botões de download do cliente estão desabilitados e não contêm links ativos para Google Drive. A hospedagem e eventuais proxies também podem processar requisições e logs técnicos.
+Boxicons é empacotado e servido pelo próprio site, sem carregamento atual por unpkg. O botão de download do cliente abre, em nova aba, a página do arquivo no Google Drive; o site não envia dados da conta ao Drive. A hospedagem e eventuais proxies também podem processar requisições e logs técnicos.
 
 Os bancos do próprio jogo também recebem login, hash de senha compatível, saldo e entregas necessárias à operação do servidor.
 

@@ -122,7 +122,7 @@ Ao descobrir uma possível vulnerabilidade, o usuário deverá interromper qualq
 
 ## 13. Integrações e links externos
 
-O serviço utiliza ou direciona para Woovi (OpenPix), Resend, Discord e sua CDN, Google reCAPTCHA, Google Fonts/Google Static e YouTube, conforme descrito na Política de Privacidade. Cada terceiro opera sob termos e políticas próprios. Boxicons é servido pelo próprio site; os botões de download estão desabilitados, sem links ativos para Google Drive.
+O serviço utiliza ou direciona para Woovi (OpenPix), Resend, Discord e sua CDN, Google reCAPTCHA, Google Fonts/Google Static, Google Drive (download do cliente) e YouTube, conforme descrito na Política de Privacidade. Cada terceiro opera sob termos e políticas próprios. Boxicons é servido pelo próprio site.
 
 O GF Royal não controla disponibilidade, conteúdo ou práticas de privacidade de páginas externas. Links externos não representam endosso irrestrito ao conteúdo do destino.
 
