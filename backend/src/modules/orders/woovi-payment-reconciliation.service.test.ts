@@ -120,6 +120,48 @@ test("cron: lease impede duas execucoes simultaneas", async (t) => {
   assert.equal(summary.skipped, "locked");
 });
 
+test("cron: execucoes concorrentes criam um unico lease atomico", async (t) => {
+  const db = singleOrderDb();
+  installDb(t, db);
+  const data = {
+    scope: "job_lease", key: "woovi_payment_reconciliation", requestMethod: "CRON", requestPath: "woovi_payment_reconciliation",
+    requestHash: "lease-token", status: "processing", lockedUntil: new Date(NOW.getTime() + 60_000), expiresAt: new Date(NOW.getTime() + 86_400_000)
+  };
+  const [first, second] = await Promise.all([
+    prisma.idempotencyKey.createMany({ data: [data], skipDuplicates: true }),
+    prisma.idempotencyKey.createMany({ data: [data], skipDuplicates: true })
+  ]);
+  assert.equal(first.count + second.count, 1);
+  assert.equal(db.idem.filter((row) => row.scope === "job_lease" && row.key === "woovi_payment_reconciliation").length, 1);
+});
+
+for (const [label, lockedUntil] of [
+  ["lease expirado", new Date(NOW.getTime() - 1)],
+  ["lease liberado", null]
+] as const) {
+  test(`cron: recupera ${label}`, async (t) => {
+    const db = singleOrderDb();
+    installDb(t, db);
+    mockWoovi(t, { status: "pending", statusDetail: "ACTIVE" });
+    db.idem.push({ scope: "job_lease", key: "woovi_payment_reconciliation", requestHash: "old-token", lockedUntil });
+    const summary = await wooviPaymentReconciliationService.runOnce(NOW);
+    assert.equal(summary.checked, 1);
+    const lease = db.idem.find((row) => row.scope === "job_lease" && row.key === "woovi_payment_reconciliation")!;
+    assert.notEqual(lease.requestHash, "old-token");
+    assert.equal(lease.status, "succeeded");
+    assert.equal(lease.lockedUntil, null);
+  });
+}
+
+test("cron: falha do banco ao inserir lease propaga como erro real", async (t) => {
+  const db = singleOrderDb();
+  installDb(t, db);
+  mockWoovi(t);
+  const dbError = new Prisma.PrismaClientKnownRequestError("database unavailable", { code: "P1001", clientVersion: "test" });
+  t.mock.method(prisma.idempotencyKey, "createMany", async () => { throw dbError; });
+  await assert.rejects(wooviPaymentReconciliationService.runOnce(NOW), (error) => error === dbError);
+});
+
 test("cron e polling bloqueiam pedido com AP ja creditado a mao (haya/drugdrug) e auditam uma vez", async (t) => {
   const db = singleOrderDb({ manualCredit: true });
   const { createCreditAp } = installDb(t, db);

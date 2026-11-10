@@ -670,7 +670,7 @@ const fr: Translations = {
     recentOrdersTitle: 'Commandes recentes', recentDeliveriesTitle: 'Livraisons recentes', recentAuditTitle: 'Evenements audit recents', snapshotStatusTitle: 'Snapshot du Hall of Fame',
     viewAll: 'Tout voir', viewHallOfFame: 'Voir Hall of Fame', noSnapshotAvailable: 'Aucun snapshot disponible.',
     allLabel: 'Tous', clearFilters: 'Effacer', applyFilters: 'Appliquer les filtres', searchLabel: 'Recherche',
-    userSearchPlaceholder: 'Nom, e-mail ou gameLogin', orderSearchPlaceholder: 'Commande, nom ou e-mail', discordLinkedLabel: 'Discord connecte', gameLinkedLabel: 'Compte de jeu lie', gameLoginLabel: 'gameLogin',
+    userSearchPlaceholder: 'Nom, e-mail ou gameLogin', orderSearchPlaceholder: 'Commande, TXID, identifiant Woovi, nom ou e-mail', discordLinkedLabel: 'Discord connecte', gameLinkedLabel: 'Compte de jeu lie', gameLoginLabel: 'gameLogin',
     nextPage: 'Page suivante', previousPage: 'Page precedente', pageOf: 'Page {page} sur {total}', closeLabel: 'Fermer',
     providerLabel: 'Fournisseur', dateFromLabel: 'Date de debut', dateToLabel: 'Date de fin', externalIdLabel: 'ID externe',
     originLabel: 'Origine', itemIdLabel: 'Item ID', quantityLabel: 'Quantite', dailyLoginOrigin: 'Connexion quotidienne', battlePassOrigin: 'Passe de combat', rewardScaleOrigin: 'Echelle de recompenses',

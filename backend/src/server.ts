@@ -11,6 +11,10 @@ import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.servic
 import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
 import { stopScheduledTasks } from "./utils/scheduled-task-shutdown.js";
 import { registerDataRetentionCron } from "./modules/security/data-retention-cron.service.js";
+import { prisma } from "./database/prisma.js";
+import { gfDatabaseService } from "./modules/game-delivery/gf-database.service.js";
+import { gameAccountService } from "./modules/game-account/game-account.service.js";
+import { createShutdownHandler, runShutdownSequence, waitForScheduledOperations } from "./utils/server-shutdown.js";
 
 async function start() {
   const app = await buildApp();
@@ -49,17 +53,26 @@ async function start() {
   if (wooviReconciliationTask) scheduledTasks.push(wooviReconciliationTask);
   scheduledTasks.push(...registerRankingSeasonCron());
 
-  let shuttingDown = false;
-  const shutdown = async (signal: string) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+  const runShutdown = async (signal: string) => {
     app.log.info({ signal }, "Shutting down server");
-    await stopScheduledTasks(scheduledTasks);
-    await app.close();
+    await runShutdownSequence([
+      { name: "scheduled_tasks", run: () => stopScheduledTasks(scheduledTasks) },
+      { name: "scheduled_operations", run: () => waitForScheduledOperations() },
+      { name: "fastify", run: () => app.close() },
+      { name: "game_database_pools", run: () => gfDatabaseService.close() },
+      { name: "game_account_pools", run: () => gameAccountService.close() },
+      { name: "prisma", run: () => prisma.$disconnect() }
+    ], (stage, durationMs, error) => {
+      if (error) app.log.error({ signal, stage, durationMs, error }, "Shutdown step failed");
+      else app.log.info({ signal, stage, durationMs }, "Shutdown step completed");
+    });
   };
+  const shutdown = createShutdownHandler(runShutdown, (signal, error) => {
+    app.log.error({ signal, error }, "Shutdown completed with errors");
+  });
 
-  process.once("SIGTERM", () => void shutdown("SIGTERM"));
-  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
+  process.once("SIGINT", () => { void shutdown("SIGINT"); });
 }
 
 void start();

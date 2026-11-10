@@ -2,6 +2,7 @@ import pg from "pg";
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { closePools } from "../../utils/server-shutdown.js";
 
 const { Pool } = pg;
 
@@ -140,6 +141,14 @@ export class GfDatabaseService {
   private gamePool: pg.Pool | null = null;
   private accountPool: pg.Pool | null = null;
   private statsPool: pg.Pool | null = null;
+
+  async close() {
+    const pools = [this.gamePool, this.accountPool, this.statsPool].filter((pool): pool is pg.Pool => pool !== null);
+    this.gamePool = null;
+    this.accountPool = null;
+    this.statsPool = null;
+    await closePools(pools);
+  }
 
   isConfigured() {
     return isGfDatabaseConfigured();

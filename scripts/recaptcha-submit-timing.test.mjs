@@ -25,7 +25,7 @@ test('reCAPTCHA is never executed while register or login pages load', async () 
 
 test('register and login require the v2 checkbox token before posting', async () => {
   for (const [path, start, post] of [
-    ['src/pages/Register.tsx', 'async function runRegister', 'registerAccount({ ...values, recaptchaToken })'],
+    ['src/pages/Register.tsx', 'async function runRegister', 'registerAccount({ ...values, recaptchaToken }, lang)'],
     ['src/pages/Login.tsx', 'async function runLogin', 'login({ ...values, recaptchaToken })'],
   ]) {
     const source = await read(path)

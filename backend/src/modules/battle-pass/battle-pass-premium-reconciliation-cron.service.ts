@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { battlePassPremiumReconciliationService } from "./battle-pass-premium-reconciliation.service.js";
 
 // Cron interno que reconcilia cobrancas Pix do Passe Premium com a Woovi quando o
@@ -28,6 +29,6 @@ export function registerBattlePassPremiumReconciliationCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void runBattlePassPremiumReconciliationJob();
+    void trackScheduledOperation(() => runBattlePassPremiumReconciliationJob());
   }, { noOverlap: true });
 }
