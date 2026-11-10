@@ -14,7 +14,7 @@ import { registerDataRetentionCron } from "./modules/security/data-retention-cro
 import { prisma } from "./database/prisma.js";
 import { gfDatabaseService } from "./modules/game-delivery/gf-database.service.js";
 import { gameAccountService } from "./modules/game-account/game-account.service.js";
-import { createShutdownHandler, runShutdownSequence, waitForScheduledOperations } from "./utils/server-shutdown.js";
+import { beginScheduledOperationShutdown, createShutdownHandler, getScheduledOperationSnapshot, runShutdownSequence, SHUTDOWN_TIMEOUT_MS, waitForScheduledOperations } from "./utils/server-shutdown.js";
 
 async function start() {
   const app = await buildApp();
@@ -54,6 +54,7 @@ async function start() {
   scheduledTasks.push(...registerRankingSeasonCron());
 
   const runShutdown = async (signal: string) => {
+    beginScheduledOperationShutdown();
     app.log.info({ signal }, "Shutting down server");
     await runShutdownSequence([
       { name: "scheduled_tasks", run: () => stopScheduledTasks(scheduledTasks) },
@@ -62,10 +63,15 @@ async function start() {
       { name: "game_database_pools", run: () => gfDatabaseService.close() },
       { name: "game_account_pools", run: () => gameAccountService.close() },
       { name: "prisma", run: () => prisma.$disconnect() }
-    ], (stage, durationMs, error) => {
-      if (error) app.log.error({ signal, stage, durationMs, error }, "Shutdown step failed");
-      else app.log.info({ signal, stage, durationMs }, "Shutdown step completed");
-    });
+    ], (stage, event) => {
+      const context = { signal, stage, durationMs: event.durationMs, error: event.error };
+      if (event.status === "started") app.log.info(context, "Shutdown step started");
+      else if (event.status === "completed") app.log.info(context, "Shutdown step completed");
+      else if (event.status === "failed") app.log.error(context, "Shutdown step failed");
+      else if (event.status === "timed_out") {
+        app.log.error({ ...context, activeScheduledOperations: getScheduledOperationSnapshot() }, "Shutdown step timed out");
+      } else app.log.error(context, "Shutdown step skipped after global timeout");
+    }, SHUTDOWN_TIMEOUT_MS);
   };
   const shutdown = createShutdownHandler(runShutdown, (signal, error) => {
     app.log.error({ signal, error }, "Shutdown completed with errors");

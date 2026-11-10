@@ -22,5 +22,5 @@ export function registerInvitationActivityCron() {
     console.warn("invitation activity cron: invalid expression, cron not registered");
     return;
   }
-  return cron.schedule(expression, () => void trackScheduledOperation(() => runInvitationActivityJob()), { timezone: "America/Sao_Paulo" });
+  return cron.schedule(expression, () => void trackScheduledOperation(() => runInvitationActivityJob(), "invitation_activity"), { timezone: "America/Sao_Paulo" });
 }

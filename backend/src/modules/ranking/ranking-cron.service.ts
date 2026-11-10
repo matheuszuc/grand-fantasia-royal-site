@@ -46,7 +46,7 @@ export async function runRankingArenaObservation(now = new Date()) {
 // nao pode deixar timers pendurados.
 export function registerRankingSeasonCron() {
   return [
-    cron.schedule(SNAPSHOT_CRON, () => void trackScheduledOperation(() => runRankingSeasonSnapshot()), { timezone: RANKING_TIMEZONE }),
-    cron.schedule(OBSERVATION_CRON, () => void trackScheduledOperation(() => runRankingArenaObservation()), { timezone: RANKING_TIMEZONE })
+    cron.schedule(SNAPSHOT_CRON, () => void trackScheduledOperation(() => runRankingSeasonSnapshot(), "ranking_season_snapshot"), { timezone: RANKING_TIMEZONE }),
+    cron.schedule(OBSERVATION_CRON, () => void trackScheduledOperation(() => runRankingArenaObservation(), "ranking_arena_observation"), { timezone: RANKING_TIMEZONE })
   ];
 }
