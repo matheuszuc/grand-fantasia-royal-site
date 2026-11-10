@@ -921,7 +921,7 @@ const ptBR: Translations = {
     recentOrdersTitle: 'Pedidos recentes', recentDeliveriesTitle: 'Entregas recentes', recentAuditTitle: 'Eventos recentes de auditoria', snapshotStatusTitle: 'Snapshot do Hall da Fama',
     viewAll: 'Ver todos', viewHallOfFame: 'Ver Hall da Fama', noSnapshotAvailable: 'Nenhum snapshot disponivel.',
     allLabel: 'Todos', clearFilters: 'Limpar', applyFilters: 'Aplicar filtros', searchLabel: 'Busca',
-    userSearchPlaceholder: 'Nome, e-mail ou gameLogin', orderSearchPlaceholder: 'Pedido, nome ou e-mail',
+    userSearchPlaceholder: 'Nome, e-mail ou gameLogin', orderSearchPlaceholder: 'Pedido, TXID, identificador Woovi, nome ou e-mail',
     discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Conta do jogo vinculada', gameLoginLabel: 'gameLogin',
     nextPage: 'Proxima pagina', previousPage: 'Pagina anterior', pageOf: 'Pagina {page} de {total}', closeLabel: 'Fechar',
     providerLabel: 'Provedor', dateFromLabel: 'Data inicial', dateToLabel: 'Data final', externalIdLabel: 'ID externo',

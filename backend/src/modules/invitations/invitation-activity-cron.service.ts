@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { invitationsService } from "./invitations.service.js";
 
 export async function runInvitationActivityJob(now = new Date()) {
@@ -21,5 +22,5 @@ export function registerInvitationActivityCron() {
     console.warn("invitation activity cron: invalid expression, cron not registered");
     return;
   }
-  return cron.schedule(expression, () => void runInvitationActivityJob(), { timezone: "America/Sao_Paulo" });
+  return cron.schedule(expression, () => void trackScheduledOperation(() => runInvitationActivityJob()), { timezone: "America/Sao_Paulo" });
 }

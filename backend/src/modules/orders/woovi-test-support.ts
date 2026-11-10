@@ -120,6 +120,18 @@ export function installDb(t: TestContext, db: Db) {
       create: async ({ data }: Row) => {
         if (db.idem.some((r) => r.scope === data.scope && r.key === data.key)) throw unique("idempotency_keys");
         db.idem.push({ ...data }); return data;
+      },
+      createMany: async ({ data, skipDuplicates }: Row) => {
+        let count = 0;
+        for (const item of data) {
+          if (db.idem.some((r) => r.scope === item.scope && r.key === item.key)) {
+            if (skipDuplicates) continue;
+            throw unique("idempotency_keys");
+          }
+          db.idem.push({ ...item });
+          count += 1;
+        }
+        return { count };
       }
     },
     walletTransaction: {

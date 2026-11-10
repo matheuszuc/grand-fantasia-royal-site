@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { missionStateService } from "./mission-state.service.js";
 
 // Cron interno que faz polling do estado das missoes elegiveis do Passe direto no
@@ -30,7 +31,7 @@ export function registerMissionStateCron() {
   return cron.schedule(
     expression,
     () => {
-      void runMissionStateJob();
+      void trackScheduledOperation(() => runMissionStateJob());
     },
     { noOverlap: true }
   );

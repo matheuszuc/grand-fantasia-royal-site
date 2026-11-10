@@ -5,6 +5,7 @@ import cron from "node-cron";
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { prisma } from "../../database/prisma.js";
 import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
 import { getPaymentProvider } from "../payments/payment-provider.factory.js";
@@ -231,12 +232,11 @@ export class WooviPaymentReconciliationService {
       lockedUntil: new Date(now.getTime() + LEASE_MS),
       expiresAt: new Date(now.getTime() + ORDER_STATE_TTL_MS)
     };
-    try {
-      await prisma.idempotencyKey.create({ data: { scope: LEASE_SCOPE, key: LEASE_KEY, ...data } });
-      return token;
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
-    }
+    const created = await prisma.idempotencyKey.createMany({
+      data: [{ scope: LEASE_SCOPE, key: LEASE_KEY, ...data }],
+      skipDuplicates: true
+    });
+    if (created.count === 1) return token;
     const reclaimed = await prisma.idempotencyKey.updateMany({
       where: { scope: LEASE_SCOPE, key: LEASE_KEY, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
       data
@@ -277,6 +277,6 @@ export function registerWooviPaymentReconciliationCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void runWooviPaymentReconciliationJob();
+    void trackScheduledOperation(() => runWooviPaymentReconciliationJob());
   }, { noOverlap: true });
 }

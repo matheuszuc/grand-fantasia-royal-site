@@ -260,12 +260,8 @@ export async function getAdminUsersController(
   });
 }
 
-export async function getAdminOrdersController(
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
-  const query = adminOrdersQuerySchema.parse(request.query);
-  const where: Prisma.OrderWhereInput = {
+export function buildAdminOrdersWhere(query: ReturnType<typeof adminOrdersQuerySchema.parse>): Prisma.OrderWhereInput {
+  return {
     ...(query.status ? { status: query.status } : {}),
     ...(query.provider ? { payment: { is: { provider: query.provider } } } : {}),
     ...(query.dateFrom || query.dateTo ? {
@@ -278,10 +274,22 @@ export async function getAdminOrdersController(
       OR: [
         { orderNumber: { contains: query.search, mode: "insensitive" } },
         { user: { name: { contains: query.search, mode: "insensitive" } } },
-        { user: { email: { contains: query.search, mode: "insensitive" } } }
+        { user: { email: { contains: query.search, mode: "insensitive" } } },
+        { payment: { is: { providerTxid: { equals: query.search } } } },
+        { payment: { is: { providerTxid: { startsWith: query.search } } } },
+        { payment: { is: { providerPaymentId: { equals: query.search } } } },
+        { payment: { is: { providerPaymentId: { startsWith: query.search } } } }
       ]
     } : {})
   };
+}
+
+export async function getAdminOrdersController(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
+  const query = adminOrdersQuerySchema.parse(request.query);
+  const where = buildAdminOrdersWhere(query);
   const [total, orders] = await Promise.all([
     prisma.order.count({ where }),
     prisma.order.findMany({

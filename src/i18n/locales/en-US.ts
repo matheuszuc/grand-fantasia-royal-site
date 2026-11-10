@@ -695,7 +695,7 @@ const enUS: Translations = {
     applyFilters: 'Apply filters',
     searchLabel: 'Search',
     userSearchPlaceholder: 'Name, email, or gameLogin',
-    orderSearchPlaceholder: 'Order, name, or email',
+    orderSearchPlaceholder: 'Order, TXID, Woovi ID, name, or email',
     discordLinkedLabel: 'Discord connected',
     gameLinkedLabel: 'Game account linked',
     gameLoginLabel: 'gameLogin',

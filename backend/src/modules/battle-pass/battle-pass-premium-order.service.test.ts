@@ -206,6 +206,21 @@ function buildFakeDb() {
   );
 
   restores.push(
+    stubMethod(prisma.idempotencyKey, "createMany", (async (args: any) => {
+      let count = 0;
+      for (const data of args.data) {
+        if (idempotencyKeys.some((entry) => entry.scope === data.scope && entry.key === data.key)) {
+          if (args.skipDuplicates) continue;
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
+        }
+        idempotencyKeys.push({ id: randomUUID(), ...data });
+        count += 1;
+      }
+      return { count };
+    }) as any)
+  );
+
+  restores.push(
     stubMethod(prisma.idempotencyKey, "update", (async (args: any) => {
       const row = idempotencyKeys.find((entry) => entry.id === args.where.id);
       if (!row) throw new Error("idempotency key not found");
@@ -1398,6 +1413,33 @@ test("lease da reconciliacao impede execucoes concorrentes e e retomado apos ven
     db.idempotencyKeys[0]!.lockedUntil = new Date(Date.now() - 1000);
     const resumed = await reconciliation.runOnce();
     assert.equal(resumed.skipped, undefined);
+
+    db.idempotencyKeys[0]!.status = "succeeded";
+    db.idempotencyKeys[0]!.lockedUntil = null;
+    const released = await reconciliation.runOnce();
+    assert.equal(released.skipped, undefined);
+  } finally {
+    woovi.restore();
+    db.restore();
+  }
+});
+
+test("lease Premium: insercao concorrente cria uma unica execucao e falha de banco propaga", async () => {
+  const db = buildFakeDb();
+  const woovi = stubWoovi();
+  try {
+    const reconciliation = await loadReconciliation();
+    const [first, second] = await Promise.all([reconciliation.runOnce(), reconciliation.runOnce()]);
+    assert.equal([first, second].filter((summary) => summary.skipped === "locked").length, 1);
+    assert.equal(db.idempotencyKeys.filter((row) => row.scope === "job_lease" && row.key === "battle_pass_premium_reconciliation").length, 1);
+
+    const dbError = new Prisma.PrismaClientKnownRequestError("database unavailable", { code: "P1001", clientVersion: "test" });
+    const restoreCreateMany = stubMethod(prisma.idempotencyKey, "createMany", (async () => { throw dbError; }) as any);
+    try {
+      await assert.rejects(reconciliation.runOnce(), (error: unknown) => error === dbError);
+    } finally {
+      restoreCreateMany();
+    }
   } finally {
     woovi.restore();
     db.restore();
