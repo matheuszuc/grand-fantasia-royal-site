@@ -44,8 +44,11 @@ test("shutdown registra duracao, tenta todas as etapas e reporta falhas", async 
   ], (name: string, event: ShutdownStepEvent) => { logs.push({ name, ...event }); }), AggregateError);
   assert.deepEqual(calls, ["fastify", "pools", "prisma"]);
   assert.deepEqual(logs.map(({ name, status }) => ({ name, status })), [
+    { name: "fastify", status: "started" },
     { name: "fastify", status: "failed" },
+    { name: "pools", status: "started" },
     { name: "pools", status: "completed" },
+    { name: "prisma", status: "started" },
     { name: "prisma", status: "completed" }
   ]);
   assert.ok(logs.every(({ durationMs }) => durationMs >= 0));
