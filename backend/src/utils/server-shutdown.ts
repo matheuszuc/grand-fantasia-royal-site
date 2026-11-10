@@ -80,7 +80,10 @@ export async function runShutdownSequence(
     const remainingMs = deadline - performance.now();
     if (remainingMs <= 0) {
       timedOut = true;
-      onStep(step.name, { status: "skipped", durationMs: 0, error: new Error("Global shutdown deadline exceeded") });
+      const error = new Error("Global shutdown deadline exceeded");
+      for (const skipped of steps.slice(index)) {
+        onStep(skipped.name, { status: "skipped", durationMs: 0, error });
+      }
       break;
     }
 
