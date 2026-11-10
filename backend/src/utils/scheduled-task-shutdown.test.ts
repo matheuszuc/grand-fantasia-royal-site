@@ -4,7 +4,7 @@ import test from "node:test";
 import type { ScheduledTask } from "node-cron";
 
 import { stopScheduledTasks } from "./scheduled-task-shutdown.js";
-import { closePools, createShutdownHandler, runShutdownSequence, trackScheduledOperation, waitForScheduledOperations } from "./server-shutdown.js";
+import { closePools, createShutdownHandler, runShutdownSequence, trackScheduledOperation, waitForScheduledOperations, type ShutdownStepEvent } from "./server-shutdown.js";
 
 test("shutdown para e destroi todos os crons registrados", async () => {
   const calls: string[] = [];
@@ -36,14 +36,18 @@ test("shutdown de SIGTERM/SIGINT aguarda uma operacao ativa e so executa uma vez
 
 test("shutdown registra duracao, tenta todas as etapas e reporta falhas", async () => {
   const calls: string[] = [];
-  const logs: Array<{ name: string; durationMs: number; error?: unknown }> = [];
+  const logs: Array<{ name: string; status: ShutdownStepEvent["status"]; durationMs: number; error?: unknown }> = [];
   await assert.rejects(runShutdownSequence([
     { name: "fastify", run: async () => { calls.push("fastify"); throw new Error("open connection"); } },
     { name: "pools", run: () => { calls.push("pools"); } },
     { name: "prisma", run: async () => { calls.push("prisma"); } }
-  ], (name, durationMs, error) => logs.push({ name, durationMs, error })), AggregateError);
+  ], (name: string, event: ShutdownStepEvent) => { logs.push({ name, ...event }); }), AggregateError);
   assert.deepEqual(calls, ["fastify", "pools", "prisma"]);
-  assert.deepEqual(logs.map(({ name }) => name), calls);
+  assert.deepEqual(logs.map(({ name, status }) => ({ name, status })), [
+    { name: "fastify", status: "failed" },
+    { name: "pools", status: "completed" },
+    { name: "prisma", status: "completed" }
+  ]);
   assert.ok(logs.every(({ durationMs }) => durationMs >= 0));
   assert.match(String(logs[0]?.error), /open connection/);
 });
