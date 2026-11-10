@@ -14,7 +14,8 @@ import { registerDataRetentionCron } from "./modules/security/data-retention-cro
 import { prisma } from "./database/prisma.js";
 import { gfDatabaseService } from "./modules/game-delivery/gf-database.service.js";
 import { gameAccountService } from "./modules/game-account/game-account.service.js";
-import { beginScheduledOperationShutdown, createShutdownHandler, getScheduledOperationSnapshot, runShutdownSequence, SHUTDOWN_TIMEOUT_MS, waitForScheduledOperations } from "./utils/server-shutdown.js";
+import { beginScheduledOperationShutdown, getScheduledOperationSnapshot, runShutdownSequence, SHUTDOWN_TIMEOUT_MS, waitForScheduledOperations } from "./utils/server-shutdown.js";
+import { createProcessShutdown } from "./utils/process-shutdown.js";
 
 async function start() {
   const app = await buildApp();
@@ -73,8 +74,11 @@ async function start() {
       } else app.log.error(context, "Shutdown step skipped after global timeout");
     }, SHUTDOWN_TIMEOUT_MS);
   };
-  const shutdown = createShutdownHandler(runShutdown, (signal, error) => {
-    app.log.error({ signal, error }, "Shutdown completed with errors");
+  const shutdown = createProcessShutdown(runShutdown, SHUTDOWN_TIMEOUT_MS + 5_000, {
+    exit: (code) => process.exit(code),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    onWatchdog: () => app.log.error({ activeScheduledOperations: getScheduledOperationSnapshot() }, "Shutdown watchdog forcing exit"),
+    onError: (signal, error) => app.log.error({ signal, error }, "Shutdown completed with errors")
   });
 
   process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
