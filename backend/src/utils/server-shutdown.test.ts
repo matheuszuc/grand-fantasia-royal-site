@@ -49,6 +49,20 @@ test("global shutdown deadline stops later database cleanup and reports each sta
   ]);
 });
 
+test("stages remaining after the global deadline are logged as skipped", async () => {
+  const events: Array<{ name: string; status: string }> = [];
+  await assert.rejects(runShutdownSequence([
+    { name: "scheduled_tasks", run: () => undefined },
+    { name: "fastify", run: () => undefined },
+    { name: "prisma", run: () => undefined }
+  ], (name, event) => events.push({ name, status: event.status }), 0), AggregateError);
+  assert.deepEqual(events, [
+    { name: "scheduled_tasks", status: "skipped" },
+    { name: "fastify", status: "skipped" },
+    { name: "prisma", status: "skipped" }
+  ]);
+});
+
 test("normal shutdown logs start and completion for every stage", async () => {
   const events: Array<{ name: string; status: string }> = [];
   await runShutdownSequence([
