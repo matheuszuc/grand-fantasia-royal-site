@@ -52,7 +52,7 @@ test("shutdown registra duracao, tenta todas as etapas e reporta falhas", async 
     { name: "prisma", status: "completed" }
   ]);
   assert.ok(logs.every(({ durationMs }) => durationMs >= 0));
-  assert.match(String(logs[0]?.error), /open connection/);
+  assert.match(String(logs.find(({ status }) => status === "failed")?.error), /open connection/);
 });
 
 test("shutdown aguarda conexoes abertas nos pools e tenta fechar os pools restantes em erro", async () => {
