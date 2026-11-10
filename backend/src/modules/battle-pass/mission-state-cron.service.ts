@@ -31,7 +31,7 @@ export function registerMissionStateCron() {
   return cron.schedule(
     expression,
     () => {
-      void trackScheduledOperation(() => runMissionStateJob());
+      void trackScheduledOperation(() => runMissionStateJob(), "mission_state");
     },
     { noOverlap: true }
   );
