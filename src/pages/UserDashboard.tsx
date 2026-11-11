@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RoyalIcon, type RoyalIconName } from '../components/icons'
-import { ChristmasCountdown } from '../components/seasonal'
 import { RoyalButton } from '../components/ui'
-import { ACTIVE_SEASON } from '../config/season'
 import { useAuth } from '../contexts/AuthContext'
 import AvatarPicker from '../features/profile/components/AvatarPicker'
 import CharactersSection from '../features/profile/components/CharactersSection'
@@ -248,7 +246,6 @@ export default function UserDashboard() {
               <p className={styles.kicker}>{t.panel.dashboard.title}</p>
               <h1 id="dashboard-hello">Olá, <span>{panelData.user.name}</span></h1>
               <p className={styles.heroHint}>{accountStatusHint(panelData, t.panel.dashboard)}</p>
-              {ACTIVE_SEASON === 'christmas' && <ChristmasCountdown className={styles.heroCountdown} />}
             </div>
             {panelData.features.shopEnabled && <Link className={styles.heroCta} to="/painel/loja">{t.panel.nav.store}</Link>}
           </section>

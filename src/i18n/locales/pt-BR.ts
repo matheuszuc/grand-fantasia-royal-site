@@ -266,7 +266,7 @@ export type Translations = {
   terms: { title: string }
   privacy: { title: string }
   languageSwitcher: { label: string }
-  season: { christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string> }
+  season: { christmas: Record<'heroSubtitle' | 'ribbon', string> }
 }
 const ptBR: Translations = {
   lang: { label: 'Português (Brasil)', short: 'PT' },
@@ -1073,7 +1073,7 @@ const ptBR: Translations = {
   privacy: { title: 'Política de Privacidade' },
 
   languageSwitcher: { label: 'Idioma' },
-  season: { christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' } },
+  season: { christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal' } },
 }
 
 export default ptBR

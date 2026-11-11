@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { LandingActions } from '../components/landing'
 import Footer from '../components/layout/Footer'
-import { ChristmasCountdown } from '../components/seasonal'
 import { BRAND } from '../config/brand'
 import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../config/season'
 import { useAuth } from '../contexts/AuthContext'
@@ -48,13 +47,11 @@ export default function LandingPage() {
               <span className={styles.goldText}>CAP </span><span className={styles.iceText}>70</span>
             </h1>
           )}
-          <div className={styles.badges}>
-            {isChristmas ? (
-              <ChristmasCountdown className={styles.countdown} />
-            ) : (
+          {!isChristmas && (
+            <div className={styles.badges}>
               <p className={styles.live}><span className={styles.liveDot} />{t.home.heroPanelKicker}</p>
-            )}
-          </div>
+            </div>
+          )}
           <p className={styles.tagline}>{isChristmas ? t.season.christmas.heroSubtitle : t.home.heroSubtitle}</p>
 
           <LandingActions isAuthenticated={isAuthenticated} isLoading={isLoading} />

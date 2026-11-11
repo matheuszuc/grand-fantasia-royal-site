@@ -9,14 +9,3 @@ export const CHRISTMAS_LOGO = {
   large: '/assets/christmas/natal-brand-logo.webp',
   small: '/assets/christmas/natal-brand-logo-480.webp',
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-// Dias inteiros ate o 25/dez (0 no proprio dia). So conta em novembro e
-// dezembro; no resto do ano retorna null e a interface mostra "Boas festas".
-export function daysUntilChristmas(date: Date = new Date()): number | null {
-  const today = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const christmas = new Date(date.getFullYear(), 11, 25)
-  if (date.getMonth() < 10 || today > christmas) return null
-  return Math.round((christmas.getTime() - today.getTime()) / DAY_MS)
-}
