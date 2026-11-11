@@ -4,7 +4,7 @@ import { LandingActions } from '../components/landing'
 import Footer from '../components/layout/Footer'
 import { ChristmasCountdown, SantaHat } from '../components/seasonal'
 import { BRAND } from '../config/brand'
-import { ACTIVE_SEASON } from '../config/season'
+import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../config/season'
 import { useAuth } from '../contexts/AuthContext'
 import HomeDiscordContent from '../features/discord-content/HomeDiscordContent'
 import { useTranslation } from '../i18n'
@@ -35,7 +35,7 @@ export default function LandingPage() {
           </svg>
         )}
 
-        {isChristmas && <img className={styles.seasonLogo} src="/assets/christmas/natal-logo.webp" alt="" aria-hidden="true" />}
+        {isChristmas && <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.large} alt="" aria-hidden="true" />}
 
         <div className={styles.content} aria-labelledby="landing-title">
           <img className={styles.logo} src={BRAND.heroLogo} alt={BRAND.name} />

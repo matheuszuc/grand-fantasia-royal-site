@@ -35,6 +35,12 @@ export function resolveSeason(
 
 export const ACTIVE_SEASON = resolveSeason()
 
+// Logo natalino (fundo transparente) em public/assets/christmas.
+export const CHRISTMAS_LOGO = {
+  large: '/assets/christmas/natal-brand-logo.webp',
+  small: '/assets/christmas/natal-brand-logo-480.webp',
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // Dias inteiros ate o proximo 25/dez (0 no proprio dia). Depois do Natal e ate

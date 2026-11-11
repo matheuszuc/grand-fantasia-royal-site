@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ACTIVE_SEASON } from '../../config/season'
+import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../../config/season'
 import { useTranslation } from '../../i18n'
 import { ChristmasCountdown } from '../seasonal'
 import styles from './AuthLayout.module.css'
@@ -45,6 +45,7 @@ export default function AuthLayout({
       <section className={styles.visual} aria-hidden="true">
         {isChristmas && (
           <div className={styles.seasonBadge}>
+            <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.large} alt="" />
             <strong>{t.season.christmas.ribbon}</strong>
             <ChristmasCountdown className={styles.seasonCountdown} />
           </div>
@@ -52,6 +53,7 @@ export default function AuthLayout({
       </section>
 
       <section className={styles.panel} aria-labelledby="auth-page-title">
+        {isChristmas && <img className={styles.seasonMobileLogo} src={CHRISTMAS_LOGO.large} alt="" aria-hidden="true" />}
         <div className={styles.formWrap}>
           <p className={styles.eyebrow}>{eyebrow}</p>
           {children}

@@ -201,7 +201,19 @@
 :root[data-season='christmas'] .hall-hero::before {
   background:
     linear-gradient(0deg, var(--midnight) 0%, rgb(var(--tone-midnight) / .3) 55%, rgb(var(--tone-midnight) / .6)),
-    url('/assets/christmas/natal-castle.webp') center 35% / cover;
+    url('/assets/christmas/natal-throne.webp') center 52% / max(100vw, 900px) auto no-repeat,
+    var(--midnight);
+}
+
+/* Logo natalino e mais largo que o selo padrao. */
+:root[data-season='christmas'] .gfr-footer-brand .gfr-brand-logo {
+  width: 110px;
+  height: auto;
+}
+
+:root[data-season='christmas'] .gfr-app-brand-logo {
+  width: 64px;
+  height: auto;
 }
 
 :root[data-season='christmas'] .download-hero::before {

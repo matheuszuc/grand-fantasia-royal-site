@@ -282,6 +282,17 @@
     rgb(var(--tone-shell));
 }
 
+:global(:root[data-season='christmas']) .brand { padding-top: 96px; }
+
+:global(:root[data-season='christmas']) .brand img {
+  width: 200px;
+  height: auto;
+  border-radius: 0;
+  object-fit: contain;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
+}
+
 :global(:root[data-season='christmas']) .navItemActive {
   border-color: rgba(243, 193, 75, 0.45);
   background: linear-gradient(90deg, rgba(214, 32, 58, 0.28), rgba(47, 163, 107, 0.12));

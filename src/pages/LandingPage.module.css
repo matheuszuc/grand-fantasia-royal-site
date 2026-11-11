@@ -438,7 +438,7 @@
     linear-gradient(0deg, var(--midnight) 1%, rgb(var(--tone-midnight) / 0.2) 22%, transparent 40%);
 }
 
-/* Logo recortado da arte; so aparece no celular, onde o corte o esconde. */
+/* Logo de Natal; so aparece no celular, onde o corte da arte esconde o logo dela. */
 .seasonLogo { display: none; }
 
 @media (min-width: 901px) {
@@ -610,11 +610,10 @@
     left: 50%;
     z-index: 2;
     display: block;
-    width: min(230px, 60vw);
+    width: min(240px, 62vw);
     height: auto;
     transform: translateX(-50%);
-    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
-    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
   }
   .actions { width: min(100%, 320px); }
   .primaryAction, .discordAction { width: 100%; }

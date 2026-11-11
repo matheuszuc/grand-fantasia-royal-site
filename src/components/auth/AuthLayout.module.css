@@ -190,6 +190,15 @@
   animation: authEnter 520ms ease both;
 }
 
+.seasonLogo {
+  width: clamp(180px, 18vw, 260px);
+  height: auto;
+  margin-bottom: 4px;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.55));
+}
+
+.seasonMobileLogo { display: none; }
+
 .seasonBadge strong {
   border-top: 1px solid var(--gold);
   border-bottom: 1px solid var(--gold);
@@ -336,9 +345,21 @@
   :global(:root[data-season='christmas']) .panel {
     background:
       linear-gradient(180deg, rgb(var(--tone-midnight) / 0.15) 0, rgb(var(--tone-midnight) / 0.55) 160px, rgb(var(--tone-midnight) / 0.94) 290px, rgb(var(--tone-midnight)) 340px),
-      var(--auth-art) center top / auto 360px no-repeat,
+      var(--auth-art) 18% top / auto 360px no-repeat,
       rgb(var(--tone-midnight));
     padding-top: 220px;
+  }
+
+  :global(:root[data-season='christmas']) .seasonMobileLogo {
+    position: absolute;
+    top: 76px;
+    right: 14px;
+    z-index: 1;
+    display: block;
+    width: min(170px, 44vw);
+    height: auto;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+    pointer-events: none;
   }
 
   .formWrap {
