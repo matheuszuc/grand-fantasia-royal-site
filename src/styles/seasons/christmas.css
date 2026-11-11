@@ -273,6 +273,23 @@
 :root[data-season='christmas'] .daily-login-featured,
 :root[data-season='christmas'] .battle-pass-premium-banner { position: relative; }
 
+/* No celular a arte cobre o banner inteiro, esmaecida, em vez de virar uma faixa. */
+@media (max-width: 900px) {
+  :root[data-season='christmas'] .daily-login-hero {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / .55), rgb(var(--tone-panel) / .92) 60%, rgb(var(--tone-panel) / .97)),
+      url('/assets/christmas/natal-castle-1000.webp') 30% 20% / cover no-repeat,
+      var(--panel);
+  }
+
+  :root[data-season='christmas'] .battle-pass-hero {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / .55), rgb(var(--tone-panel) / .92) 60%, rgb(var(--tone-panel) / .97)),
+      url('/assets/christmas/natal-throne-1000.webp') center 25% / cover no-repeat,
+      var(--panel);
+  }
+}
+
 /* Botoes de resgatar/comprar: vermelho de Natal com borda dourada. */
 :root[data-season='christmas'] .daily-login-featured button,
 :root[data-season='christmas'] .daily-login-reward-card button,

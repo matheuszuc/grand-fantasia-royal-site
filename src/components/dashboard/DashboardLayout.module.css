@@ -587,6 +587,14 @@
   .titleGroup h1 {
     font-size: 1.95rem;
   }
+
+  /* No celular a arte de Natal cobre o cabecalho inteiro, esmaecida. */
+  :global(:root[data-season='christmas']) .header {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / 0.6), rgb(var(--tone-panel) / 0.92) 60%, rgb(var(--tone-panel) / 0.97)),
+      url('/assets/christmas/natal-castle-1000.webp') 30% 20% / cover no-repeat,
+      var(--panel);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
