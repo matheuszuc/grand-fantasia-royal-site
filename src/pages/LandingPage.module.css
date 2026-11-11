@@ -507,29 +507,7 @@
 
 .ribbon::before { left: 0; }
 
-:global(:root[data-season='christmas']) .badges { margin-top: 18px; }
 .ribbon::after { right: 0; transform: scaleX(-1); }
-
-.countdown {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  border: 1px solid rgba(189, 238, 255, 0.55);
-  border-radius: 10px;
-  padding: 9px 18px;
-  background: linear-gradient(180deg, rgba(15, 90, 58, 0.92), rgba(6, 40, 26, 0.92));
-  color: var(--snow);
-  font-family: Cinzel, Georgia, serif;
-  font-size: clamp(0.85rem, 1.8vw, 1rem);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  box-shadow: 0 0 26px rgba(47, 163, 107, 0.4);
-}
-
-:global(:root[data-season='christmas']) .live {
-  background: linear-gradient(180deg, #b0122c, #5c0716);
-}
 
 /* Neve sobre o botao principal e os cards. */
 :global(:root[data-season='christmas']) .primaryAction { position: relative; }
@@ -588,9 +566,6 @@
 
   /* Bloco de texto mais compacto para o rosto da personagem ficar visivel. */
   :global(:root[data-season='christmas']) .ribbon span { padding: 8px 22px; font-size: 1rem; }
-  :global(:root[data-season='christmas']) .badges { gap: 8px; margin-top: 14px; }
-  :global(:root[data-season='christmas']) .badges .live,
-  :global(:root[data-season='christmas']) .countdown { padding: 7px 14px; font-size: 0.8rem; }
   :global(:root[data-season='christmas']) .tagline { margin-top: 14px; font-size: 0.95rem; line-height: 1.5; }
   :global(:root[data-season='christmas']) .actions { margin-top: 22px; }
 

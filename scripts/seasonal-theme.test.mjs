@@ -16,7 +16,6 @@ function load(path, env = {}) {
 
 const season = load('src/config/season.ts')
 const routes = load('src/components/seasonal/seasonalRoutes.ts')
-const day = (iso) => new Date(`${iso}T12:00:00`)
 
 test('o tema de Natal e o tema fixo do site, sem depender de data ou variavel de ambiente', () => {
   assert.equal(season.ACTIVE_SEASON, 'christmas')
@@ -26,17 +25,6 @@ test('o tema de Natal e o tema fixo do site, sem depender de data ou variavel de
   assert.match(read('src/main.tsx'), /document\.documentElement\.dataset\.season = ACTIVE_SEASON/)
 })
 
-test('a contagem regressiva so conta em novembro e dezembro, ate o dia 25', () => {
-  assert.equal(season.daysUntilChristmas(day('2026-11-01')), 54)
-  assert.equal(season.daysUntilChristmas(day('2026-11-11')), 44)
-  assert.equal(season.daysUntilChristmas(day('2026-12-24')), 1)
-  assert.equal(season.daysUntilChristmas(day('2026-12-25')), 0)
-  // Depois do Natal e no resto do ano a interface mostra "Boas festas".
-  assert.equal(season.daysUntilChristmas(day('2026-12-26')), null)
-  assert.equal(season.daysUntilChristmas(day('2027-01-03')), null)
-  assert.equal(season.daysUntilChristmas(day('2027-06-15')), null)
-  assert.equal(season.daysUntilChristmas(day('2027-10-31')), null)
-})
 
 test('a gestao nao recebe neve nem festao e o painel recebe neve mais leve', () => {
   for (const path of ['/admin', '/admin/users', '/gestao/recarga-manual']) {
@@ -78,7 +66,7 @@ test('as regras de Natal so valem com data-season ligado', () => {
   const body = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
   const selectors = [...body.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => s && !s.startsWith('@'))
   // Classes so dos componentes de temporada podem ficar fora do escopo (nao existem fora do Natal).
-  const seasonalOnly = /^\.gfr-(snowfall|garland|countdown)/
+  const seasonalOnly = /^\.gfr-(snowfall|garland)/
   const leaking = selectors
     .flatMap((group) => group.split(','))
     .map((s) => s.trim())

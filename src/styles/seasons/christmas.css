@@ -351,18 +351,6 @@
   background-image: var(--gfr-snowflake-pattern);
 }
 
-/* Selo de contagem regressiva usado na Home, no login e no painel. */
-.gfr-countdown-flake {
-  display: inline-block;
-  color: var(--snow, #fff);
-  animation: gfrSpin 9s linear infinite;
-}
-
-@keyframes gfrSpin {
-  to { transform: rotate(360deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .gfr-garland-bulb,
-  .gfr-countdown-flake { animation: none; }
+  .gfr-garland-bulb { animation: none; }
 }
