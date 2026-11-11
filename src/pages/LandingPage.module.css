@@ -578,7 +578,7 @@
 @media (max-width: 640px) {
   .hero { padding: max(84px, env(safe-area-inset-top)) 16px max(72px, env(safe-area-inset-bottom)); }
 
-  :global(:root[data-season='christmas']) .heroArt { background-position: 43% top; }
+  :global(:root[data-season='christmas']) .heroArt { background-image: url('/assets/christmas/natal-home-1000.webp'); background-position: 43% top; }
 
   :global(:root[data-season='christmas']) .heroArt::after {
     background:
