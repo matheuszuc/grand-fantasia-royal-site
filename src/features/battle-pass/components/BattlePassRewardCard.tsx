@@ -1,4 +1,8 @@
+import { ACTIVE_SEASON } from '../../../config/season'
 import type { BattlePassReward, BattlePassRewardState } from '../types/battlePassTypes'
+
+// Imagem SVG nao enxerga as variaveis CSS da pagina, entao a cor do fundo vem daqui.
+const FALLBACK_TILE_COLOR = ACTIVE_SEASON === 'christmas' ? '#14392a' : '#2a1830'
 
 // Inline SVG placeholder shown when a reward icon fails to load (e.g. the item's
 // .png was never converted from the game's .dds). Using a data URI guarantees the
@@ -7,7 +11,7 @@ const REWARD_ICON_FALLBACK =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' +
-      '<rect width="64" height="64" rx="10" fill="#2a1830"/>' +
+      `<rect width="64" height="64" rx="10" fill="${FALLBACK_TILE_COLOR}"/>` +
       '<circle cx="32" cy="32" r="16" fill="none" stroke="#c9a24b" stroke-width="3"/>' +
       '<text x="32" y="39" font-family="sans-serif" font-size="18" font-weight="700" ' +
       'fill="#c9a24b" text-anchor="middle">?</text>' +

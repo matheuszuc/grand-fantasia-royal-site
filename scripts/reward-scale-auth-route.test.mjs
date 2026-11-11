@@ -35,6 +35,7 @@ test('Header aponta Escala para /painel/escala, com ou sem login', async () => {
     'react-router-dom': { NavLink: ({ to, children }) => React.createElement('a', { href: to }, children) },
     '../../i18n': i18n,
     '../LanguageSwitcher': { __esModule: true, default: () => null },
+    '../seasonal': { Garland: () => null },
   })
   assert.match(html, /href="\/painel\/escala">Escala</)
   assert.doesNotMatch(html, /href="\/escala"/)

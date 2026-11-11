@@ -3,7 +3,7 @@
   background:
     radial-gradient(circle at top left, rgba(127, 227, 255, 0.12), transparent 34rem),
     radial-gradient(circle at 80% 8%, rgba(243, 193, 75, 0.11), transparent 28rem),
-    linear-gradient(180deg, var(--midnight), #100512 64%, var(--midnight));
+    linear-gradient(180deg, var(--midnight), rgb(var(--tone-deep)) 64%, var(--midnight));
   color: var(--parchment);
   padding: 48px clamp(18px, 4vw, 56px);
 }
@@ -27,7 +27,7 @@
   align-items: center;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  background: rgba(12, 4, 13, 0.36);
+  background: rgb(var(--tone-abyss) / 0.36);
   color: var(--parchment-dim);
   font-family: Cinzel, Georgia, serif;
   font-size: 12px;
@@ -72,7 +72,7 @@
 .header span em {
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  background: rgba(12, 4, 13, 0.55);
+  background: rgb(var(--tone-abyss) / 0.55);
   color: var(--parchment-dim);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
@@ -92,7 +92,7 @@
 .card {
   border: 1px solid var(--hairline);
   border-radius: 12px;
-  background: rgba(42, 13, 48, 0.82);
+  background: rgb(var(--tone-plum-bright) / 0.82);
   padding: 18px;
 }
 
@@ -112,7 +112,7 @@
   margin-bottom: 16px;
   border: 1px solid var(--hairline);
   border-radius: 10px;
-  background: rgba(12, 4, 13, 0.5);
+  background: rgb(var(--tone-abyss) / 0.5);
   padding: 18px;
 }
 
@@ -445,7 +445,7 @@
   place-items: center;
   border: 1px solid rgba(127, 227, 255, 0.32);
   border-radius: 8px;
-  background: rgba(12, 4, 13, 0.48);
+  background: rgb(var(--tone-abyss) / 0.48);
   box-shadow: inset 0 0 0 1px rgba(243, 193, 75, 0.1);
 }
 
@@ -494,7 +494,7 @@
 .state {
   border: 1px solid var(--hairline);
   border-radius: 12px;
-  background: rgba(42, 13, 48, 0.82);
+  background: rgb(var(--tone-plum-bright) / 0.82);
   color: var(--parchment-dim);
   font-family: 'Inter', system-ui, sans-serif;
   padding: 28px;

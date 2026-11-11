@@ -59,8 +59,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 42% 40% at 50% 80%, rgba(11, 6, 16, 0.82), rgba(11, 6, 16, 0.3) 70%, transparent),
-    linear-gradient(0deg, var(--midnight) 2%, rgba(11, 6, 16, 0.2) 45%, transparent 70%);
+    radial-gradient(ellipse 42% 40% at 50% 80%, rgb(var(--tone-midnight) / 0.82), rgb(var(--tone-midnight) / 0.3) 70%, transparent),
+    linear-gradient(0deg, var(--midnight) 2%, rgb(var(--tone-midnight) / 0.2) 45%, transparent 70%);
 }
 
 .content {
@@ -121,6 +121,18 @@
   text-transform: uppercase;
   box-shadow: 0 0 30px rgba(179, 18, 46, 0.5);
 }
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.badges .live { margin: 0; }
+
 
 .liveDot {
   width: 9px;
@@ -220,7 +232,7 @@
   position: relative;
   border: 1px solid var(--hairline);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(36, 19, 31, 0.92), rgba(20, 10, 20, 0.95));
+  background: linear-gradient(180deg, rgb(var(--tone-panel-2) / 0.92), rgb(var(--tone-night) / 0.95));
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
 }
 
@@ -349,8 +361,14 @@
   flex-direction: column;
   justify-content: flex-end;
   background:
-    linear-gradient(0deg, rgba(11, 6, 16, 0.97) 30%, rgba(11, 6, 16, 0.25) 85%),
+    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.97) 30%, rgb(var(--tone-midnight) / 0.25) 85%),
     url('/assets/cap70/cap70-key-art.webp') 70% 30% / cover;
+}
+
+:global(:root[data-season='christmas']) .newsFeatured {
+  background:
+    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.97) 30%, rgb(var(--tone-midnight) / 0.2) 85%),
+    url('/assets/christmas/natal-castle-1000.webp') 80% 30% / cover;
 }
 
 .newsFeatured > img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; opacity: 0.45; }
@@ -396,6 +414,158 @@
 .videoControls { flex: 0 0 auto; margin-top: 0; }
 .videoControls button { width: 42px; padding: 8px; }
 
+/* ---------- Tema de Natal ---------- */
+:global(:root[data-season='christmas']) .page {
+  background:
+    radial-gradient(ellipse at 15% 35%, rgba(214, 32, 58, 0.14), transparent 40rem),
+    radial-gradient(ellipse at 100% 65%, rgba(47, 163, 107, 0.16), transparent 36rem),
+    var(--gfr-snowflake-pattern),
+    linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 60%, var(--ink) 100%);
+}
+
+/* Arte de Natal: personagem a esquerda e logo no alto a direita, entao o
+   texto e os botoes descem para a coluna da direita, abaixo do logo. */
+:global(:root[data-season='christmas']) .heroArt {
+  background: url('/assets/christmas/natal-home.webp') right top / cover;
+  transform-origin: 62% 18%;
+}
+
+:global(:root[data-season='christmas']) .heroArt::after {
+  background:
+    radial-gradient(ellipse 30% 46% at 79% 70%, rgb(var(--tone-midnight) / 0.86), rgb(var(--tone-midnight) / 0.45) 62%, transparent),
+    linear-gradient(180deg, rgb(var(--tone-midnight) / 0.7) 0%, transparent 9%),
+    linear-gradient(0deg, var(--midnight) 1%, rgb(var(--tone-midnight) / 0.2) 22%, transparent 40%);
+}
+
+/* Logo de Natal; so aparece no celular, onde o corte da arte esconde o logo dela. */
+.seasonLogo { display: none; }
+
+@media (min-width: 901px) {
+  :global(:root[data-season='christmas']) .hero {
+    place-items: end end;
+    padding-right: clamp(24px, 4vw, 72px);
+  }
+
+  :global(:root[data-season='christmas']) .content {
+    width: min(100%, 540px);
+  }
+}
+
+.snowDrift {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: clamp(48px, 7vw, 90px);
+  pointer-events: none;
+  filter: drop-shadow(0 -6px 14px rgba(189, 238, 255, 0.25));
+}
+
+.snowDriftBack { fill: var(--snow-shadow); }
+.snowDriftFront { fill: var(--snow); }
+
+.ribbon {
+  position: relative;
+  margin: 0;
+  padding: 0 30px;
+  font-size: 1rem;
+  font-weight: inherit;
+  line-height: 1.2;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+}
+
+.ribbon span {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  border-top: 1px solid var(--gold);
+  border-bottom: 1px solid var(--gold);
+  padding: 10px 34px;
+  background: linear-gradient(180deg, #e42a44, #a50e26 70%, #7c0a1d);
+  color: #fff4d6;
+  font-family: 'Cinzel Decorative', Cinzel, serif;
+  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Pontas da faixa, recortadas em "V". */
+.ribbon::before,
+.ribbon::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  width: 38px;
+  height: 100%;
+  background: #8a0b21;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 50%);
+}
+
+.ribbon::before { left: 0; }
+
+:global(:root[data-season='christmas']) .badges { margin-top: 18px; }
+.ribbon::after { right: 0; transform: scaleX(-1); }
+
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid rgba(189, 238, 255, 0.55);
+  border-radius: 10px;
+  padding: 9px 18px;
+  background: linear-gradient(180deg, rgba(15, 90, 58, 0.92), rgba(6, 40, 26, 0.92));
+  color: var(--snow);
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(0.85rem, 1.8vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 26px rgba(47, 163, 107, 0.4);
+}
+
+:global(:root[data-season='christmas']) .live {
+  background: linear-gradient(180deg, #b0122c, #5c0716);
+}
+
+/* Neve sobre o botao principal e os cards. */
+:global(:root[data-season='christmas']) .primaryAction { position: relative; }
+
+:global(:root[data-season='christmas']) .primaryAction::before,
+:global(:root[data-season='christmas']) .featureCard::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -2px;
+  left: -2px;
+  height: 18px;
+  background: var(--gfr-snowcap) repeat-x 0 0 / 96px 18px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+:global(:root[data-season='christmas']) .featureCard::after {
+  top: -10px;
+  right: 2px;
+  left: 2px;
+  height: 22px;
+  background-size: 132px 22px;
+}
+
+:global(:root[data-season='christmas']) .featureIcon {
+  border-color: rgba(189, 238, 255, 0.45);
+  background: radial-gradient(circle, rgba(214, 32, 58, 0.32), rgba(15, 90, 58, 0.4));
+}
+
+:global(:root[data-season='christmas']) .newsTagEvent {
+  border-color: rgba(76, 240, 143, 0.5);
+  background: rgba(15, 90, 58, 0.4);
+  color: #8ff5b8;
+}
+
 @keyframes heroZoom {
   to { transform: scale(1.06); }
 }
@@ -407,6 +577,34 @@
 
 @media (max-width: 640px) {
   .hero { padding: max(84px, env(safe-area-inset-top)) 16px max(72px, env(safe-area-inset-bottom)); }
+
+  :global(:root[data-season='christmas']) .heroArt { background-position: 43% top; }
+
+  :global(:root[data-season='christmas']) .heroArt::after {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-midnight) / 0.55) 0%, transparent 16%),
+      linear-gradient(0deg, var(--midnight) 4%, rgb(var(--tone-midnight) / 0.82) 32%, rgb(var(--tone-midnight) / 0.2) 50%, transparent 60%);
+  }
+
+  /* Bloco de texto mais compacto para o rosto da personagem ficar visivel. */
+  :global(:root[data-season='christmas']) .ribbon span { padding: 8px 22px; font-size: 1rem; }
+  :global(:root[data-season='christmas']) .badges { gap: 8px; margin-top: 14px; }
+  :global(:root[data-season='christmas']) .badges .live,
+  :global(:root[data-season='christmas']) .countdown { padding: 7px 14px; font-size: 0.8rem; }
+  :global(:root[data-season='christmas']) .tagline { margin-top: 14px; font-size: 0.95rem; line-height: 1.5; }
+  :global(:root[data-season='christmas']) .actions { margin-top: 22px; }
+
+  :global(:root[data-season='christmas']) .seasonLogo {
+    position: absolute;
+    top: 34px;
+    left: 50%;
+    z-index: 2;
+    display: block;
+    width: min(240px, 62vw);
+    height: auto;
+    transform: translateX(-50%);
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+  }
   .actions { width: min(100%, 320px); }
   .primaryAction, .discordAction { width: 100%; }
   .newsFeatured { min-height: 320px; }

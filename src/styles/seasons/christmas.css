@@ -1,0 +1,368 @@
+/*
+  Tema de Natal. Tudo aqui fica sob :root[data-season='christmas'], que o
+  main.tsx aplica a partir de ACTIVE_SEASON (src/config/season.ts). Trocar de
+  tema = mudar ACTIVE_SEASON; nenhuma regra abaixo vaza para o visual padrao.
+*/
+
+:root[data-season='christmas'] {
+  /* Noite de pinheiro no lugar do roxo real. */
+  --tone-midnight: 6 18 13;
+  --tone-abyss: 4 15 10;
+  --tone-abyss-alt: 4 16 11;
+  --tone-abyss-2: 5 19 13;
+  --tone-deep: 5 21 14;
+  --tone-deep-2: 6 24 16;
+  --tone-night: 8 25 18;
+  --tone-midnight-2: 9 27 19;
+  --tone-shell: 7 29 19;
+  --tone-shell-alt: 9 29 20;
+  --tone-shell-2: 9 36 24;
+  --tone-panel: 12 36 26;
+  --tone-plum-dark: 11 39 27;
+  --tone-plum-dark-alt: 12 39 28;
+  --tone-plum: 11 45 30;
+  --tone-panel-2: 16 46 33;
+  --tone-plum-bright: 13 55 37;
+  --tone-plum-bright-alt: 20 58 41;
+  --tone-ink-deep: 3 12 8;
+  --tone-ink-plum-3: 3 12 8;
+  --tone-ink-plum: 3 13 8;
+  --tone-ink-plum-2: 4 17 12;
+  --tone-abyss-3: 5 20 13;
+  --tone-void: 5 20 13;
+  --tone-void-2: 6 23 16;
+  --tone-shell-3: 7 25 17;
+  --tone-plum-soft: 12 37 26;
+  --tone-plum-deep: 10 41 27;
+  --tone-plum-mid: 15 45 32;
+  --tone-plum-mid-2: 16 51 36;
+  --tone-plum-haze: 20 60 43;
+  --tone-orchid-dim: 21 61 44;
+  --tone-orchid-dark-alt: 19 65 45;
+  --tone-orchid-dark: 20 65 46;
+  --tone-orchid: 17 74 50;
+
+  --midnight: rgb(var(--tone-midnight));
+  --midnight-2: rgb(var(--tone-midnight-2));
+  --panel: rgb(var(--tone-panel));
+  --panel-2: rgb(var(--tone-panel-2));
+  --ink: #030b08;
+  --magenta: #e2304f;
+  --crystal: #bdeeff;
+  --crystal-dim: #62b9e0;
+  --parchment: #fbf8f1;
+  --parchment-dim: #bccbc2;
+
+  /* Cores extras da temporada. */
+  --snow: #f6fbff;
+  --snow-shadow: #cfe3ee;
+  --pine: #0f5a3a;
+  --pine-bright: #2fa36b;
+  --holly: #d6203a;
+
+  --gfr-shadow-crystal: 0 0 32px rgba(189, 238, 255, .22);
+  --gfr-snowcap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath fill='%23bcd6e4' transform='translate%280 1.4%29' d='M0 7 C3 3 8 2 12 4 C16 0 24 0 28 4 C32 2 38 1 42 5 C47 0 56 0 60 4 C64 2 70 2 74 5 C79 0 88 0 92 4 C96 2 102 2 106 5 C110 2 116 3 120 7 V12 C117 12 116 13 116 15 C116 18 112 18 112 15 C112 13 110 12 98 12 C90 12 88 13 88 14 C88 16 85 16 85 14 C85 12 80 12 62 12 C46 12 44 13 44 16 C44 20 39 20 39 16 C39 13 36 12 22 12 C10 12 9 13 9 14 C9 16 6 16 6 14 C6 12 3 12 0 12 Z'/%3E%3Cpath fill='%23f6fbff' d='M0 7 C3 3 8 2 12 4 C16 0 24 0 28 4 C32 2 38 1 42 5 C47 0 56 0 60 4 C64 2 70 2 74 5 C79 0 88 0 92 4 C96 2 102 2 106 5 C110 2 116 3 120 7 V12 C117 12 116 13 116 15 C116 18 112 18 112 15 C112 13 110 12 98 12 C90 12 88 13 88 14 C88 16 85 16 85 14 C85 12 80 12 62 12 C46 12 44 13 44 16 C44 20 39 20 39 16 C39 13 36 12 22 12 C10 12 9 13 9 14 C9 16 6 16 6 14 C6 12 3 12 0 12 Z'/%3E%3Cpath fill='%23ffffff' opacity='.8' d='M14 4 C18 2 23 2 26 4.5 C22 3.6 18 3.6 14 4 Z M48 3.6 C52 1.8 56 1.8 58 3.8 C55 3 51 3 48 3.6 Z M82 3.6 C86 1.8 90 1.8 91 3.6 C88 3 85 3 82 3.6 Z'/%3E%3C/svg%3E");
+  --gfr-snowflake-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round' opacity='.07'%3E%3Cpath d='M30 18v24M18 30h24M21.5 21.5l17 17M38.5 21.5l-17 17M30 18l-3 3M30 18l3 3M30 42l-3-3M30 42l3-3'/%3E%3Cpath d='M90 70v18M81 79h18M83.6 72.6l12.8 12.8M96.4 72.6L83.6 85.4'/%3E%3C/g%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+:root[data-season='christmas'] body {
+  background-color: var(--midnight);
+}
+
+:root[data-season='christmas'] ::selection {
+  background: rgba(214, 32, 58, .55);
+  color: #fff;
+}
+
+/* ---------- Neve ---------- */
+.gfr-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- Festao com luzes ---------- */
+.gfr-garland {
+  position: absolute;
+  top: calc(100% - 22px);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 64px;
+  overflow: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .45));
+}
+
+.gfr-garland-track {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+.gfr-garland-segment {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.gfr-garland-rope,
+.gfr-garland-needles {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.gfr-garland-rope {
+  stroke: #0b3d27;
+  stroke-width: 11;
+}
+
+.gfr-garland-needles {
+  stroke: #17643f;
+  stroke-width: 14;
+  stroke-dasharray: 1.5 3;
+}
+
+.gfr-garland-needles--light {
+  stroke: #2d8a58;
+  stroke-width: 8;
+  stroke-dasharray: 1 4;
+  stroke-dashoffset: 2;
+}
+
+.gfr-garland-cap { fill: #c9a24a; }
+.gfr-garland-glow { opacity: .35; }
+
+.gfr-garland-bulb {
+  animation: gfrTwinkle 2.3s ease-in-out infinite;
+}
+
+.gfr-garland-bulb--red .gfr-garland-light,
+.gfr-garland-bulb--red .gfr-garland-glow { fill: #ff4357; }
+.gfr-garland-bulb--gold .gfr-garland-light,
+.gfr-garland-bulb--gold .gfr-garland-glow { fill: #ffd34d; }
+.gfr-garland-bulb--green .gfr-garland-light,
+.gfr-garland-bulb--green .gfr-garland-glow { fill: #4cf08f; }
+.gfr-garland-bulb--frost .gfr-garland-light,
+.gfr-garland-bulb--frost .gfr-garland-glow { fill: #9fe8ff; }
+
+.gfr-garland-ornament line { stroke: #c9a24a; stroke-width: 1.2; }
+.gfr-garland-ornament circle { fill: #c8102e; }
+.gfr-garland-ornament .gfr-garland-ornament-shine { fill: rgba(255, 255, 255, .7); }
+.gfr-garland-bow { fill: #d6203a; stroke: #8f0c22; stroke-width: .8; }
+
+@keyframes gfrTwinkle {
+  0%, 100% { opacity: 1; }
+  45% { opacity: .45; }
+  55% { opacity: .5; }
+}
+
+/* ---------- Cabecalho e rodape publicos ---------- */
+:root[data-season='christmas'] .gfr-public-navigation {
+  position: relative;
+  z-index: 2;
+  border-color: rgba(243, 193, 75, .34);
+  background: rgb(var(--tone-abyss) / .62);
+}
+
+:root[data-season='christmas'] .gfr-public-language-switcher button {
+  border-color: rgba(189, 238, 255, .3);
+}
+
+:root[data-season='christmas'] .gfr-footer {
+  border-top: 0;
+  margin-top: 18px;
+}
+
+:root[data-season='christmas'] .gfr-footer::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0 auto;
+  height: 20px;
+  background: var(--gfr-snowcap) repeat-x 0 0 / 120px 20px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35));
+}
+
+/* ---------- Botao principal: vermelho de Natal com neve no topo ---------- */
+:root[data-season='christmas'] .btn-primary {
+  position: relative;
+  background: linear-gradient(180deg, #e8334d, #b3122e 60%, #7c0a1d);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .3);
+  box-shadow: inset 0 0 0 1px rgba(243, 193, 75, .85), 0 10px 26px -6px rgba(179, 18, 46, .7);
+}
+
+:root[data-season='christmas'] .btn-primary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--gold-bright), 0 14px 30px -6px rgba(214, 32, 58, .8);
+}
+
+:root[data-season='christmas'] .btn-primary::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -2px;
+  left: -2px;
+  height: 18px;
+  background: var(--gfr-snowcap) repeat-x 0 0 / 96px 18px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3));
+  pointer-events: none;
+}
+
+/* ---------- Artes de Natal em paginas com banner ---------- */
+:root[data-season='christmas'] .hall-hero::before {
+  background:
+    linear-gradient(0deg, var(--midnight) 0%, rgb(var(--tone-midnight) / .3) 55%, rgb(var(--tone-midnight) / .6)),
+    url('/assets/christmas/natal-throne.webp') center 52% / max(100vw, 900px) auto no-repeat,
+    var(--midnight);
+}
+
+/* Logo natalino e mais largo que o selo padrao. */
+:root[data-season='christmas'] .gfr-footer-brand .gfr-brand-logo {
+  width: 110px;
+  height: auto;
+}
+
+:root[data-season='christmas'] .gfr-app-brand-logo {
+  width: 64px;
+  height: auto;
+}
+
+:root[data-season='christmas'] .download-hero::before {
+  background:
+    linear-gradient(0deg, var(--midnight) 0%, rgb(var(--tone-midnight) / .4) 60%, rgb(var(--tone-midnight) / .65)),
+    url('/assets/christmas/natal-tree.webp') center 30% / cover;
+}
+
+/* ---------- Login Diario e Passe de Batalha ---------- */
+:root[data-season='christmas'] .daily-login-hero {
+  background:
+    linear-gradient(90deg, rgb(var(--tone-panel) / .98) 38%, rgb(var(--tone-panel) / .35)),
+    url('/assets/christmas/natal-castle-1000.webp') right 30% / 62% auto no-repeat,
+    var(--panel);
+}
+
+:root[data-season='christmas'] .battle-pass-hero {
+  background:
+    linear-gradient(90deg, rgb(var(--tone-panel) / .98) 38%, rgb(var(--tone-panel) / .35)),
+    url('/assets/christmas/natal-throne-1000.webp') right 32% / 62% auto no-repeat,
+    var(--panel);
+}
+
+:root[data-season='christmas'] .daily-login-hero::before,
+:root[data-season='christmas'] .battle-pass-hero::before,
+:root[data-season='christmas'] .daily-login-featured::before,
+:root[data-season='christmas'] .battle-pass-premium-banner::before,
+:root[data-season='christmas'] .store-package-card::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 20px;
+  background: var(--gfr-snowcap) repeat-x 0 0 / 120px 20px;
+  pointer-events: none;
+}
+
+:root[data-season='christmas'] .daily-login-featured,
+:root[data-season='christmas'] .battle-pass-premium-banner { position: relative; }
+
+/* No celular a arte cobre o banner inteiro, esmaecida, em vez de virar uma faixa. */
+@media (max-width: 900px) {
+  :root[data-season='christmas'] .daily-login-hero {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / .55), rgb(var(--tone-panel) / .92) 60%, rgb(var(--tone-panel) / .97)),
+      url('/assets/christmas/natal-castle-1000.webp') 30% 20% / cover no-repeat,
+      var(--panel);
+  }
+
+  :root[data-season='christmas'] .battle-pass-hero {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / .55), rgb(var(--tone-panel) / .92) 60%, rgb(var(--tone-panel) / .97)),
+      url('/assets/christmas/natal-throne-1000.webp') center 25% / cover no-repeat,
+      var(--panel);
+  }
+}
+
+/* Botoes de resgatar/comprar: vermelho de Natal com borda dourada. */
+:root[data-season='christmas'] .daily-login-featured button,
+:root[data-season='christmas'] .daily-login-reward-card button,
+:root[data-season='christmas'] .battle-pass-premium-banner button,
+:root[data-season='christmas'] .battle-pass-blocker button,
+:root[data-season='christmas'] .battle-pass-reward-card button {
+  background: linear-gradient(180deg, #e8334d, #b3122e 60%, #7c0a1d);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(243, 193, 75, .85);
+}
+
+:root[data-season='christmas'] .daily-login-featured button:hover:not(:disabled),
+:root[data-season='christmas'] .daily-login-reward-card button:hover:not(:disabled),
+:root[data-season='christmas'] .battle-pass-premium-banner button:hover:not(:disabled),
+:root[data-season='christmas'] .battle-pass-blocker button:hover:not(:disabled),
+:root[data-season='christmas'] .battle-pass-reward-card button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--gold-bright), 0 0 20px rgba(214, 32, 58, .45);
+}
+
+/* Bloqueado fica neutro, para o vermelho marcar so o que da para fazer agora. */
+:root[data-season='christmas'] .daily-login-reward-card button:disabled,
+:root[data-season='christmas'] .battle-pass-reward-card button:disabled {
+  background: rgba(255, 255, 255, .06);
+  color: var(--parchment-dim);
+  box-shadow: inset 0 0 0 1px rgba(189, 238, 255, .16);
+  cursor: not-allowed;
+}
+
+/* Recompensa liberada hoje: brilho vermelho e dourado, como um presente. */
+:root[data-season='christmas'] .daily-login-reward-card--available,
+:root[data-season='christmas'] .battle-pass-reward-card--available {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(214, 32, 58, .2), rgb(var(--tone-panel) / .9) 60%);
+  box-shadow: 0 0 26px -6px rgba(214, 32, 58, .7), 0 0 0 1px rgba(243, 193, 75, .4);
+}
+
+/* Botao principal do componente Button (recuperar senha, modais, gestao). */
+:root[data-season='christmas'] .gfr-button-primary {
+  border-color: rgba(243, 193, 75, .85);
+  background-image: linear-gradient(180deg, #e8334d, #b3122e 60%, #7c0a1d);
+  color: #fff;
+  box-shadow: 0 10px 24px -10px rgba(179, 18, 46, .75);
+}
+
+/* ---------- Loja ---------- */
+:root[data-season='christmas'] .store-package-card .store-buy-button {
+  background: linear-gradient(180deg, #e8334d, #b3122e 60%, #7c0a1d) !important;
+  color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(243, 193, 75, .85), 0 10px 22px -8px rgba(179, 18, 46, .7) !important;
+}
+
+:root[data-season='christmas'] .store-package-card:hover {
+  border-color: rgba(214, 32, 58, .6) !important;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, .28), 0 0 30px rgba(214, 32, 58, .25);
+}
+
+/* ---------- Painel (AppShell legado) ---------- */
+:root[data-season='christmas'] .gfr-app-sidebar.panel-sidebar,
+:root[data-season='christmas'] .gfr-app-shell.panel-shell {
+  background-image: var(--gfr-snowflake-pattern);
+}
+
+/* Selo de contagem regressiva usado na Home, no login e no painel. */
+.gfr-countdown-flake {
+  display: inline-block;
+  color: var(--snow, #fff);
+  animation: gfrSpin 9s linear infinite;
+}
+
+@keyframes gfrSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gfr-garland-bulb,
+  .gfr-countdown-flake { animation: none; }
+}

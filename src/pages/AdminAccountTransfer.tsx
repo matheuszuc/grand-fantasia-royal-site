@@ -129,10 +129,10 @@ export default function AdminAccountTransfer() {
   }
 
   const fieldClass = 'mt-2 block w-full rounded-xl border border-slate-600/70 bg-slate-950/60 px-4 py-3.5 text-base text-slate-100 outline-2 outline-offset-2 outline-transparent transition placeholder:text-slate-500 hover:border-slate-500 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20'
-  const cardClass = 'rounded-2xl border border-slate-600/50 bg-[#230f27]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8'
-  const primaryButton = 'rounded-xl bg-amber-400 px-6 py-3.5 font-semibold text-[#27102c] transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-60'
+  const cardClass = 'rounded-2xl border border-slate-600/50 bg-[rgb(var(--tone-plum-mid))]/95 p-5 shadow-[0_24px_70px_-35px_rgba(0,0,0,0.85)] sm:p-8'
+  const primaryButton = 'rounded-xl bg-amber-400 px-6 py-3.5 font-semibold text-[rgb(var(--tone-plum-mid-2))] transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-60'
 
-  return <div className="relative min-h-screen overflow-hidden bg-[#160919] px-4 pb-16 text-slate-100 sm:px-6">
+  return <div className="relative min-h-screen overflow-hidden bg-[rgb(var(--tone-shell-alt))] px-4 pb-16 text-slate-100 sm:px-6">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(35,58,88,0.38),transparent_55%)]" />
     <div className="relative mx-auto max-w-4xl">
       <header className="flex items-center justify-between border-b border-white/10 py-5 sm:py-6">
@@ -221,7 +221,7 @@ export default function AdminAccountTransfer() {
 
           {error && <p className="rounded-xl border border-red-400/30 bg-red-950/50 p-4 text-sm text-red-100" role="alert">{error}</p>}
 
-          {result && <section className="space-y-2 rounded-2xl border border-emerald-400/30 bg-[#230f27] p-5 text-sm shadow-lg sm:p-7" role="status">
+          {result && <section className="space-y-2 rounded-2xl border border-emerald-400/30 bg-[rgb(var(--tone-plum-mid))] p-5 text-sm shadow-lg sm:p-7" role="status">
             <h2 className="mb-3 text-lg font-semibold text-emerald-300">{result.message}</h2>
             <p>Novo e-mail: <strong className="break-all">{result.email}</strong></p>
             <p>Discord: {result.discordUnlinked ? 'desvinculado' : 'não havia vínculo'}</p>
