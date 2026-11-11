@@ -35,7 +35,7 @@ export default function LandingPage() {
           </svg>
         )}
 
-        {isChristmas && <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.large} alt="" aria-hidden="true" />}
+        {isChristmas && <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.src} width={CHRISTMAS_LOGO.width} height={CHRISTMAS_LOGO.height} alt="" aria-hidden="true" />}
 
         <div className={styles.content} aria-labelledby="landing-title">
           <img className={styles.logo} src={BRAND.heroLogo} alt={BRAND.name} />

@@ -5,9 +5,11 @@ export type Season = 'christmas'
 export const ACTIVE_SEASON: Season | null = 'christmas'
 
 // Logo natalino (fundo transparente) em public/assets/christmas.
+// O logo aparece com no maximo ~260px, entao 480px cobre telas de alta densidade.
 export const CHRISTMAS_LOGO = {
-  large: '/assets/christmas/natal-brand-logo.webp',
-  small: '/assets/christmas/natal-brand-logo-480.webp',
+  src: '/assets/christmas/natal-brand-logo-480.webp',
+  width: 480,
+  height: 333,
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

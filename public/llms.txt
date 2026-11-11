@@ -1,0 +1,24 @@
+# GF Royal
+
+> Portal oficial do GF Royal, servidor privado do MMORPG Grand Fantasia. No site o jogador cria a conta, baixa o cliente do jogo, compra Royal Coin, acompanha recompensas (Escala, Login Diário e Passe de Batalha) e consulta rankings e itens.
+
+O site está em português do Brasil, com versões em inglês, espanhol e francês. As áreas de painel do jogador e de gestão exigem login e não devem ser indexadas.
+
+## Páginas públicas
+
+- [Início](https://gfroyal.com/): apresentação do servidor, notícias e vídeos da comunidade
+- [Criar conta](https://gfroyal.com/register): cadastro de nova conta
+- [Entrar](https://gfroyal.com/login): acesso ao painel do jogador
+- [Download](https://gfroyal.com/download): links para baixar o cliente do jogo
+- [Hall da Fama](https://gfroyal.com/hall-da-fama): ranking PvP e recordes dos jogadores
+- [Loja](https://gfroyal.com/loja): pacotes de Royal Coin, pagos via Pix
+- [Wiki Royal](https://gfroyal.com/wiki): catálogo de itens do jogo
+
+## Documentos
+
+- [Termos de Uso](https://gfroyal.com/termos)
+- [Política de Privacidade](https://gfroyal.com/privacidade)
+
+## Optional
+
+- [Discord oficial](https://discord.gg/jnY8XxVmu3): suporte, anúncios e eventos

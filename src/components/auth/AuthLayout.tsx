@@ -45,7 +45,7 @@ export default function AuthLayout({
       <section className={styles.visual} aria-hidden="true">
         {isChristmas && (
           <div className={styles.seasonBadge}>
-            <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.large} alt="" />
+            <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.src} width={CHRISTMAS_LOGO.width} height={CHRISTMAS_LOGO.height} alt="" />
             <strong>{t.season.christmas.ribbon}</strong>
             <ChristmasCountdown className={styles.seasonCountdown} />
           </div>
@@ -53,7 +53,7 @@ export default function AuthLayout({
       </section>
 
       <section className={styles.panel} aria-labelledby="auth-page-title">
-        {isChristmas && <img className={styles.seasonMobileLogo} src={CHRISTMAS_LOGO.large} alt="" aria-hidden="true" />}
+        {isChristmas && <img className={styles.seasonMobileLogo} src={CHRISTMAS_LOGO.src} width={CHRISTMAS_LOGO.width} height={CHRISTMAS_LOGO.height} alt="" aria-hidden="true" />}
         <div className={styles.formWrap}>
           <p className={styles.eyebrow}>{eyebrow}</p>
           {children}
