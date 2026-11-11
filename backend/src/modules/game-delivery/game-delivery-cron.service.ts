@@ -27,7 +27,7 @@ export function registerGameDeliveryCron() {
     return;
   }
 
-  return cron.schedule(expression, () => void trackScheduledOperation(() => runGameDeliveryJob(), "game_delivery"), {
+  return cron.schedule(expression, () => trackScheduledOperation(() => runGameDeliveryJob(), "game_delivery"), {
     noOverlap: true
   });
 }
