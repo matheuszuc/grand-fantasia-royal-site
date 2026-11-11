@@ -207,7 +207,7 @@
   height: 40px;
   place-items: center;
   border-radius: 8px;
-  background: #100512;
+  background: rgb(var(--tone-deep));
 }
 
 .resultText {
@@ -282,7 +282,7 @@
   border-radius: 10px;
   background:
     radial-gradient(circle at 50% 40%, rgba(237, 227, 203, 0.06), transparent 70%),
-    #100512;
+    rgb(var(--tone-deep));
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
   color: inherit;
   cursor: pointer;

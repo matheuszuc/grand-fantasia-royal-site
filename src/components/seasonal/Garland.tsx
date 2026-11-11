@@ -1,4 +1,6 @@
+import { useLocation } from 'react-router-dom'
 import { ACTIVE_SEASON } from '../../config/season'
+import { isAdminPath } from './seasonalRoutes'
 
 const SEGMENT_WIDTH = 200
 const SEGMENT_HEIGHT = 64
@@ -46,9 +48,10 @@ function Segment({ index }: { index: number }) {
 }
 
 // Festao de pinheiro com luzes piscando, pendurado sob o cabecalho publico.
-// So aparece na temporada de Natal.
+// So aparece na temporada de Natal, e nunca na area de gestao.
 export default function Garland() {
-  if (ACTIVE_SEASON !== 'christmas') return null
+  const { pathname } = useLocation()
+  if (ACTIVE_SEASON !== 'christmas' || isAdminPath(pathname)) return null
   return (
     <div aria-hidden="true" className="gfr-garland">
       <div className="gfr-garland-track">

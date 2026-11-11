@@ -38,6 +38,23 @@
   --tone-panel-2: 36 19 31;
   --tone-plum-bright: 42 13 48;
   --tone-plum-bright-alt: 42 21 48;
+  --tone-ink-deep: 7 3 10;
+  --tone-ink-plum-3: 9 3 10;
+  --tone-ink-plum: 10 3 11;
+  --tone-ink-plum-2: 13 4 15;
+  --tone-abyss-3: 15 5 17;
+  --tone-void: 17 3 19;
+  --tone-void-2: 17 6 20;
+  --tone-shell-3: 19 7 22;
+  --tone-plum-soft: 28 12 32;
+  --tone-plum-deep: 32 9 36;
+  --tone-plum-mid: 35 15 39;
+  --tone-plum-mid-2: 39 16 44;
+  --tone-plum-haze: 42 24 48;
+  --tone-orchid-dim: 45 21 52;
+  --tone-orchid-dark-alt: 49 19 56;
+  --tone-orchid-dark: 49 20 56;
+  --tone-orchid: 58 16 66;
 
   /* --- Legacy --gfr-* tokens remapped onto the Royal palette so existing
      components (royal.* Tailwind classes) inherit the new look. --- */
