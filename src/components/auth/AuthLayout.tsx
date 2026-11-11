@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../../config/season'
 import { useTranslation } from '../../i18n'
+import { ChristmasCountdown } from '../seasonal'
 import styles from './AuthLayout.module.css'
 
 type AuthLayoutProps = {
@@ -46,6 +47,7 @@ export default function AuthLayout({
           <div className={styles.seasonBadge}>
             <img className={styles.seasonLogo} src={CHRISTMAS_LOGO.large} alt="" />
             <strong>{t.season.christmas.ribbon}</strong>
+            <ChristmasCountdown className={styles.seasonCountdown} />
           </div>
         )}
       </section>

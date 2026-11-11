@@ -240,6 +240,22 @@
 }
 
 /* ---------- Tema de Natal ---------- */
+.seasonCountdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  border: 1px solid rgba(189, 238, 255, 0.45);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: rgba(6, 40, 26, 0.8);
+  color: var(--snow);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
 :global(:root[data-season='christmas']) .header {
   background:
     linear-gradient(90deg, rgb(var(--tone-panel) / 0.98) 36%, rgb(var(--tone-panel) / 0.5) 62%, rgb(var(--tone-panel) / 0.1)),
