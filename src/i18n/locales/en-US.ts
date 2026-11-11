@@ -866,6 +866,7 @@ const enUS: Translations = {
   privacy: { title: 'Privacy Policy' },
 
   languageSwitcher: { label: 'Language' },
+  season: { christmas: { ribbon: 'Royal Christmas', countdown: '{days} days until Christmas', countdownOne: '1 day until Christmas', today: 'Merry Christmas, adventurer!', holidays: 'Happy holidays and a happy New Year!' } },
 }
 
 export default enUS

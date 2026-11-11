@@ -4,7 +4,7 @@
   align-items: center;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  background: rgba(12, 4, 13, 0.36);
+  background: rgb(var(--tone-abyss) / 0.36);
   color: var(--parchment-dim);
   font-family: Cinzel, Georgia, serif;
   font-size: 12px;

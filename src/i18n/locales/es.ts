@@ -820,6 +820,7 @@ const es: Translations = {
   privacy: { title: 'Política de Privacidad' },
 
   languageSwitcher: { label: 'Idioma' },
+  season: { christmas: { ribbon: 'Navidad Royal', countdown: 'Faltan {days} días para Navidad', countdownOne: 'Falta 1 día para Navidad', today: '¡Feliz Navidad, aventurero!', holidays: '¡Felices fiestas y próspero Año Nuevo!' } },
 }
 
 export default es

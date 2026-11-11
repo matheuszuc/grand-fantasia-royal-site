@@ -59,8 +59,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 42% 40% at 50% 80%, rgba(11, 6, 16, 0.82), rgba(11, 6, 16, 0.3) 70%, transparent),
-    linear-gradient(0deg, var(--midnight) 2%, rgba(11, 6, 16, 0.2) 45%, transparent 70%);
+    radial-gradient(ellipse 42% 40% at 50% 80%, rgb(var(--tone-midnight) / 0.82), rgb(var(--tone-midnight) / 0.3) 70%, transparent),
+    linear-gradient(0deg, var(--midnight) 2%, rgb(var(--tone-midnight) / 0.2) 45%, transparent 70%);
 }
 
 .content {
@@ -121,6 +121,19 @@
   text-transform: uppercase;
   box-shadow: 0 0 30px rgba(179, 18, 46, 0.5);
 }
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.badges .live { margin: 0; }
+
+.capWord { position: relative; }
 
 .liveDot {
   width: 9px;
@@ -220,7 +233,7 @@
   position: relative;
   border: 1px solid var(--hairline);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(36, 19, 31, 0.92), rgba(20, 10, 20, 0.95));
+  background: linear-gradient(180deg, rgb(var(--tone-panel-2) / 0.92), rgb(var(--tone-night) / 0.95));
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
 }
 
@@ -349,7 +362,7 @@
   flex-direction: column;
   justify-content: flex-end;
   background:
-    linear-gradient(0deg, rgba(11, 6, 16, 0.97) 30%, rgba(11, 6, 16, 0.25) 85%),
+    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.97) 30%, rgb(var(--tone-midnight) / 0.25) 85%),
     url('/assets/cap70/cap70-key-art.webp') 70% 30% / cover;
 }
 
@@ -395,6 +408,164 @@
 .videoDetails p { margin: 6px 0 0; color: var(--parchment); }
 .videoControls { flex: 0 0 auto; margin-top: 0; }
 .videoControls button { width: 42px; padding: 8px; }
+
+/* ---------- Tema de Natal ---------- */
+:global(:root[data-season='christmas']) .page {
+  background:
+    radial-gradient(ellipse at 15% 35%, rgba(214, 32, 58, 0.14), transparent 40rem),
+    radial-gradient(ellipse at 100% 65%, rgba(47, 163, 107, 0.16), transparent 36rem),
+    var(--gfr-snowflake-pattern),
+    linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 60%, var(--ink) 100%);
+}
+
+/* Noite de inverno sobre a arte: cantos de vidro congelado e um frio azulado. */
+.heroFrost {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0% 8%, rgba(225, 245, 255, 0.5), rgba(225, 245, 255, 0.12) 12rem, transparent 20rem),
+    radial-gradient(circle at 100% 8%, rgba(225, 245, 255, 0.5), rgba(225, 245, 255, 0.12) 12rem, transparent 20rem),
+    radial-gradient(circle at 0% 100%, rgba(225, 245, 255, 0.28), transparent 16rem),
+    radial-gradient(circle at 100% 100%, rgba(225, 245, 255, 0.28), transparent 16rem),
+    linear-gradient(0deg, rgba(6, 18, 13, 0.55), transparent 40%);
+  mix-blend-mode: screen;
+}
+
+/* Noite fria no topo da arte, emendando no cabecalho verde. */
+.heroArt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(var(--tone-midnight) / 0.85) 0%, rgb(var(--tone-midnight) / 0.25) 18%, transparent 34%);
+  opacity: 0;
+}
+
+:global(:root[data-season='christmas']) .heroArt::before { opacity: 1; }
+
+.snowDrift {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: clamp(48px, 7vw, 90px);
+  pointer-events: none;
+  filter: drop-shadow(0 -6px 14px rgba(189, 238, 255, 0.25));
+}
+
+.snowDriftBack { fill: var(--snow-shadow); }
+.snowDriftFront { fill: var(--snow); }
+
+.ribbon {
+  position: relative;
+  margin: 0 0 6px;
+  padding: 0 26px;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
+}
+
+.ribbon span {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  border-top: 1px solid var(--gold);
+  border-bottom: 1px solid var(--gold);
+  padding: 7px 26px;
+  background: linear-gradient(180deg, #e42a44, #a50e26 70%, #7c0a1d);
+  color: #fff4d6;
+  font-family: 'Cinzel Decorative', Cinzel, serif;
+  font-size: clamp(0.85rem, 1.6vw, 1.05rem);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Pontas da faixa, recortadas em "V". */
+.ribbon::before,
+.ribbon::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  width: 38px;
+  height: 100%;
+  background: #8a0b21;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 50%);
+}
+
+.ribbon::before { left: 0; }
+.ribbon::after { right: 0; transform: scaleX(-1); }
+
+.santaHat {
+  position: absolute;
+  top: -0.27em;
+  left: -0.1em;
+  z-index: 1;
+  width: 0.6em;
+  height: auto;
+  transform: rotate(-22deg);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid rgba(189, 238, 255, 0.55);
+  border-radius: 10px;
+  padding: 9px 18px;
+  background: linear-gradient(180deg, rgba(15, 90, 58, 0.92), rgba(6, 40, 26, 0.92));
+  color: var(--snow);
+  font-family: Cinzel, Georgia, serif;
+  font-size: clamp(0.85rem, 1.8vw, 1rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 26px rgba(47, 163, 107, 0.4);
+}
+
+:global(:root[data-season='christmas']) .live {
+  background: linear-gradient(180deg, #b0122c, #5c0716);
+}
+
+/* Neve sobre o botao principal e os cards. */
+:global(:root[data-season='christmas']) .primaryAction { position: relative; }
+
+:global(:root[data-season='christmas']) .primaryAction::before,
+:global(:root[data-season='christmas']) .featureCard::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -2px;
+  left: -2px;
+  height: 18px;
+  background: var(--gfr-snowcap) repeat-x 0 0 / 96px 18px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+:global(:root[data-season='christmas']) .featureCard::after {
+  top: -10px;
+  right: 2px;
+  left: 2px;
+  height: 22px;
+  background-size: 132px 22px;
+}
+
+:global(:root[data-season='christmas']) .featureIcon {
+  border-color: rgba(189, 238, 255, 0.45);
+  background: radial-gradient(circle, rgba(214, 32, 58, 0.32), rgba(15, 90, 58, 0.4));
+}
+
+:global(:root[data-season='christmas']) .newsTagEvent {
+  border-color: rgba(76, 240, 143, 0.5);
+  background: rgba(15, 90, 58, 0.4);
+  color: #8ff5b8;
+}
 
 @keyframes heroZoom {
   to { transform: scale(1.06); }

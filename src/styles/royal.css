@@ -141,7 +141,7 @@
   object-fit: cover;
   box-shadow:
     0 0 0 1px rgba(243, 193, 75, 0.5),
-    0 0 0 8px rgba(22, 7, 25, 0.9),
+    0 0 0 8px rgb(var(--tone-shell) / 0.9),
     0 0 0 9px rgba(243, 193, 75, 0.25),
     0 30px 60px -20px rgba(0, 0, 0, 0.7),
     0 0 90px -10px rgba(243, 193, 75, 0.35);
@@ -577,7 +577,7 @@
   border-radius: 0;
   background:
     linear-gradient(90deg, rgba(215, 168, 62, 0.18), transparent 18%, transparent 82%, rgba(215, 168, 62, 0.16)),
-    linear-gradient(180deg, rgba(14, 5, 16, 0.94), rgba(22, 9, 25, 0.8));
+    linear-gradient(180deg, rgb(var(--tone-abyss-2) / 0.94), rgb(var(--tone-shell-alt) / 0.8));
   box-shadow:
     inset 0 -1px 0 rgba(244, 215, 132, 0.18),
     0 18px 55px rgba(0, 0, 0, 0.38),
@@ -668,7 +668,7 @@
   min-height: max(800px, 100svh);
   padding-top: 118px;
   background:
-    linear-gradient(90deg, rgba(12, 4, 13, 0.96) 0%, rgba(14, 5, 16, 0.84) 25%, rgba(18, 6, 21, 0.42) 52%, rgba(13, 4, 15, 0.18) 72%, rgba(10, 3, 11, 0.42) 100%),
+    linear-gradient(90deg, rgb(var(--tone-abyss) / 0.96) 0%, rgb(var(--tone-abyss-2) / 0.84) 25%, rgb(var(--tone-deep-2) / 0.42) 52%, rgba(13, 4, 15, 0.18) 72%, rgba(10, 3, 11, 0.42) 100%),
     linear-gradient(180deg, rgba(10, 3, 11, 0.18) 0%, rgba(10, 3, 11, 0.12) 48%, rgba(10, 3, 11, 0.9) 100%);
   background-position: center center, center center;
   background-repeat: no-repeat;
@@ -779,7 +779,7 @@
 .royal-home-journey-section {
   background:
     linear-gradient(90deg, rgba(215, 168, 62, 0.06), transparent 28%, transparent 72%, rgba(49, 139, 255, 0.06)),
-    rgba(14, 5, 16, 0.42);
+    rgb(var(--tone-abyss-2) / 0.42);
 }
 
 .royal-journey-steps {
@@ -832,7 +832,7 @@
   border-color: rgba(215, 168, 62, 0.5);
   border-radius: 2px;
   background:
-    linear-gradient(180deg, rgba(30, 11, 34, 0.94), rgba(15, 5, 17, 0.96)),
+    linear-gradient(180deg, rgb(var(--tone-plum-dark) / 0.94), rgba(15, 5, 17, 0.96)),
     radial-gradient(ellipse at 50% 0%, rgba(49, 139, 255, 0.18), transparent 65%);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.54),
@@ -889,7 +889,7 @@
   width: 278px;
   border-right-color: rgba(215, 168, 62, 0.42);
   background:
-    linear-gradient(180deg, rgba(22, 9, 25, 0.96), rgba(13, 4, 15, 0.94)),
+    linear-gradient(180deg, rgb(var(--tone-shell-alt) / 0.96), rgba(13, 4, 15, 0.94)),
     radial-gradient(ellipse at 50% 0%, rgba(215, 168, 62, 0.09), transparent 18rem);
 }
 
@@ -1161,7 +1161,7 @@
     padding-top: 104px;
     background:
       linear-gradient(180deg, rgba(10, 3, 11, 0.7) 0%, rgba(10, 3, 11, 0.38) 35%, rgba(10, 3, 11, 0.92) 100%),
-      linear-gradient(90deg, rgba(12, 4, 13, 0.9), rgba(12, 4, 13, 0.28) 70%);
+      linear-gradient(90deg, rgb(var(--tone-abyss) / 0.9), rgb(var(--tone-abyss) / 0.28) 70%);
     background-position: center center, center center;
     background-repeat: no-repeat;
     background-size: cover;
@@ -1199,7 +1199,7 @@
   border: 1px solid var(--hairline);
   border-radius: 16px;
   background:
-    linear-gradient(90deg, rgba(27, 15, 28, 0.98) 40%, rgba(27, 15, 28, 0.45)),
+    linear-gradient(90deg, rgb(var(--tone-panel) / 0.98) 40%, rgb(var(--tone-panel) / 0.45)),
     url('/assets/cap70/hall-emperor.webp') right 40% / 60% auto no-repeat,
     var(--panel);
   padding: clamp(22px, 4vw, 34px);
@@ -1309,7 +1309,7 @@
   background:
     radial-gradient(circle at 50% 48%, rgba(243, 193, 75, 0.2), transparent 0 35%),
     radial-gradient(circle at 50% 50%, rgba(127, 227, 255, 0.08), transparent 0 66%),
-    rgba(12, 4, 13, 0.68);
+    rgb(var(--tone-abyss) / 0.68);
   box-shadow:
     inset 0 0 0 6px rgba(243, 193, 75, 0.06),
     inset 0 0 0 1px rgba(127, 227, 255, 0.14),
@@ -1363,7 +1363,7 @@
   gap: 12px;
   border: 1px solid rgba(243, 193, 75, 0.24);
   border-radius: 14px;
-  background: rgba(22, 7, 25, 0.72);
+  background: rgb(var(--tone-shell) / 0.72);
   padding: 18px;
 }
 
@@ -1547,7 +1547,7 @@
   justify-items: center;
   border: 1px solid rgba(237, 227, 203, 0.1);
   border-radius: 12px;
-  background: rgba(42, 13, 48, 0.86);
+  background: rgb(var(--tone-plum-bright) / 0.86);
   padding: 13px;
   text-align: center;
 }
@@ -1572,7 +1572,7 @@
 
 .battle-pass-reward-card--premium-required {
   border-color: rgba(240, 210, 100, 0.26);
-  background: linear-gradient(180deg, rgba(243, 193, 75, 0.08), rgba(42, 13, 48, 0.86));
+  background: linear-gradient(180deg, rgba(243, 193, 75, 0.08), rgb(var(--tone-plum-bright) / 0.86));
 }
 
 .daily-login-reward-top,
@@ -1757,7 +1757,7 @@
   margin-bottom: 16px;
   border: 1px solid rgba(237, 227, 203, 0.1);
   border-radius: 999px;
-  background: rgba(12, 4, 13, 0.38);
+  background: rgb(var(--tone-abyss) / 0.38);
   padding: 5px;
 }
 

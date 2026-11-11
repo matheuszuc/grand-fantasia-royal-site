@@ -37,7 +37,7 @@ export default function RoyalButton({
             width: 14,
             height: 14,
             borderRadius: '50%',
-            border: '2px solid rgba(12, 4, 13,0.3)',
+            border: '2px solid rgb(var(--tone-abyss)/0.3)',
             borderTopColor: 'var(--ink)',
             display: 'inline-block',
             animation: 'gfr-spin 0.7s linear infinite',

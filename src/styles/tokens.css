@@ -17,6 +17,28 @@
   --magenta: #e0388f;
   --hairline: rgba(243, 193, 75, 0.28);
 
+  /* --- Background tones as RGB channels, used as rgb(var(--tone-x) / alpha).
+     Seasonal themes (src/styles/seasons/) remap these to recolor every panel,
+     overlay and shell at once. --- */
+  --tone-midnight: 11 6 16;
+  --tone-abyss: 12 4 13;
+  --tone-abyss-alt: 12 4 14;
+  --tone-abyss-2: 14 5 16;
+  --tone-deep: 16 5 18;
+  --tone-deep-2: 18 6 21;
+  --tone-night: 20 10 20;
+  --tone-midnight-2: 20 10 22;
+  --tone-shell: 22 7 25;
+  --tone-shell-alt: 22 9 25;
+  --tone-shell-2: 27 9 31;
+  --tone-panel: 27 15 28;
+  --tone-plum-dark: 30 11 34;
+  --tone-plum-dark-alt: 30 12 34;
+  --tone-plum: 35 11 39;
+  --tone-panel-2: 36 19 31;
+  --tone-plum-bright: 42 13 48;
+  --tone-plum-bright-alt: 42 21 48;
+
   /* --- Legacy --gfr-* tokens remapped onto the Royal palette so existing
      components (royal.* Tailwind classes) inherit the new look. --- */
   --gfr-color-ink: var(--ink);

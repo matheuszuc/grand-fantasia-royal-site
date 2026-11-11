@@ -62,7 +62,7 @@
   margin-bottom: 18px;
   border: 1px solid var(--hairline);
   border-radius: 12px;
-  background: rgba(42, 13, 48, 0.78);
+  background: rgb(var(--tone-plum-bright) / 0.78);
   padding: 14px;
 }
 
@@ -84,7 +84,7 @@
   width: 100%;
   border: 1px solid rgba(237, 227, 203, 0.14);
   border-radius: 8px;
-  background: rgba(12, 4, 13, 0.72);
+  background: rgb(var(--tone-abyss) / 0.72);
   color: var(--parchment);
   cursor: pointer;
   font: 400 14px 'Inter', system-ui, sans-serif;
@@ -120,7 +120,7 @@
   width: 100%;
   border: 1px solid rgba(237, 227, 203, 0.14);
   border-radius: 8px;
-  background: rgba(12, 4, 13, 0.72);
+  background: rgb(var(--tone-abyss) / 0.72);
   color: var(--parchment);
   font: 400 14px 'Inter', system-ui, sans-serif;
   outline: none;
@@ -143,7 +143,7 @@
   min-height: 148px;
   border: 1px solid var(--hairline);
   border-radius: 8px;
-  background: rgba(42, 13, 48, 0.86);
+  background: rgb(var(--tone-plum-bright) / 0.86);
   padding: 12px;
 }
 
@@ -160,7 +160,7 @@
 .itemCard:hover,
 .itemCard:focus-visible {
   border-color: var(--gold);
-  box-shadow: 0 8px 24px rgba(12, 4, 13, 0.45);
+  box-shadow: 0 8px 24px rgb(var(--tone-abyss) / 0.45);
   outline: none;
   transform: translateY(-2px);
   z-index: 5;
@@ -177,7 +177,7 @@
   max-width: 240px;
   border: 1px solid var(--gold);
   border-radius: 8px;
-  background: rgba(16, 5, 18, 0.97);
+  background: rgb(var(--tone-deep) / 0.97);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
   opacity: 0;
   padding: 10px 12px;
@@ -327,7 +327,7 @@
 .state {
   border: 1px solid var(--hairline);
   border-radius: 12px;
-  background: rgba(42, 13, 48, 0.82);
+  background: rgb(var(--tone-plum-bright) / 0.82);
   color: var(--parchment-dim);
   font-family: 'Inter', system-ui, sans-serif;
   padding: 28px;

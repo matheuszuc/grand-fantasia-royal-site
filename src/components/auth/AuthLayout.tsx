@@ -1,5 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ACTIVE_SEASON } from '../../config/season'
+import { useTranslation } from '../../i18n'
+import { ChristmasCountdown } from '../seasonal'
 import styles from './AuthLayout.module.css'
 
 type AuthLayoutProps = {
@@ -21,6 +24,9 @@ export default function AuthLayout({
   eyebrow,
   art = 'login',
 }: AuthLayoutProps) {
+  const { t } = useTranslation()
+  const isChristmas = ACTIVE_SEASON === 'christmas'
+
   return (
     <main className={styles.shell} style={{ '--auth-art': artByVariant[art], '--auth-art-position': art === 'register' ? 'center 100%' : 'center 25%' } as CSSProperties}>
       <header className={styles.header}>
@@ -29,7 +35,14 @@ export default function AuthLayout({
         </Link>
       </header>
 
-      <section className={styles.visual} aria-hidden="true" />
+      <section className={styles.visual} aria-hidden="true">
+        {isChristmas && (
+          <div className={styles.seasonBadge}>
+            <strong>{t.season.christmas.ribbon}</strong>
+            <ChristmasCountdown className={styles.seasonCountdown} />
+          </div>
+        )}
+      </section>
 
       <section className={styles.panel} aria-labelledby="auth-page-title">
         <div className={styles.formWrap}>
