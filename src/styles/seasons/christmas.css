@@ -1,8 +1,7 @@
 /*
   Tema de Natal. Tudo aqui fica sob :root[data-season='christmas'], que o
-  main.tsx so liga quando src/config/season.ts considera a temporada ativa.
-  Desligar o tema = remover o atributo; nenhuma regra abaixo vaza para o visual
-  padrao.
+  main.tsx aplica a partir de ACTIVE_SEASON (src/config/season.ts). Trocar de
+  tema = mudar ACTIVE_SEASON; nenhuma regra abaixo vaza para o visual padrao.
 */
 
 :root[data-season='christmas'] {

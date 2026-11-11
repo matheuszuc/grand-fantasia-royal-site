@@ -18,30 +18,24 @@ const season = load('src/config/season.ts')
 const routes = load('src/components/seasonal/seasonalRoutes.ts')
 const day = (iso) => new Date(`${iso}T12:00:00`)
 
-test('o tema de Natal liga sozinho de 1/nov a 6/jan e desliga fora disso', () => {
-  for (const date of ['2026-11-01', '2026-11-11', '2026-12-25', '2026-12-31', '2027-01-01', '2027-01-06']) {
-    assert.equal(season.resolveSeason(day(date), undefined), 'christmas', date)
-  }
-  for (const date of ['2026-10-31', '2027-01-07', '2027-03-15', '2027-07-01']) {
-    assert.equal(season.resolveSeason(day(date), undefined), null, date)
-  }
+test('o tema de Natal e o tema fixo do site, sem depender de data ou variavel de ambiente', () => {
+  assert.equal(season.ACTIVE_SEASON, 'christmas')
+  const source = read('src/config/season.ts')
+  assert.doesNotMatch(source, /import\.meta\.env/)
+  assert.doesNotMatch(source, /resolveSeason|CHRISTMAS_WINDOW/)
+  assert.match(read('src/main.tsx'), /document\.documentElement\.dataset\.season = ACTIVE_SEASON/)
 })
 
-test('VITE_SEASONAL_THEME forca o tema ligado ou desligado em qualquer data', () => {
-  assert.equal(season.resolveSeason(day('2027-07-01'), 'christmas'), 'christmas')
-  assert.equal(season.resolveSeason(day('2027-07-01'), ' Christmas '), 'christmas')
-  assert.equal(season.resolveSeason(day('2026-12-24'), 'off'), null)
-  assert.equal(season.resolveSeason(day('2026-12-24'), 'none'), null)
-  assert.equal(season.resolveSeason(day('2026-12-24'), ''), 'christmas')
-})
-
-test('a contagem regressiva vai ate o dia 25 e depois para', () => {
+test('a contagem regressiva so conta em novembro e dezembro, ate o dia 25', () => {
+  assert.equal(season.daysUntilChristmas(day('2026-11-01')), 54)
   assert.equal(season.daysUntilChristmas(day('2026-11-11')), 44)
   assert.equal(season.daysUntilChristmas(day('2026-12-24')), 1)
   assert.equal(season.daysUntilChristmas(day('2026-12-25')), 0)
+  // Depois do Natal e no resto do ano a interface mostra "Boas festas".
   assert.equal(season.daysUntilChristmas(day('2026-12-26')), null)
-  // Em janeiro nao conta para o Natal do ano seguinte.
   assert.equal(season.daysUntilChristmas(day('2027-01-03')), null)
+  assert.equal(season.daysUntilChristmas(day('2027-06-15')), null)
+  assert.equal(season.daysUntilChristmas(day('2027-10-31')), null)
 })
 
 test('a gestao nao recebe neve nem festao e o painel recebe neve mais leve', () => {
