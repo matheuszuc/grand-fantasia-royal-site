@@ -4,16 +4,6 @@
   padding-top: 24px;
 }
 
-.pageTools {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: -8px;
-}
-
-.languageSwitcher {
-  z-index: 5;
-}
-
 .summaryGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -246,12 +236,17 @@
   padding-top: 24px;
 }
 
+.skeletonHero,
 .skeletonCard,
 .skeletonWide {
   border-radius: 12px;
   background: linear-gradient(90deg, rgba(237, 227, 203, 0.06), rgba(237, 227, 203, 0.12), rgba(237, 227, 203, 0.06));
   background-size: 240% 100%;
   animation: shimmer 1.3s ease infinite;
+}
+
+.skeletonHero {
+  height: 150px;
 }
 
 .skeletonCard {
@@ -291,6 +286,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skeletonHero,
   .skeletonCard,
   .skeletonWide {
     animation: none;
@@ -299,10 +295,20 @@
 
 /* CAP 70: boas-vindas com avatar */
 .heroBanner { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 22px; overflow: hidden; margin-bottom: 18px; border: 1px solid rgba(243, 193, 75, .25); border-radius: 16px; padding: 24px 28px; background: linear-gradient(90deg, rgb(var(--tone-panel) / .98) 42%, rgb(var(--tone-panel) / .45)), url('/assets/cap70/home-palace.webp') right 40% / 60% no-repeat, var(--panel); box-shadow: 0 20px 50px rgba(0, 0, 0, .4); }
-.heroBanner h2 { margin: 4px 0; color: var(--parchment); font-family: Cinzel, Georgia, serif; font-size: clamp(1.5rem, 3vw, 2rem); }
-.heroBanner h2 span { color: var(--gold-bright); }
+.heroBanner h1 { margin: 4px 0; color: var(--parchment); font-family: Cinzel, Georgia, serif; font-size: clamp(1.5rem, 3vw, 2rem); }
+.heroBanner h1 span { color: var(--gold-bright); }
+.heroCountdown { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; border: 1px solid rgba(189, 238, 255, .45); border-radius: 999px; padding: 6px 14px; background: rgba(6, 40, 26, .8); color: var(--snow); font-family: Cinzel, Georgia, serif; font-size: .78rem; font-weight: 800; letter-spacing: .06em; }
 .heroHint { margin: 0; color: var(--parchment-dim); font-size: .9rem; }
 .heroAvatar { position: relative; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
 .heroAvatar > span:last-child { position: absolute; right: 0; bottom: 2px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--gold); border-radius: 50%; background: var(--crimson); color: #fff; font-size: .8rem; }
 .heroCta { margin-left: auto; border-radius: 10px; padding: 12px 22px; background: linear-gradient(180deg, #fff0b8, var(--gold) 45%, #c48a22); color: #3a1500; font-family: Cinzel, Georgia, serif; font-size: .82rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 8px 24px rgba(243, 193, 75, .3); }
 @media (max-width: 640px) { .heroBanner { background: var(--panel); } .heroCta { margin-left: 0; } }
+@media (max-width: 640px) {
+  /* No celular a arte de Natal ocupa o card inteiro, bem esmaecida atras do texto. */
+  :global(:root[data-season='christmas']) .heroBanner {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-panel) / 0.6), rgb(var(--tone-panel) / 0.9) 55%, rgb(var(--tone-panel) / 0.97)),
+      url('/assets/christmas/natal-tree-1000.webp') 30% 20% / cover no-repeat,
+      var(--panel);
+  }
+}

@@ -49,10 +49,13 @@ export default function LandingPage() {
             </h1>
           )}
           <div className={styles.badges}>
-            <p className={styles.live}><span className={styles.liveDot} />{t.home.heroPanelKicker}</p>
-            {isChristmas && <ChristmasCountdown className={styles.countdown} />}
+            {isChristmas ? (
+              <ChristmasCountdown className={styles.countdown} />
+            ) : (
+              <p className={styles.live}><span className={styles.liveDot} />{t.home.heroPanelKicker}</p>
+            )}
           </div>
-          <p className={styles.tagline}>{t.home.heroSubtitle}</p>
+          <p className={styles.tagline}>{isChristmas ? t.season.christmas.heroSubtitle : t.home.heroSubtitle}</p>
 
           <LandingActions isAuthenticated={isAuthenticated} isLoading={isLoading} />
         </div>
