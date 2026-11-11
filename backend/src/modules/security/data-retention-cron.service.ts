@@ -19,7 +19,7 @@ export function registerDataRetentionCron() {
     console.warn("data retention cron: invalid or empty expression, cron not registered");
     return;
   }
-  return cron.schedule(expression, () => void trackScheduledOperation(() => runDataRetentionJob(), "data_retention"), {
+  return cron.schedule(expression, () => trackScheduledOperation(() => runDataRetentionJob(), "data_retention"), {
     timezone: "America/Sao_Paulo"
   });
 }
