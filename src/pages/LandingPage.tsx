@@ -28,13 +28,14 @@ export default function LandingPage() {
     <main className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.heroArt} aria-hidden="true" />
-        {isChristmas && <div className={styles.heroFrost} aria-hidden="true" />}
         {isChristmas && (
           <svg className={styles.snowDrift} viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <path className={styles.snowDriftBack} d="M0 52 C120 30 220 44 330 40 S560 18 700 34 S930 52 1060 30 S1300 20 1440 40 V90 H0 Z" />
             <path className={styles.snowDriftFront} d="M0 64 C140 50 260 70 400 58 S640 44 760 60 S1000 74 1140 56 S1340 50 1440 62 V90 H0 Z" />
           </svg>
         )}
+
+        {isChristmas && <img className={styles.seasonLogo} src="/assets/christmas/natal-logo.webp" alt="" aria-hidden="true" />}
 
         <div className={styles.content} aria-labelledby="landing-title">
           <img className={styles.logo} src={BRAND.heroLogo} alt={BRAND.name} />

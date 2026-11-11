@@ -110,8 +110,19 @@
   box-shadow: 0 0 12px rgba(214, 32, 58, 0.45);
 }
 
-:global(:root[data-season='christmas']) .summaryCard,
-:global(:root[data-season='christmas']) .heroBanner { position: relative; overflow: visible; }
+:global(:root[data-season='christmas']) .summaryCard {
+  position: relative;
+  overflow: visible;
+}
+
+:global(:root[data-season='christmas']) .heroBanner {
+  position: relative;
+  overflow: visible;
+  background:
+    linear-gradient(90deg, rgb(var(--tone-panel) / 0.98) 40%, rgb(var(--tone-panel) / 0.35)),
+    url('/assets/christmas/natal-tree-1000.webp') right 58% / 60% no-repeat,
+    var(--panel);
+}
 
 :global(:root[data-season='christmas']) .summaryCard::before,
 :global(:root[data-season='christmas']) .heroBanner::before {

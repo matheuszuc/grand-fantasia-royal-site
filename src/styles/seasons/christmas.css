@@ -197,6 +197,19 @@
   pointer-events: none;
 }
 
+/* ---------- Artes de Natal em paginas com banner ---------- */
+:root[data-season='christmas'] .hall-hero::before {
+  background:
+    linear-gradient(0deg, var(--midnight) 0%, rgb(var(--tone-midnight) / .3) 55%, rgb(var(--tone-midnight) / .6)),
+    url('/assets/christmas/natal-castle.webp') center 35% / cover;
+}
+
+:root[data-season='christmas'] .download-hero::before {
+  background:
+    linear-gradient(0deg, var(--midnight) 0%, rgb(var(--tone-midnight) / .4) 60%, rgb(var(--tone-midnight) / .65)),
+    url('/assets/christmas/natal-tree.webp') center 30% / cover;
+}
+
 /* ---------- Painel (AppShell legado) ---------- */
 :root[data-season='christmas'] .gfr-app-sidebar.panel-sidebar,
 :root[data-season='christmas'] .gfr-app-shell.panel-shell {

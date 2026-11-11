@@ -366,6 +366,12 @@
     url('/assets/cap70/cap70-key-art.webp') 70% 30% / cover;
 }
 
+:global(:root[data-season='christmas']) .newsFeatured {
+  background:
+    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.97) 30%, rgb(var(--tone-midnight) / 0.2) 85%),
+    url('/assets/christmas/natal-castle-1000.webp') 80% 30% / cover;
+}
+
 .newsFeatured > img { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; opacity: 0.45; }
 .newsFeatured .newsCardBody { position: relative; padding: 26px; }
 .newsFeatured h3 { font-size: 1.6rem; }
@@ -418,32 +424,33 @@
     linear-gradient(180deg, var(--midnight) 0%, var(--midnight-2) 60%, var(--ink) 100%);
 }
 
-/* Noite de inverno sobre a arte: cantos de vidro congelado e um frio azulado. */
-.heroFrost {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
+/* Arte de Natal: personagem a esquerda e logo no alto a direita, entao o
+   texto e os botoes descem para a coluna da direita, abaixo do logo. */
+:global(:root[data-season='christmas']) .heroArt {
+  background: url('/assets/christmas/natal-home.webp') right top / cover;
+  transform-origin: 62% 18%;
+}
+
+:global(:root[data-season='christmas']) .heroArt::after {
   background:
-    radial-gradient(circle at 0% 8%, rgba(225, 245, 255, 0.5), rgba(225, 245, 255, 0.12) 12rem, transparent 20rem),
-    radial-gradient(circle at 100% 8%, rgba(225, 245, 255, 0.5), rgba(225, 245, 255, 0.12) 12rem, transparent 20rem),
-    radial-gradient(circle at 0% 100%, rgba(225, 245, 255, 0.28), transparent 16rem),
-    radial-gradient(circle at 100% 100%, rgba(225, 245, 255, 0.28), transparent 16rem),
-    linear-gradient(0deg, rgba(6, 18, 13, 0.55), transparent 40%);
-  mix-blend-mode: screen;
+    radial-gradient(ellipse 30% 46% at 79% 70%, rgb(var(--tone-midnight) / 0.86), rgb(var(--tone-midnight) / 0.45) 62%, transparent),
+    linear-gradient(180deg, rgb(var(--tone-midnight) / 0.7) 0%, transparent 9%),
+    linear-gradient(0deg, var(--midnight) 1%, rgb(var(--tone-midnight) / 0.2) 22%, transparent 40%);
 }
 
-/* Noite fria no topo da arte, emendando no cabecalho verde. */
-.heroArt::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, rgb(var(--tone-midnight) / 0.85) 0%, rgb(var(--tone-midnight) / 0.25) 18%, transparent 34%);
-  opacity: 0;
-}
+/* Logo recortado da arte; so aparece no celular, onde o corte o esconde. */
+.seasonLogo { display: none; }
 
-:global(:root[data-season='christmas']) .heroArt::before { opacity: 1; }
+@media (min-width: 901px) {
+  :global(:root[data-season='christmas']) .hero {
+    place-items: end end;
+    padding-right: clamp(24px, 4vw, 72px);
+  }
+
+  :global(:root[data-season='christmas']) .content {
+    width: min(100%, 540px);
+  }
+}
 
 .snowDrift {
   position: absolute;
@@ -578,6 +585,37 @@
 
 @media (max-width: 640px) {
   .hero { padding: max(84px, env(safe-area-inset-top)) 16px max(72px, env(safe-area-inset-bottom)); }
+
+  :global(:root[data-season='christmas']) .heroArt { background-position: 43% top; }
+
+  :global(:root[data-season='christmas']) .heroArt::after {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-midnight) / 0.55) 0%, transparent 16%),
+      linear-gradient(0deg, var(--midnight) 4%, rgb(var(--tone-midnight) / 0.82) 32%, rgb(var(--tone-midnight) / 0.2) 50%, transparent 60%);
+  }
+
+  /* Bloco de texto mais compacto para o rosto da personagem ficar visivel. */
+  :global(:root[data-season='christmas']) .ribbon { margin-bottom: 2px; }
+  :global(:root[data-season='christmas']) .ribbon span { padding: 5px 18px; font-size: 0.78rem; }
+  :global(:root[data-season='christmas']) .wordmark { margin-top: 8px; font-size: 3.1rem; }
+  :global(:root[data-season='christmas']) .badges { gap: 8px; margin-top: 14px; }
+  :global(:root[data-season='christmas']) .badges .live,
+  :global(:root[data-season='christmas']) .countdown { padding: 7px 14px; font-size: 0.8rem; }
+  :global(:root[data-season='christmas']) .tagline { margin-top: 14px; font-size: 0.95rem; line-height: 1.5; }
+  :global(:root[data-season='christmas']) .actions { margin-top: 22px; }
+
+  :global(:root[data-season='christmas']) .seasonLogo {
+    position: absolute;
+    top: 34px;
+    left: 50%;
+    z-index: 2;
+    display: block;
+    width: min(230px, 60vw);
+    height: auto;
+    transform: translateX(-50%);
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
+  }
   .actions { width: min(100%, 320px); }
   .primaryAction, .discordAction { width: 100%; }
   .newsFeatured { min-height: 320px; }

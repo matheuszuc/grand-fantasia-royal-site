@@ -256,6 +256,13 @@
   letter-spacing: 0.06em;
 }
 
+:global(:root[data-season='christmas']) .header {
+  background:
+    linear-gradient(90deg, rgb(var(--tone-panel) / 0.98) 36%, rgb(var(--tone-panel) / 0.5) 62%, rgb(var(--tone-panel) / 0.1)),
+    url('/assets/christmas/natal-castle-1000.webp') right 32% / 62% auto no-repeat,
+    var(--panel);
+}
+
 :global(:root[data-season='christmas']) .header::before {
   content: '';
   position: absolute;

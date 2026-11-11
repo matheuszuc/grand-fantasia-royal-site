@@ -223,9 +223,7 @@
 
 :global(:root[data-season='christmas']) .visual {
   background:
-    radial-gradient(circle at 0% 0%, rgba(225, 245, 255, 0.45), rgba(225, 245, 255, 0.1) 12rem, transparent 20rem),
-    radial-gradient(circle at 0% 100%, rgba(225, 245, 255, 0.3), transparent 18rem),
-    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.7), transparent 38%),
+    linear-gradient(0deg, rgb(var(--tone-midnight) / 0.75), transparent 34%),
     linear-gradient(90deg, transparent 72%, var(--midnight) 100%),
     var(--auth-art, url('/assets/cap70/login-heroine.webp')) var(--auth-art-position, center 25%) / cover no-repeat;
 }
@@ -332,6 +330,15 @@
 
   .panel::before {
     display: none;
+  }
+
+  /* No celular a coluna da arte some; no Natal ela vira o topo do formulario. */
+  :global(:root[data-season='christmas']) .panel {
+    background:
+      linear-gradient(180deg, rgb(var(--tone-midnight) / 0.15) 0, rgb(var(--tone-midnight) / 0.55) 160px, rgb(var(--tone-midnight) / 0.94) 290px, rgb(var(--tone-midnight)) 340px),
+      var(--auth-art) center top / auto 360px no-repeat,
+      rgb(var(--tone-midnight));
+    padding-top: 220px;
   }
 
   .formWrap {

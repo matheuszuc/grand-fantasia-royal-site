@@ -15,8 +15,14 @@ type AuthLayoutProps = {
 }
 
 const artByVariant = {
-  login: "url('/assets/cap70/login-heroine.webp')",
-  register: "url('/assets/cap70/hall-emperor.webp')",
+  login: { image: "url('/assets/cap70/login-heroine.webp')", position: 'center 25%' },
+  register: { image: "url('/assets/cap70/hall-emperor.webp')", position: 'center 100%' },
+}
+
+// Artes da temporada de Natal (public/assets/christmas).
+const christmasArtByVariant = {
+  login: { image: "url('/assets/christmas/natal-tree.webp')", position: '38% center' },
+  register: { image: "url('/assets/christmas/natal-castle.webp')", position: '34% center' },
 }
 
 export default function AuthLayout({
@@ -26,9 +32,10 @@ export default function AuthLayout({
 }: AuthLayoutProps) {
   const { t } = useTranslation()
   const isChristmas = ACTIVE_SEASON === 'christmas'
+  const artwork = (isChristmas ? christmasArtByVariant : artByVariant)[art]
 
   return (
-    <main className={styles.shell} style={{ '--auth-art': artByVariant[art], '--auth-art-position': art === 'register' ? 'center 100%' : 'center 25%' } as CSSProperties}>
+    <main className={styles.shell} style={{ '--auth-art': artwork.image, '--auth-art-position': artwork.position } as CSSProperties}>
       <header className={styles.header}>
         <Link className={styles.homeLink} to="/">
           Voltar para o inicio
