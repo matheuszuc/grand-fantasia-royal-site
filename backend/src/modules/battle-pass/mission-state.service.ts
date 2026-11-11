@@ -5,6 +5,7 @@ import { gfDatabaseService, type MissionStateRow } from "../game-delivery/gf-dat
 import { battlePassService } from "./battle-pass.service.js";
 import { MISSION_XP_BY_ID } from "./battle-pass.logic.js";
 import { invitationsService } from "../invitations/invitations.service.js";
+import { isScheduledOperationShutdownRequested } from "../../utils/server-shutdown.js";
 
 // Traducao do campo "value" (3 bits) devolvido por public.mission_get. Mantida aqui
 // para que os testes possam raciocinar sobre os estados sem depender do texto que a
@@ -35,6 +36,7 @@ export type MissionStateCheckSummary = {
   completionsDetected: number;
   xpGranted: number;
   errors: number;
+  interruptedByShutdown: boolean;
 };
 
 // Missoes elegiveis = interseccao entre a allowlist do ambiente e a tabela de XP.
@@ -82,7 +84,8 @@ export class MissionStateService {
       baselinesCreated: 0,
       completionsDetected: 0,
       xpGranted: 0,
-      errors: 0
+      errors: 0,
+      interruptedByShutdown: false
     };
 
     if (!gfDatabaseService.isConfigured()) {
@@ -111,6 +114,13 @@ export class MissionStateService {
     summary.usersChecked = new Set(linkedAccounts.map((account) => account.userId)).size;
 
     for (const character of characters) {
+      // Cada missao e reconciliada de forma idempotente (unique do evento de XP +
+      // concorrencia otimista no baseline): parar entre personagens e seguro e a
+      // proxima passada retoma de onde parou.
+      if (isScheduledOperationShutdownRequested()) {
+        summary.interruptedByShutdown = true;
+        break;
+      }
       const userId = userByLogin.get(character.account_name);
       if (!userId) continue;
       summary.charactersChecked += 1;

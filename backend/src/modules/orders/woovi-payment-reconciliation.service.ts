@@ -277,6 +277,6 @@ export function registerWooviPaymentReconciliationCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void trackScheduledOperation(() => runWooviPaymentReconciliationJob(), "woovi_payment_reconciliation");
+    return trackScheduledOperation(() => runWooviPaymentReconciliationJob(), "woovi_payment_reconciliation");
   }, { noOverlap: true });
 }

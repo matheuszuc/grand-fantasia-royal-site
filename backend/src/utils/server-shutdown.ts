@@ -46,6 +46,12 @@ export function beginScheduledOperationShutdown() {
   acceptingScheduledOperations = false;
 }
 
+// Long-running jobs check this between idempotent units of work so shutdown does not
+// have to wait for a full pass (e.g. mission_state scans every character x mission).
+export function isScheduledOperationShutdownRequested() {
+  return !acceptingScheduledOperations;
+}
+
 export function getScheduledOperationSnapshot(): ScheduledOperationSnapshot[] {
   const now = performance.now();
   return [...scheduledOperations.values()].map(({ name, startedAt }) => ({ name, durationMs: now - startedAt }));

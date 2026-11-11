@@ -29,6 +29,6 @@ export function registerBattlePassPremiumReconciliationCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void trackScheduledOperation(() => runBattlePassPremiumReconciliationJob(), "battle_pass_premium_reconciliation");
+    return trackScheduledOperation(() => runBattlePassPremiumReconciliationJob(), "battle_pass_premium_reconciliation");
   }, { noOverlap: true });
 }

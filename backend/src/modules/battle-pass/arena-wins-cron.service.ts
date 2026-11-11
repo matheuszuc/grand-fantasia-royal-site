@@ -26,6 +26,6 @@ export function registerArenaWinsCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void trackScheduledOperation(() => runArenaWinsJob(), "arena_wins");
+    return trackScheduledOperation(() => runArenaWinsJob(), "arena_wins");
   });
 }
