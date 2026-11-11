@@ -133,7 +133,6 @@
 
 .badges .live { margin: 0; }
 
-.capWord { position: relative; }
 
 .liveDot {
   width: 9px;
@@ -469,8 +468,11 @@
 
 .ribbon {
   position: relative;
-  margin: 0 0 6px;
-  padding: 0 26px;
+  margin: 0;
+  padding: 0 30px;
+  font-size: 1rem;
+  font-weight: inherit;
+  line-height: 1.2;
   filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
 }
 
@@ -480,11 +482,11 @@
   display: inline-block;
   border-top: 1px solid var(--gold);
   border-bottom: 1px solid var(--gold);
-  padding: 7px 26px;
+  padding: 10px 34px;
   background: linear-gradient(180deg, #e42a44, #a50e26 70%, #7c0a1d);
   color: #fff4d6;
   font-family: 'Cinzel Decorative', Cinzel, serif;
-  font-size: clamp(0.85rem, 1.6vw, 1.05rem);
+  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
   font-weight: 900;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -504,19 +506,9 @@
 }
 
 .ribbon::before { left: 0; }
-.ribbon::after { right: 0; transform: scaleX(-1); }
 
-.santaHat {
-  position: absolute;
-  top: -0.27em;
-  left: -0.1em;
-  z-index: 1;
-  width: 0.6em;
-  height: auto;
-  transform: rotate(-22deg);
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
-  pointer-events: none;
-}
+:global(:root[data-season='christmas']) .badges { margin-top: 18px; }
+.ribbon::after { right: 0; transform: scaleX(-1); }
 
 .countdown {
   display: inline-flex;
@@ -595,9 +587,7 @@
   }
 
   /* Bloco de texto mais compacto para o rosto da personagem ficar visivel. */
-  :global(:root[data-season='christmas']) .ribbon { margin-bottom: 2px; }
-  :global(:root[data-season='christmas']) .ribbon span { padding: 5px 18px; font-size: 0.78rem; }
-  :global(:root[data-season='christmas']) .wordmark { margin-top: 8px; font-size: 3.1rem; }
+  :global(:root[data-season='christmas']) .ribbon span { padding: 8px 22px; font-size: 1rem; }
   :global(:root[data-season='christmas']) .badges { gap: 8px; margin-top: 14px; }
   :global(:root[data-season='christmas']) .badges .live,
   :global(:root[data-season='christmas']) .countdown { padding: 7px 14px; font-size: 0.8rem; }

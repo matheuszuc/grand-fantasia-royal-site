@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { LandingActions } from '../components/landing'
 import Footer from '../components/layout/Footer'
-import { ChristmasCountdown, SantaHat } from '../components/seasonal'
+import { ChristmasCountdown } from '../components/seasonal'
 import { BRAND } from '../config/brand'
 import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../config/season'
 import { useAuth } from '../contexts/AuthContext'
@@ -40,14 +40,14 @@ export default function LandingPage() {
         <div className={styles.content} aria-labelledby="landing-title">
           <img className={styles.logo} src={BRAND.heroLogo} alt={BRAND.name} />
           <p className={styles.eyebrow}><span className={styles.gem} />{t.home.heroEyebrow}<span className={styles.gem} /></p>
-          {isChristmas && <p className={styles.ribbon}><span>{t.season.christmas.ribbon}</span></p>}
-          <h1 className={styles.wordmark} id="landing-title">
-            <span className={styles.capWord}>
-              {isChristmas && <SantaHat className={styles.santaHat} />}
-              <span className={styles.goldText}>CAP </span>
-            </span>
-            <span className={styles.iceText}>70</span>
-          </h1>
+          {/* No Natal a faixa "Natal Royal" e o titulo da pagina, no lugar do CAP 70. */}
+          {isChristmas ? (
+            <h1 className={styles.ribbon} id="landing-title"><span>{t.season.christmas.ribbon}</span></h1>
+          ) : (
+            <h1 className={styles.wordmark} id="landing-title">
+              <span className={styles.goldText}>CAP </span><span className={styles.iceText}>70</span>
+            </h1>
+          )}
           <div className={styles.badges}>
             <p className={styles.live}><span className={styles.liveDot} />{t.home.heroPanelKicker}</p>
             {isChristmas && <ChristmasCountdown className={styles.countdown} />}
