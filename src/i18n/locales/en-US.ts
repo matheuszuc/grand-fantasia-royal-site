@@ -866,7 +866,7 @@ const enUS: Translations = {
   privacy: { title: 'Privacy Policy' },
 
   languageSwitcher: { label: 'Language' },
-  season: { christmas: { heroSubtitle: 'Christmas has arrived in Saphael. Gather your friends, enter the kingdom and celebrate the most magical season in GF Royal.', ribbon: 'Royal Christmas' } },
+  season: { christmas: { heroSubtitle: 'Christmas has arrived in Saphael. Gather your friends, enter the kingdom and celebrate the most magical season in GF Royal.', ribbon: 'Royal Christmas', countdown: '{days} days until Christmas', countdownOne: '1 day until Christmas', today: 'Merry Christmas, adventurer!', holidays: 'Happy holidays and a happy New Year!' } },
 }
 
 export default enUS

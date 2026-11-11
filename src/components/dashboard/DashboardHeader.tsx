@@ -1,5 +1,7 @@
 import type { AuthUser } from '../../features/auth/types/authTypes'
+import { ACTIVE_SEASON } from '../../config/season'
 import { useTranslation } from '../../i18n'
+import { ChristmasCountdown } from '../seasonal'
 import { RoyalIcon } from '../icons'
 import PlayerAvatar from '../../features/profile/components/PlayerAvatar'
 import StatusBadge from './StatusBadge'
@@ -38,6 +40,7 @@ export default function DashboardHeader({ onOpenMenu, subtitle, title, user }: D
           <p>{t.panel.dashboardTitle}</p>
           <h1>{title}</h1>
           {subtitle && <span>{subtitle}</span>}
+          {ACTIVE_SEASON === 'christmas' && <ChristmasCountdown className={styles.seasonCountdown} />}
         </div>
 
         <div className={styles.accountPill} aria-label={t.panel.dashboard.account}>
