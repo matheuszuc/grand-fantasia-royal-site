@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import type { PixCharge } from "../payments/payment-provider.types.js";
@@ -154,4 +155,38 @@ test("cron no Postgres: erro inesperado no pedido A recebe backoff e o pedido B 
   assert.equal(body.lastResult, "error:unexpected");
   assert.ok(new Date(body.nextAttemptAt).getTime() > Date.now());
   assert.doesNotMatch(JSON.stringify(stateA.responseBody), /simulated local failure/, "mensagem bruta nao e persistida");
+});
+
+test("cron no Postgres concilia pedido recente mesmo quando o lote antigo esta em backoff", async (t) => {
+  const batchSize = env.WOOVI_PAYMENT_RECONCILE_BATCH_SIZE;
+  env.WOOVI_PAYMENT_RECONCILE_BATCH_SIZE = 1;
+  t.after(() => { env.WOOVI_PAYMENT_RECONCILE_BATCH_SIZE = batchSize; });
+  t.after(() => prisma.idempotencyKey.deleteMany({ where: { scope: "job_lease", key: "woovi_payment_reconciliation" } }));
+
+  const now = new Date();
+  const oldest = now.getTime() - 13 * 24 * 60 * 60 * 1000;
+  const deferred: Fixture[] = [];
+  for (let index = 0; index < 5; index += 1) {
+    const fixture = await createFixture({ userStatus: "active", createdAt: new Date(oldest + index * 60_000) });
+    deferred.push(fixture);
+    t.after(() => cleanup(fixture));
+  }
+  const due = await createFixture({ userStatus: "active", createdAt: new Date(oldest + 5 * 60_000) });
+  t.after(() => cleanup(due));
+  const nextAttemptAt = new Date(now.getTime() + 60_000).toISOString();
+  await prisma.idempotencyKey.createMany({
+    data: deferred.map(({ orderId }) => ({
+      scope: "woovi_payment_reconcile", key: orderId, status: "processing",
+      expiresAt: new Date(nextAttemptAt), responseBody: { attempts: 1, nextAttemptAt, lastResult: "pending" }
+    }))
+  });
+  const woovi = mockCompletedCharges(t, [due]);
+  t.mock.method(gameDeliveryService, "processDeliveryById", async () => null);
+
+  const summary = await wooviPaymentReconciliationService.runOnce(now);
+
+  assert.equal(summary.checked, 1);
+  assert.equal(summary.approved, 1);
+  assert.equal(woovi.mock.calls[0]?.arguments[0].providerPaymentId, due.orderId);
+  assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: due.orderId } })).status, "paid");
 });

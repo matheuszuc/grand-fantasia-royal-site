@@ -8,7 +8,16 @@ import type { AdminListQuery } from '../features/admin/types/adminTypes'
 import AdminLayout from '../layouts/AdminLayout'
 
 const initialFilters = { search: '', status: '', provider: '', dateFrom: '', dateTo: '' }
-const orderStatuses = ['pending_payment', 'paid', 'fulfilled', 'cancelled', 'expired', 'failed', 'refunded']
+const orderStatuses = ['pending_payment', 'paid', 'approved_held', 'fulfilled', 'cancelled', 'expired', 'failed', 'refunded']
+
+function localDayBoundary(value: string, daysToAdd = 0) {
+  if (!value) return undefined
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(0)
+  date.setHours(0, 0, 0, 0)
+  date.setFullYear(year, month - 1, day + daysToAdd)
+  return date.toISOString()
+}
 
 export default function AdminOrders() {
   const { t, lang, formatAmount } = useTranslation(); const a = t.admin
@@ -17,7 +26,16 @@ export default function AdminOrders() {
   const load = useCallback(() => adminApi.getOrders(query), [query])
   const { data, error, isLoading, retry } = useAdminQuery(load, [load])
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : a.noDataLabel
-  const apply = () => setQuery({ page: 1, pageSize: 20, ...draft })
+  const apply = () => {
+    const { dateFrom, dateTo, ...filters } = draft
+    setQuery({
+      page: 1,
+      pageSize: 20,
+      ...filters,
+      dateFrom: localDayBoundary(dateFrom),
+      dateToExclusive: localDayBoundary(dateTo, 1),
+    })
+  }
   const clear = () => { setDraft(initialFilters); setQuery({ page: 1, pageSize: 20 }) }
   const identifierCell = (value: string | null, label: string) => <td>
     <code className="font-mono text-xs break-all" title={value ?? undefined}>{value ?? a.noDataLabel}</code>
@@ -28,7 +46,7 @@ export default function AdminOrders() {
     <AdminPageHeader eyebrow={a.ordersKicker} title={a.ordersTitle} subtitle={a.ordersSubtitle} />
     <AdminFilterBar clearLabel={a.clearFilters} onClear={clear} onSubmit={apply} submitLabel={a.applyFilters}>
       <AdminField label={a.searchLabel}><input onChange={(e) => setDraft({ ...draft, search: e.target.value })} placeholder={a.orderSearchPlaceholder} value={draft.search} /></AdminField>
-      <AdminField label={a.orderStatusLabel}><select onChange={(e) => setDraft({ ...draft, status: e.target.value })} value={draft.status}><option value="">{a.allLabel}</option>{orderStatuses.map((status) => <option key={status}>{status}</option>)}</select></AdminField>
+      <AdminField label={a.orderStatusLabel}><select onChange={(e) => setDraft({ ...draft, status: e.target.value })} value={draft.status}><option value="">{a.allLabel}</option>{orderStatuses.map((status) => <option key={status} value={status}>{status === 'approved_held' ? t.charges.statuses[status] : status}</option>)}</select></AdminField>
       <AdminField label={a.providerLabel}><input onChange={(e) => setDraft({ ...draft, provider: e.target.value })} placeholder="ex.: woovi" value={draft.provider} /></AdminField>
       <AdminField label={a.dateFromLabel}><input onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} type="date" value={draft.dateFrom} /></AdminField>
       <AdminField label={a.dateToLabel}><input onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} type="date" value={draft.dateTo} /></AdminField>

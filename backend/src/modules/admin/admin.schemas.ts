@@ -40,7 +40,8 @@ export const adminOrdersQuerySchema = z.object({
   status: optionalText,
   provider: optionalText,
   dateFrom: optionalDate,
-  dateTo: optionalDate
+  dateTo: optionalDate,
+  dateToExclusive: optionalDate
 }).strict();
 
 export const adminGameDeliveriesQuerySchema = z.object({

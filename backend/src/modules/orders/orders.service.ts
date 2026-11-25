@@ -661,32 +661,9 @@ export class OrdersService {
           }) };
         }
         if (charge.status === "pending") {
-          if (charge.expiresAt && charge.expiresAt.getTime() <= Date.now()) {
-            throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "A validade da cobranca Pix requer nova confirmacao. Tente novamente mais tarde.");
-          }
-          if (!charge.pixCopiaECola && !charge.qrCodeImage && !payment.pixCopyPaste && !payment.qrCodeData) {
-            throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Cobranca ativa sem dados Pix disponiveis. Tente novamente mais tarde.");
-          }
-          const expiresAt = effectivePixExpiry(charge, payment, order);
-          const updated = await prisma.$transaction(async tx => {
-            const updatedPayment = await tx.payment.update({ where: { id: payment.id }, data: {
-              status: "pending", rawProviderStatus: charge.statusDetail ?? charge.status,
-              expiresAt, pixCopyPaste: charge.pixCopiaECola ?? payment.pixCopyPaste,
-              qrCodeData: charge.qrCodeImage ?? payment.qrCodeData
-            } });
-            const updatedOrder = await tx.order.update({ where: { id: order.id }, data: { status: "pending_payment", expiresAt } });
-            await recordPaymentAudit(tx, { actorType: "user", actorId: userId,
-              eventType: "ORDER_EXISTING_PIX_REUSED", entityType: "order", entityId: order.id,
-              userId, orderId: order.id, paymentId: payment.id, requestInfo, success: true,
-              metadata: { orderNumber: order.orderNumber, packageCode: order.packageCode,
-                provider: payment.provider, expiresAt: toIsoDate(expiresAt) } });
-            return { updatedOrder, updatedPayment };
-          });
-          if (Date.now() >= deadlineAt) throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
-          return { statusCode: 200, body: buildCreateOrderResponse(updated.updatedOrder, updated.updatedPayment, {
-            status: "pending", pixCopiaECola: updated.updatedPayment.pixCopyPaste,
-            qrCodeImage: updated.updatedPayment.qrCodeData, expiresAt
-          }, true) };
+          const body = await this.refreshExistingPixCharge(order, payment, charge, requestInfo, true);
+          if (Date.now() >= deadlineAt) throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar todas as cobrancas Pix anteriores. Tente novamente mais tarde.");
+          return { statusCode: 200, body };
         }
         throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix anterior. Tente novamente mais tarde.");
       }
@@ -695,6 +672,68 @@ export class OrdersService {
       throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar todas as cobrancas Pix anteriores. Tente novamente mais tarde.");
     }
     return null;
+  }
+
+  private async refreshExistingPixCharge(
+    order: Order,
+    payment: Payment,
+    charge: PixCharge,
+    requestInfo: RequestInfo,
+    reusedExistingCharge = false
+  ) {
+    return prisma.$transaction(async (tx) => {
+      // Match the approval flow's lock order and recheck state after the provider call.
+      await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${payment.id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "orders" WHERE "id" = ${order.id}::uuid FOR UPDATE`;
+      const current = await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: { payment: true } });
+      const currentPayment = current.payment;
+      if (!currentPayment || currentPayment.id !== payment.id) {
+        throw new AppError(409, "PIX_UNAVAILABLE", "A cobranca Pix deste pedido foi alterada.");
+      }
+
+      if (!["pending_payment", "expired"].includes(current.status) ||
+          !["pending", "processing", "expired"].includes(currentPayment.status)) {
+        return buildCreateOrderResponse(current, currentPayment);
+      }
+
+      assertWooviChargeIdentity(current, currentPayment, charge);
+      if (charge.status !== "pending") {
+        const updatedPayment = await tx.payment.update({ where: { id: payment.id }, data: {
+          status: charge.status, rawProviderStatus: charge.statusDetail ?? charge.status
+        } });
+        const updatedOrder = await tx.order.update({ where: { id: order.id }, data: { status: charge.status } });
+        await couponsService.releaseForOrder(tx, order.id);
+        return buildCreateOrderResponse(updatedOrder, updatedPayment);
+      }
+
+      if (charge.expiresAt && charge.expiresAt.getTime() <= Date.now()) {
+        throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "A validade da cobranca Pix requer nova confirmacao. Tente novamente mais tarde.");
+      }
+      const pixCopyPaste = charge.pixCopiaECola ?? currentPayment.pixCopyPaste;
+      const qrCodeData = charge.qrCodeImage ?? currentPayment.qrCodeData;
+      if (!pixCopyPaste && !qrCodeData) {
+        throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Cobranca ativa sem dados Pix disponiveis. Tente novamente mais tarde.");
+      }
+
+      const expiresAt = effectivePixExpiry(charge, currentPayment, current);
+      const updatedPayment = await tx.payment.update({ where: { id: payment.id }, data: {
+        status: "pending", rawProviderStatus: charge.statusDetail ?? charge.status, expiresAt, pixCopyPaste, qrCodeData
+      } });
+      const updatedOrder = await tx.order.update({ where: { id: order.id }, data: { status: "pending_payment", expiresAt } });
+      if (reusedExistingCharge) {
+        await recordPaymentAudit(tx, {
+          actorType: "user", actorId: current.userId, eventType: "ORDER_EXISTING_PIX_REUSED",
+          entityType: "order", entityId: order.id, userId: current.userId, orderId: order.id, paymentId: payment.id,
+          requestInfo, success: true, metadata: {
+            orderNumber: current.orderNumber, packageCode: current.packageCode,
+            provider: currentPayment.provider, expiresAt: toIsoDate(expiresAt)
+          }
+        });
+      }
+      return buildCreateOrderResponse(updatedOrder, updatedPayment, {
+        status: "pending", pixCopiaECola: updatedPayment.pixCopyPaste, qrCodeImage: updatedPayment.qrCodeData, expiresAt
+      }, reusedExistingCharge);
+    });
   }
 
   // Phase A. Creates the idempotency record plus, unless a reusable pending order
@@ -2125,32 +2164,8 @@ export class OrdersService {
         const refreshed = await prisma.order.findUniqueOrThrow({ where: { id: current.id }, include: { payment: true } });
         return buildCreateOrderResponse(refreshed, refreshed.payment!);
       }
-      if (charge.status === "pending") {
-        if (charge.expiresAt && charge.expiresAt.getTime() <= Date.now()) {
-          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "A validade da cobranca Pix requer nova confirmacao. Tente novamente mais tarde.");
-        }
-        if (!charge.pixCopiaECola && !charge.qrCodeImage && !currentPayment.pixCopyPaste && !currentPayment.qrCodeData) {
-          throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Cobranca ativa sem dados Pix disponiveis. Tente novamente mais tarde.");
-        }
-        const expiresAt = effectivePixExpiry(charge, currentPayment, current);
-        const [updatedOrder, updatedPayment] = await prisma.$transaction([
-          prisma.order.update({ where: { id: current.id }, data: { status: "pending_payment", expiresAt } }),
-          prisma.payment.update({ where: { id: currentPayment.id }, data: { status: "pending", expiresAt,
-            pixCopyPaste: charge.pixCopiaECola ?? currentPayment.pixCopyPaste,
-            qrCodeData: charge.qrCodeImage ?? currentPayment.qrCodeData,
-            rawProviderStatus: charge.statusDetail ?? charge.status } })
-        ]);
-        return buildCreateOrderResponse(updatedOrder, updatedPayment, { status: "pending",
-          pixCopiaECola: updatedPayment.pixCopyPaste, qrCodeImage: updatedPayment.qrCodeData, expiresAt });
-      }
-      if (["expired", "cancelled", "failed"].includes(charge.status)) {
-        const [updatedOrder, updatedPayment] = await prisma.$transaction([
-          prisma.order.update({ where: { id: current.id }, data: { status: charge.status } }),
-          prisma.payment.update({ where: { id: currentPayment.id }, data: { status: charge.status,
-            rawProviderStatus: charge.statusDetail ?? charge.status } }),
-          couponsService.releaseForOrder(prisma, current.id)
-        ]);
-        return buildCreateOrderResponse(updatedOrder, updatedPayment);
+      if (charge.status === "pending" || ["expired", "cancelled", "failed"].includes(charge.status)) {
+        return this.refreshExistingPixCharge(current, currentPayment, charge, requestInfo);
       }
       throw new AppError(503, "PIX_STATUS_UNAVAILABLE", "Nao foi possivel confirmar a cobranca Pix. Tente novamente mais tarde.");
     });

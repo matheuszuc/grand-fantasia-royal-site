@@ -264,10 +264,11 @@ export function buildAdminOrdersWhere(query: ReturnType<typeof adminOrdersQueryS
   return {
     ...(query.status ? { status: query.status } : {}),
     ...(query.provider ? { payment: { is: { provider: query.provider } } } : {}),
-    ...(query.dateFrom || query.dateTo ? {
+    ...(query.dateFrom || query.dateTo || query.dateToExclusive ? {
       createdAt: {
         ...(query.dateFrom ? { gte: query.dateFrom } : {}),
-        ...(query.dateTo ? { lte: endOfUtcDay(query.dateTo) } : {})
+        ...(query.dateToExclusive ? { lt: query.dateToExclusive } : {}),
+        ...(query.dateTo && !query.dateToExclusive ? { lte: endOfUtcDay(query.dateTo) } : {})
       }
     } : {}),
     ...(query.search ? {

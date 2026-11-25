@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import Button from '../../../components/ui/Button'
 import { useTranslation } from '../../../i18n'
 import {
@@ -33,18 +33,37 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
   const [simulationMessage, setSimulationMessage] = useState<string>()
   const [statusError, setStatusError] = useState<string>()
   const [statusOrder, setStatusOrder] = useState<UserOrderSummary>()
-  const currentStatus = statusOrder?.status ?? order.order.status
-  const isPaid = currentStatus === 'paid' || currentStatus === 'fulfilled'
-  const statusLabel = isPaid ? t.store.orderPaid : t.store.orderWaiting
-  const pixUnavailable = order.pix.unavailableReason && !order.pix.pixCopiaECola && !order.pix.qrCodeImage
-  const canSimulateApprovedPayment = import.meta.env.DEV && !isPaid
+  const expiresAt = statusOrder ? statusOrder.expiresAt : order.pix.expiresAt
+  const [expiredAt, setExpiredAt] = useState<string | null>(null)
 
-  const pixDescription = useMemo(() => {
-    if (isPaid) {
-      return t.store.paidDescription
+  useEffect(() => {
+    if (!expiresAt) return
+    const expirationTime = Date.parse(expiresAt)
+    if (!Number.isFinite(expirationTime)) return
+
+    let timer: number | undefined
+    function updateExpiration() {
+      const delay = expirationTime - Date.now()
+      if (delay <= 0) setExpiredAt(expiresAt)
+      else timer = window.setTimeout(updateExpiration, Math.min(delay, 2_147_483_647))
     }
-    return t.store.pixWaiting
-  }, [isPaid, t.store.paidDescription, t.store.pixWaiting])
+    updateExpiration()
+    return () => window.clearTimeout(timer)
+  }, [expiresAt])
+
+  const orderStatus = statusOrder?.status ?? order.order.status
+  const currentStatus = orderStatus === 'pending_payment' && expiresAt && expiresAt === expiredAt
+    ? 'expired'
+    : orderStatus
+  const isPaid = isPaidOrderStatus(currentStatus)
+  const isWaiting = currentStatus === 'pending_payment'
+  const statusLabel = isPaid ? t.store.orderPaid : isWaiting ? t.store.orderWaiting
+    : t.charges.statuses[currentStatus] ?? currentStatus
+  const pixUnavailable = order.pix.unavailableReason && !order.pix.pixCopiaECola && !order.pix.qrCodeImage
+  const canSimulateApprovedPayment = import.meta.env.DEV && isWaiting
+  const pixDescription = isPaid ? t.store.paidDescription : isWaiting
+    ? pixUnavailable || t.store.pixWaiting
+    : t.store.pixClosed
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -169,13 +188,13 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
           </div>
         </div>
 
-        {order.pix.qrCodeImage && (
+        {isWaiting && order.pix.qrCodeImage && (
           <div className="store-pix-qr">
             <img alt={t.store.pixQrAlt} src={order.pix.qrCodeImage} />
           </div>
         )}
 
-        {order.pix.pixCopiaECola && (
+        {isWaiting && order.pix.pixCopiaECola && (
           <div className="store-pix-copy">
             <span>{t.store.pixCopiaECola}</span>
             <textarea readOnly value={order.pix.pixCopiaECola} />
@@ -183,7 +202,7 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
         )}
 
         <div className="store-order-warning">
-          {pixUnavailable ? order.pix.unavailableReason : pixDescription}
+          {pixDescription}
         </div>
 
         {copyMessage && <div className="store-order-status-note">{copyMessage}</div>}
@@ -191,7 +210,7 @@ export default function PixPaymentModal({ order, kicker, summaryRows, onClose, o
         {statusError && <div className="store-order-status-note store-order-status-error">{statusError}</div>}
 
         <div className="store-order-actions">
-          {order.pix.pixCopiaECola && (
+          {isWaiting && order.pix.pixCopiaECola && (
             <Button onClick={handleCopyPixCode} variant="secondary">
               <i className="bx bx-copy text-xl" aria-hidden="true" />
               {t.store.copyPix}
