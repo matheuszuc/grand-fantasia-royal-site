@@ -125,7 +125,7 @@ export type Translations = {
     packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string; bonusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
-    confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string
+    confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string; pixClosed: string
     buy: string; buying: string
     orderSummaryLabel: string; pixQrAlt: string
     purchaseConfirmationTitle: string; purchaseConfirmationDescription: string; cancel: string
@@ -569,7 +569,7 @@ const ptBR: Translations = {
     order: 'Pedido', package: 'Pacote', royalCoin: 'Royal Coin', amount: 'Valor', createdAt: 'Data', expiresAt: 'Vencimento',
     status: 'Status', action: 'Ação', previous: 'Anterior', next: 'Próxima', page: 'Página', of: 'de',
     opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobrança Pix',
-    statuses: { pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
+    statuses: { approved_held: 'Pagamento retido', pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
   },
   store: {
     kicker: 'Loja de Royal Coin',
@@ -602,6 +602,7 @@ const ptBR: Translations = {
     closeOrder: 'Fechar confirmacao do pedido',
     pixWaiting: 'O Royal Coin sera creditado somente apos confirmacao real do pagamento Pix.',
     paidDescription: 'Pagamento confirmado. O saldo Royal Coin sera atualizado pelo servidor.',
+    pixClosed: 'O código Pix desta cobrança está indisponível.',
     buy: 'Comprar Royal Coin',
     buying: 'Criando pedido...',
     orderSummaryLabel: 'Resumo do pedido',

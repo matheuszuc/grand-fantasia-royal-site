@@ -301,7 +301,7 @@ const fr: Translations = {
     order: 'Commande', package: 'Offre', royalCoin: 'Royal Coin', amount: 'Montant', createdAt: 'Date', expiresAt: 'Expiration',
     status: 'Statut', action: 'Action', previous: 'Précédent', next: 'Suivant', page: 'Page', of: 'sur',
     opening: 'Vérification...', openPix: 'Ouvrir Pix', pixCharge: 'Paiement Pix',
-    statuses: { pending_payment: 'En attente', paid: 'Payé', fulfilled: 'Payé', expired: 'Expiré', cancelled: 'Annulé', refunded: 'Remboursé', chargeback: 'Rétrofacturation', failed: 'Échec' },
+    statuses: { approved_held: 'Paiement retenu', pending_payment: 'En attente', paid: 'Payé', fulfilled: 'Payé', expired: 'Expiré', cancelled: 'Annulé', refunded: 'Remboursé', chargeback: 'Rétrofacturation', failed: 'Échec' },
   },
   store: {
     kicker: 'Boutique Royal Coin',
@@ -334,6 +334,7 @@ const fr: Translations = {
     closeOrder: 'Fermer la confirmation de commande',
     pixWaiting: 'Les Royal Coin seront crédités uniquement après la confirmation réelle du paiement Pix.',
     paidDescription: 'Paiement confirmé. Le solde Royal Coin sera mis à jour par le serveur.',
+    pixClosed: 'Le code Pix de ce paiement est indisponible.',
     buy: 'Acheter Royal Coin',
     buying: 'Création de la commande...',
     orderSummaryLabel: 'Résumé de la commande',

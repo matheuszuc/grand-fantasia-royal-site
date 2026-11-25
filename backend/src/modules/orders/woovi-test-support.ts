@@ -65,7 +65,24 @@ export function installDb(t: TestContext, db: Db) {
     // Consulta SQL da trava de credito manual (manual-credit-guard): conta filtrada por
     // lower(btrim(accountName)), sem limite. Locks/FOR UPDATE retornam vazio.
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
-      if (!strings.join("?").includes("payment_audit_logs")) return [];
+      const sql = strings.join("?");
+      if (sql.includes("LEFT JOIN idempotency_keys AS retry")) {
+        const [scope, premium, minCreatedAt, maxCreatedAt, now, limit] = values as [string, string, Date, Date, string, number];
+        return db.orders
+          .filter((order) => {
+            const payment = db.payments.find((row) => row.id === order.paymentId);
+            const state = db.idem.find((row) => row.scope === scope && row.key === order.id);
+            return order.rewardType !== premium && ["pending_payment", "expired"].includes(order.status)
+              && order.createdAt >= minCreatedAt && order.createdAt <= maxCreatedAt
+              && payment?.provider === "woovi" && ["pending", "processing", "expired"].includes(payment.status)
+              && (payment.providerPaymentId || payment.providerTxid)
+              && (state?.responseBody?.nextAttemptAt ?? "") <= now;
+          })
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+          .slice(0, limit)
+          .map(({ id }) => ({ id }));
+      }
+      if (!sql.includes("payment_audit_logs")) return [];
       const [eventType, createdAt, login] = values as [string, Date, string];
       return db.audits
         .filter((a) => a.eventType === eventType && a.success === true && a.createdAt >= createdAt
@@ -75,13 +92,10 @@ export function installDb(t: TestContext, db: Db) {
     },
     $executeRaw: async () => 0,
     order: {
-      // Consulta do cron: status, rewardType != premium, janela de idade e pagamento Woovi reconciliavel.
       findMany: async ({ where }: Row) => db.orders
-        .filter((o) => where.status.in.includes(o.status) && o.rewardType !== where.rewardType.not
-          && o.createdAt >= where.createdAt.gte && o.createdAt <= where.createdAt.lte)
-        .map(withPayment)
-        .filter((o: Row | undefined) => Boolean(o && o.payment && o.payment.provider === "woovi" && where.payment.is.status.in.includes(o.payment.status)
-          && (o.payment.providerPaymentId || o.payment.providerTxid))),
+        .filter((order) => matches(order, where))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .map(withPayment),
       findUnique: async ({ where }: Row) => withPayment(db.orders.find((o) => matches(o, where))) ?? null,
       update: async ({ where, data }: Row) => Object.assign(db.orders.find((o) => o.id === where.id)!, data)
     },

@@ -37,6 +37,20 @@ test("admin orders keeps status, provider, date and pagination filters alongside
   assert.equal(where.OR?.length, 7);
 });
 
+test("admin orders accepts local day boundaries and the held payment filter", () => {
+  const query = adminOrdersQuerySchema.parse({
+    status: "approved_held",
+    dateFrom: "2026-10-10T03:00:00.000Z",
+    dateToExclusive: "2026-10-11T03:00:00.000Z"
+  });
+  const where = buildAdminOrdersWhere(query);
+  assert.equal(where.status, "approved_held");
+  assert.deepEqual(where.createdAt, {
+    gte: new Date("2026-10-10T03:00:00.000Z"),
+    lt: new Date("2026-10-11T03:00:00.000Z")
+  });
+});
+
 test("no search adds no TXID or provider id lookup; admin route remains protected", async () => {
   const where = buildAdminOrdersWhere(adminOrdersQuerySchema.parse({ page: 1, pageSize: 20 }));
   assert.equal(where.OR, undefined);
