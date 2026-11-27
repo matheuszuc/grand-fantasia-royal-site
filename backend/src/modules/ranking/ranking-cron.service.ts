@@ -1,5 +1,6 @@
 import cron from "node-cron";
 
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { isSnapshotEve, RANKING_TIMEZONE, toRankingCalendarDate } from "./ranking-season-calendar.js";
 import { rankingSeasonService } from "./ranking-season.service.js";
 
@@ -45,7 +46,7 @@ export async function runRankingArenaObservation(now = new Date()) {
 // nao pode deixar timers pendurados.
 export function registerRankingSeasonCron() {
   return [
-    cron.schedule(SNAPSHOT_CRON, () => void runRankingSeasonSnapshot(), { timezone: RANKING_TIMEZONE }),
-    cron.schedule(OBSERVATION_CRON, () => void runRankingArenaObservation(), { timezone: RANKING_TIMEZONE })
+    cron.schedule(SNAPSHOT_CRON, () => trackScheduledOperation(() => runRankingSeasonSnapshot(), "ranking_season_snapshot"), { timezone: RANKING_TIMEZONE }),
+    cron.schedule(OBSERVATION_CRON, () => trackScheduledOperation(() => runRankingArenaObservation(), "ranking_arena_observation"), { timezone: RANKING_TIMEZONE })
   ];
 }

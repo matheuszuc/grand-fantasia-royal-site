@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import LanguageSwitcher from '../components/LanguageSwitcher'
 import { RoyalIcon, type RoyalIconName } from '../components/icons'
+import { ChristmasCountdown } from '../components/seasonal'
 import { RoyalButton } from '../components/ui'
+import { ACTIVE_SEASON } from '../config/season'
 import { useAuth } from '../contexts/AuthContext'
 import AvatarPicker from '../features/profile/components/AvatarPicker'
 import CharactersSection from '../features/profile/components/CharactersSection'
@@ -32,6 +33,7 @@ function accountStatusHint(data: UserPanelData, copy: DashboardCopy) {
 function DashboardSkeleton({ label }: { label: string }) {
   return (
     <div className={styles.skeleton} role="status" aria-label={label}>
+      <div className={styles.skeletonHero} />
       <div className={styles.summaryGrid}>
         <div className={styles.skeletonCard} />
         <div className={styles.skeletonCard} />
@@ -220,7 +222,8 @@ export default function UserDashboard() {
   const scalePercent = scaleGoal ? Math.min(100, Math.round((accumulated / scaleGoal) * 100)) : 0
 
   return (
-    <AuthenticatedLayout title={t.panel.dashboard.title} subtitle={t.panel.dashboard.subtitle}>
+    // O banner "Ola, <nome>" ja e o cabecalho da Visao geral; o do layout ficaria repetido.
+    <AuthenticatedLayout hideHeader title={t.panel.dashboard.title} subtitle={t.panel.dashboard.subtitle}>
       {isLoading && <DashboardSkeleton label={t.panel.dashboard.loadingLabel} />}
 
       {!isLoading && errorMessage && (
@@ -236,10 +239,6 @@ export default function UserDashboard() {
 
       {!isLoading && panelData && (
         <main className={styles.page}>
-          <div className={styles.pageTools} aria-label={t.panel.dashboard.preferences}>
-            <LanguageSwitcher className={styles.languageSwitcher} />
-          </div>
-
           <section className={styles.heroBanner} aria-labelledby="dashboard-hello">
             <button className={styles.heroAvatar} onClick={() => setIsAvatarPickerOpen(true)} title="Trocar avatar" type="button">
               <PlayerAvatar avatarKey={user?.avatarKey} name={panelData.user.name} size="xl" />
@@ -247,8 +246,9 @@ export default function UserDashboard() {
             </button>
             <div>
               <p className={styles.kicker}>{t.panel.dashboard.title}</p>
-              <h2 id="dashboard-hello">Olá, <span>{panelData.user.name}</span></h2>
+              <h1 id="dashboard-hello">Olá, <span>{panelData.user.name}</span></h1>
               <p className={styles.heroHint}>{accountStatusHint(panelData, t.panel.dashboard)}</p>
+              {ACTIVE_SEASON === 'christmas' && <ChristmasCountdown className={styles.heroCountdown} />}
             </div>
             {panelData.features.shopEnabled && <Link className={styles.heroCta} to="/painel/loja">{t.panel.nav.store}</Link>}
           </section>

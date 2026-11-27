@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { runDataRetention } from "./data-retention.service.js";
 
 export async function runDataRetentionJob(now = new Date()) {
@@ -18,7 +19,7 @@ export function registerDataRetentionCron() {
     console.warn("data retention cron: invalid or empty expression, cron not registered");
     return;
   }
-  return cron.schedule(expression, () => void runDataRetentionJob(), {
+  return cron.schedule(expression, () => trackScheduledOperation(() => runDataRetentionJob(), "data_retention"), {
     timezone: "America/Sao_Paulo"
   });
 }

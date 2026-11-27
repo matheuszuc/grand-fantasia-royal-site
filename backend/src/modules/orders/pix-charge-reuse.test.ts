@@ -33,8 +33,9 @@ test("ACTIVE reutiliza pedido e Pix confirmado sem criar cobranca", async () => 
   const restores = [
     replaceMethod(prisma.order as unknown as Record<string, unknown>, "findMany", async () => [order]),
     replaceMethod(prisma as unknown as Record<string, unknown>, "$transaction", async (callback: any) => callback({
+      $queryRaw: async () => [],
       payment: { update: async ({ data }: any) => ({ ...payment, ...data }) },
-      order: { update: async ({ data }: any) => ({ ...order, ...data }) },
+      order: { findUniqueOrThrow: async () => order, update: async ({ data }: any) => ({ ...order, ...data }) },
       paymentAuditLog: { create: async ({ data }: any) => { audit = data; return data; } }
     }))
   ];
@@ -81,3 +82,21 @@ test("EXPIRED confirmado encerra estado local e libera novo pedido", async () =>
     assert.deepEqual(statuses, ["expired", "expired", "coupon:released"]);
   } finally { get.mock.restore(); enabled.mock.restore(); restores.reverse().forEach(restore => restore()); }
 });
+
+for (const [orderStatus, paymentStatus] of [["paid", "approved"], ["approved_held", "approved_held"]]) {
+  test(`ACTIVE atrasado preserva pedido ${orderStatus} confirmado durante a consulta`, async (t) => {
+    t.after(replaceMethod(prisma.order as unknown as Record<string, unknown>, "findMany", async () => [order]));
+    t.after(replaceMethod(prisma as unknown as Record<string, unknown>, "$transaction", async (callback: any) => callback({
+      $queryRaw: async () => [],
+      order: { findUniqueOrThrow: async () => ({ ...order, status: orderStatus, payment: { ...payment, status: paymentStatus } }) }
+    })));
+    t.mock.method(wooviPixService, "isEnabled", () => true);
+    t.mock.method(wooviPixService, "getPixCharge", async () => charge);
+
+    const result = await reuse();
+    assert.equal(result.body.order.status, orderStatus);
+    assert.equal(result.body.payment.status, paymentStatus);
+    assert.equal(result.body.pix.pixCopiaECola, null);
+    assert.equal(result.body.pix.qrCodeImage, null);
+  });
+}

@@ -4,6 +4,7 @@ import pg from "pg";
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { closePools } from "../../utils/server-shutdown.js";
 
 const { Pool } = pg;
 
@@ -63,6 +64,13 @@ export function createGamePasswordHash(password: string) {
 export class GameAccountService {
   private gamePool: pg.Pool | null = null;
   private accountPool: pg.Pool | null = null;
+
+  async close() {
+    const pools = [this.gamePool, this.accountPool].filter((pool): pool is pg.Pool => pool !== null);
+    this.gamePool = null;
+    this.accountPool = null;
+    await closePools(pools);
+  }
 
   async createAccount(input: { gameLogin: string; passwordHash: string }) {
     const existing = await this.findAccountIdentity(input.gameLogin);

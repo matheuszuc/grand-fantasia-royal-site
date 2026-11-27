@@ -88,7 +88,7 @@ export default class AppErrorBoundary extends Component<Props, State> {
           display: 'grid',
           placeItems: 'center',
           padding: 16,
-          background: '#1e0c22',
+          background: 'rgb(var(--tone-plum-dark-alt))',
           color: '#f8fafc',
           fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
           textAlign: 'center',
@@ -100,7 +100,7 @@ export default class AppErrorBoundary extends Component<Props, State> {
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               onClick={() => window.location.reload()}
-              style={{ ...buttonStyle, background: '#f8fafc', color: '#1e0c22' }}
+              style={{ ...buttonStyle, background: '#f8fafc', color: 'rgb(var(--tone-plum-dark-alt))' }}
               type="button"
             >
               {copy.reload}

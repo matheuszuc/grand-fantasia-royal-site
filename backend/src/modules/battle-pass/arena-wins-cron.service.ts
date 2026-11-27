@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { arenaWinsService } from "./arena-wins.service.js";
 
 // Cron interno que executa a checagem de vitorias de Arena periodicamente. Nunca
@@ -25,6 +26,6 @@ export function registerArenaWinsCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void runArenaWinsJob();
+    return trackScheduledOperation(() => runArenaWinsJob(), "arena_wins");
   });
 }

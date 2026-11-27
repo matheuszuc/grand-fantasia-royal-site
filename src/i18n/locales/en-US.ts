@@ -301,7 +301,7 @@ const enUS: Translations = {
     order: 'Order', package: 'Package', royalCoin: 'Royal Coin', amount: 'Amount', createdAt: 'Date', expiresAt: 'Expiration',
     status: 'Status', action: 'Action', previous: 'Previous', next: 'Next', page: 'Page', of: 'of',
     opening: 'Checking...', openPix: 'Open Pix', pixCharge: 'Pix charge',
-    statuses: { pending_payment: 'Pending', paid: 'Paid', fulfilled: 'Paid', expired: 'Expired', cancelled: 'Cancelled', refunded: 'Refunded', chargeback: 'Chargeback', failed: 'Failed' },
+    statuses: { approved_held: 'Payment held', pending_payment: 'Pending', paid: 'Paid', fulfilled: 'Paid', expired: 'Expired', cancelled: 'Cancelled', refunded: 'Refunded', chargeback: 'Chargeback', failed: 'Failed' },
   },
   store: {
     kicker: 'Royal Coin Store',
@@ -334,6 +334,7 @@ const enUS: Translations = {
     closeOrder: 'Close order confirmation',
     pixWaiting: 'Royal Coin will be credited only after real Pix payment confirmation.',
     paidDescription: 'Payment confirmed. Royal Coin balance will be updated by the server.',
+    pixClosed: 'The Pix code for this charge is unavailable.',
     buy: 'Buy Royal Coin',
     buying: 'Creating order...',
     orderSummaryLabel: 'Order summary',
@@ -695,7 +696,7 @@ const enUS: Translations = {
     applyFilters: 'Apply filters',
     searchLabel: 'Search',
     userSearchPlaceholder: 'Name, email, or gameLogin',
-    orderSearchPlaceholder: 'Order, name, or email',
+    orderSearchPlaceholder: 'Order, TXID, Woovi ID, name, or email',
     discordLinkedLabel: 'Discord connected',
     gameLinkedLabel: 'Game account linked',
     gameLoginLabel: 'gameLogin',
@@ -866,6 +867,7 @@ const enUS: Translations = {
   privacy: { title: 'Privacy Policy' },
 
   languageSwitcher: { label: 'Language' },
+  season: { christmas: { heroSubtitle: 'Christmas has arrived in Saphael. Gather your friends, enter the kingdom and celebrate the most magical season in GF Royal.', ribbon: 'Royal Christmas', countdown: '{days} days until Christmas', countdownOne: '1 day until Christmas', today: 'Merry Christmas, adventurer!', holidays: 'Happy holidays and a happy New Year!' } },
 }
 
 export default enUS

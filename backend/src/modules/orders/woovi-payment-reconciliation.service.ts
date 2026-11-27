@@ -5,6 +5,7 @@ import cron from "node-cron";
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { prisma } from "../../database/prisma.js";
 import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
 import { getPaymentProvider } from "../payments/payment-provider.factory.js";
@@ -111,34 +112,37 @@ export class WooviPaymentReconciliationService {
     const summary = emptySummary();
     try {
       const batchSize = env.WOOVI_PAYMENT_RECONCILE_BATCH_SIZE;
-      const candidates = await prisma.order.findMany({
-        where: {
-          rewardType: { not: BATTLE_PASS_PREMIUM_REWARD_TYPE },
-          status: { in: ["pending_payment", "expired"] },
-          createdAt: { gte: new Date(now.getTime() - MAX_ORDER_AGE_MS), lte: new Date(now.getTime() - MIN_ORDER_AGE_MS) },
-          payment: {
-            is: {
-              provider: "woovi",
-              status: { in: ["pending", "processing", "expired"] },
-              OR: [{ providerPaymentId: { not: null } }, { providerTxid: { not: null } }]
-            }
-          }
-        },
-        orderBy: { createdAt: "asc" },
-        take: batchSize * 5,
-        include: { payment: true }
-      });
-
-      const states = candidates.length > 0
-        ? await prisma.idempotencyKey.findMany({ where: { scope: ORDER_STATE_SCOPE, key: { in: candidates.map((order) => order.id) } } })
-        : [];
+      // nextAttemptAt is written as a UTC ISO string, so text order matches time order.
+      // Apply backoff before LIMIT so old orders waiting to retry cannot occupy the batch.
+      const dueRows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT orders.id
+        FROM orders
+        JOIN payments ON payments.id = orders.payment_id
+        LEFT JOIN idempotency_keys AS retry
+          ON retry.scope = ${ORDER_STATE_SCOPE} AND retry.key = orders.id::text
+        WHERE orders.reward_type <> ${BATTLE_PASS_PREMIUM_REWARD_TYPE}
+          AND orders.status IN ('pending_payment', 'expired')
+          AND orders.created_at BETWEEN ${new Date(now.getTime() - MAX_ORDER_AGE_MS)}
+            AND ${new Date(now.getTime() - MIN_ORDER_AGE_MS)}
+          AND payments.provider = 'woovi'
+          AND payments.status IN ('pending', 'processing', 'expired')
+          AND (payments.provider_payment_id IS NOT NULL OR payments.provider_txid IS NOT NULL)
+          AND COALESCE(retry.response_body->>'nextAttemptAt', '') <= ${now.toISOString()}
+        ORDER BY orders.created_at, orders.id
+        LIMIT ${batchSize}
+      `;
+      const dueIds = dueRows.map(({ id }) => id);
+      const [due, states] = dueIds.length > 0
+        ? await Promise.all([
+          prisma.order.findMany({
+            where: { id: { in: dueIds } },
+            include: { payment: true },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+          }),
+          prisma.idempotencyKey.findMany({ where: { scope: ORDER_STATE_SCOPE, key: { in: dueIds } } })
+        ])
+        : [[], []];
       const stateByOrder = new Map(states.map((row) => [row.key, readState(row.responseBody)]));
-      const due = candidates
-        .filter((order) => {
-          const state = stateByOrder.get(order.id);
-          return !state || new Date(state.nextAttemptAt).getTime() <= now.getTime();
-        })
-        .slice(0, batchSize);
 
       for (const order of due) {
         if (Date.now() - startedAt > RUN_BUDGET_MS) break;
@@ -231,12 +235,11 @@ export class WooviPaymentReconciliationService {
       lockedUntil: new Date(now.getTime() + LEASE_MS),
       expiresAt: new Date(now.getTime() + ORDER_STATE_TTL_MS)
     };
-    try {
-      await prisma.idempotencyKey.create({ data: { scope: LEASE_SCOPE, key: LEASE_KEY, ...data } });
-      return token;
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
-    }
+    const created = await prisma.idempotencyKey.createMany({
+      data: [{ scope: LEASE_SCOPE, key: LEASE_KEY, ...data }],
+      skipDuplicates: true
+    });
+    if (created.count === 1) return token;
     const reclaimed = await prisma.idempotencyKey.updateMany({
       where: { scope: LEASE_SCOPE, key: LEASE_KEY, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
       data
@@ -277,6 +280,6 @@ export function registerWooviPaymentReconciliationCron() {
     return;
   }
   return cron.schedule(expression, () => {
-    void runWooviPaymentReconciliationJob();
+    return trackScheduledOperation(() => runWooviPaymentReconciliationJob(), "woovi_payment_reconciliation");
   }, { noOverlap: true });
 }

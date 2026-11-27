@@ -187,7 +187,7 @@
 
 .rankSeal_locked {
   border: 1px solid var(--gold-dim);
-  background: rgba(22, 7, 25, 0.38);
+  background: rgb(var(--tone-shell) / 0.38);
   color: var(--gold-dim);
 }
 
@@ -330,7 +330,7 @@
   gap: 8px;
   border: 1px solid var(--hairline);
   border-radius: 10px;
-  background: rgba(22, 7, 25, 0.58);
+  background: rgb(var(--tone-shell) / 0.58);
   color: var(--parchment);
   cursor: pointer;
   padding: 14px 12px;
@@ -351,7 +351,7 @@
   height: 60px;
   border: 1px solid var(--gold-dim);
   border-radius: 10px;
-  background: rgba(22, 7, 25, 0.55);
+  background: rgb(var(--tone-shell) / 0.55);
   object-fit: contain;
   padding: 6px;
 }
@@ -379,7 +379,7 @@
   place-items: center;
   border: 1px solid var(--gold-dim);
   border-radius: 50%;
-  background: rgba(22, 7, 25, 0.95);
+  background: rgb(var(--tone-shell) / 0.95);
   color: var(--gold-bright);
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
@@ -431,7 +431,7 @@
   gap: 18px;
   border: 1px solid var(--hairline);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(22, 7, 25, 0.9), rgba(22, 7, 25, 0.68));
+  background: linear-gradient(180deg, rgb(var(--tone-shell) / 0.9), rgb(var(--tone-shell) / 0.68));
   padding: 20px;
 }
 
@@ -518,7 +518,7 @@
   place-items: center;
   border: 1px solid var(--gold-dim);
   border-radius: 50%;
-  background: rgba(22, 7, 25, 0.6);
+  background: rgb(var(--tone-shell) / 0.6);
   color: var(--gold-bright);
   cursor: pointer;
   font-size: 20px;
@@ -641,7 +641,7 @@
   z-index: 80;
   display: grid;
   place-items: center;
-  background: rgba(14, 5, 16, 0.78);
+  background: rgb(var(--tone-abyss-2) / 0.78);
   padding: 16px;
   backdrop-filter: blur(12px);
 }
@@ -763,9 +763,9 @@
 
 /* CAP 70: layout da previa (ranks em linha, caixa a esquerda, itens em grade) */
 .rankTabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); overflow: visible; }
-.rankTab { min-width: 0; border-radius: 12px; background: linear-gradient(180deg, rgba(36, 19, 31, .92), rgba(20, 10, 20, .95)); }
+.rankTab { min-width: 0; border-radius: 12px; background: linear-gradient(180deg, rgb(var(--tone-panel-2) / .92), rgb(var(--tone-night) / .95)); }
 .rankTabActive { border-color: var(--gold) !important; box-shadow: 0 0 0 1px var(--gold), 0 0 30px rgba(243, 193, 75, .2) !important; }
-.rankPanel { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); align-items: start; gap: 22px 28px; border-radius: 14px; background: linear-gradient(180deg, rgba(36, 19, 31, .92), rgba(20, 10, 20, .95)); padding: 26px; }
+.rankPanel { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); align-items: start; gap: 22px 28px; border-radius: 14px; background: linear-gradient(180deg, rgb(var(--tone-panel-2) / .92), rgb(var(--tone-night) / .95)); padding: 26px; }
 .rankPanelHeader { grid-column: 1; grid-row: 1 / span 3; display: grid; justify-items: center; gap: 6px; border-radius: 12px; padding: 18px 12px; background: radial-gradient(circle, rgba(243, 193, 75, .16), transparent 70%); text-align: center; }
 .rankPanelBox { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 0 18px rgba(243, 193, 75, .5)); }
 .rankPanelHeader h2 { background: linear-gradient(180deg, var(--gold-bright) 10%, var(--gold) 55%, var(--gold-dim) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }

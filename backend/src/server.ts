@@ -11,6 +11,11 @@ import { registerRankingSeasonCron } from "./modules/ranking/ranking-cron.servic
 import { registerGameDeliveryCron } from "./modules/game-delivery/game-delivery-cron.service.js";
 import { stopScheduledTasks } from "./utils/scheduled-task-shutdown.js";
 import { registerDataRetentionCron } from "./modules/security/data-retention-cron.service.js";
+import { prisma } from "./database/prisma.js";
+import { gfDatabaseService } from "./modules/game-delivery/gf-database.service.js";
+import { gameAccountService } from "./modules/game-account/game-account.service.js";
+import { beginScheduledOperationShutdown, getScheduledOperationSnapshot, runShutdownSequence, SHUTDOWN_TIMEOUT_MS, waitForScheduledOperations } from "./utils/server-shutdown.js";
+import { createProcessShutdown } from "./utils/process-shutdown.js";
 
 async function start() {
   const app = await buildApp();
@@ -49,17 +54,35 @@ async function start() {
   if (wooviReconciliationTask) scheduledTasks.push(wooviReconciliationTask);
   scheduledTasks.push(...registerRankingSeasonCron());
 
-  let shuttingDown = false;
-  const shutdown = async (signal: string) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+  const runShutdown = async (signal: string) => {
+    beginScheduledOperationShutdown();
     app.log.info({ signal }, "Shutting down server");
-    await stopScheduledTasks(scheduledTasks);
-    await app.close();
+    await runShutdownSequence([
+      { name: "scheduled_tasks", run: () => stopScheduledTasks(scheduledTasks) },
+      { name: "scheduled_operations", run: () => waitForScheduledOperations() },
+      { name: "fastify", run: () => app.close() },
+      { name: "game_database_pools", run: () => gfDatabaseService.close() },
+      { name: "game_account_pools", run: () => gameAccountService.close() },
+      { name: "prisma", run: () => prisma.$disconnect() }
+    ], (stage, event) => {
+      const context = { signal, stage, durationMs: event.durationMs, error: event.error };
+      if (event.status === "started") app.log.info(context, "Shutdown step started");
+      else if (event.status === "completed") app.log.info(context, "Shutdown step completed");
+      else if (event.status === "failed") app.log.error(context, "Shutdown step failed");
+      else if (event.status === "timed_out") {
+        app.log.error({ ...context, activeScheduledOperations: getScheduledOperationSnapshot() }, "Shutdown step timed out");
+      } else app.log.error(context, "Shutdown step skipped after global timeout");
+    }, SHUTDOWN_TIMEOUT_MS);
   };
+  const shutdown = createProcessShutdown(runShutdown, SHUTDOWN_TIMEOUT_MS + 5_000, {
+    exit: (code) => process.exit(code),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    onWatchdog: () => app.log.error({ activeScheduledOperations: getScheduledOperationSnapshot() }, "Shutdown watchdog forcing exit"),
+    onError: (signal, error) => app.log.error({ signal, error }, "Shutdown completed with errors")
+  });
 
-  process.once("SIGTERM", () => void shutdown("SIGTERM"));
-  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
+  process.once("SIGINT", () => { void shutdown("SIGINT"); });
 }
 
 void start();

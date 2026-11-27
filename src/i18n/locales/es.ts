@@ -301,7 +301,7 @@ const es: Translations = {
     order: 'Pedido', package: 'Paquete', royalCoin: 'Royal Coin', amount: 'Importe', createdAt: 'Fecha', expiresAt: 'Vencimiento',
     status: 'Estado', action: 'Acción', previous: 'Anterior', next: 'Siguiente', page: 'Página', of: 'de',
     opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobro Pix',
-    statuses: { pending_payment: 'Pendiente', paid: 'Pagado', fulfilled: 'Pagado', expired: 'Vencido', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Contracargo', failed: 'Fallido' },
+    statuses: { approved_held: 'Pago retenido', pending_payment: 'Pendiente', paid: 'Pagado', fulfilled: 'Pagado', expired: 'Vencido', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Contracargo', failed: 'Fallido' },
   },
   store: {
     kicker: 'Tienda de Royal Coin',
@@ -334,6 +334,7 @@ const es: Translations = {
     closeOrder: 'Cerrar confirmación del pedido',
     pixWaiting: 'Los Royal Coin se acreditarán solo tras la confirmación real del pago Pix.',
     paidDescription: 'Pago confirmado. El saldo Royal Coin será actualizado por el servidor.',
+    pixClosed: 'El código Pix de este cobro no está disponible.',
     buy: 'Comprar Royal Coin',
     buying: 'Creando pedido...',
     orderSummaryLabel: 'Resumen del pedido',
@@ -670,7 +671,7 @@ const es: Translations = {
     recentOrdersTitle: 'Pedidos recientes', recentDeliveriesTitle: 'Entregas recientes', recentAuditTitle: 'Eventos de auditoria recientes', snapshotStatusTitle: 'Snapshot del Salon de la Fama',
     viewAll: 'Ver todos', viewHallOfFame: 'Ver Salon de la Fama', noSnapshotAvailable: 'No hay snapshot disponible.',
     allLabel: 'Todos', clearFilters: 'Limpiar', applyFilters: 'Aplicar filtros', searchLabel: 'Buscar',
-    userSearchPlaceholder: 'Nombre, correo o gameLogin', orderSearchPlaceholder: 'Pedido, nombre o correo', discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Cuenta de juego vinculada', gameLoginLabel: 'gameLogin',
+    userSearchPlaceholder: 'Nombre, correo o gameLogin', orderSearchPlaceholder: 'Pedido, TXID, identificador Woovi, nombre o correo', discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Cuenta de juego vinculada', gameLoginLabel: 'gameLogin',
     nextPage: 'Pagina siguiente', previousPage: 'Pagina anterior', pageOf: 'Pagina {page} de {total}', closeLabel: 'Cerrar',
     providerLabel: 'Proveedor', dateFromLabel: 'Fecha inicial', dateToLabel: 'Fecha final', externalIdLabel: 'ID externo',
     originLabel: 'Origen', itemIdLabel: 'Item ID', quantityLabel: 'Cantidad', dailyLoginOrigin: 'Login Diario', battlePassOrigin: 'Pase de Batalla', rewardScaleOrigin: 'Escala de Recompensas',
@@ -820,6 +821,7 @@ const es: Translations = {
   privacy: { title: 'Política de Privacidad' },
 
   languageSwitcher: { label: 'Idioma' },
+  season: { christmas: { heroSubtitle: 'La Navidad llegó a Saphael. Reúne a tus amigos, entra al reino y celebra la temporada más mágica de GF Royal.', ribbon: 'Navidad Royal', countdown: 'Faltan {days} días para Navidad', countdownOne: 'Falta 1 día para Navidad', today: '¡Feliz Navidad, aventurero!', holidays: '¡Felices fiestas y próspero Año Nuevo!' } },
 }
 
 export default es

@@ -1,6 +1,7 @@
 import cron from "node-cron";
 
 import { env } from "../../config/env.js";
+import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { gameDeliveryService } from "./game-delivery.service.js";
 
 export async function runGameDeliveryJob() {
@@ -26,7 +27,7 @@ export function registerGameDeliveryCron() {
     return;
   }
 
-  return cron.schedule(expression, () => void runGameDeliveryJob(), {
+  return cron.schedule(expression, () => trackScheduledOperation(() => runGameDeliveryJob(), "game_delivery"), {
     noOverlap: true
   });
 }

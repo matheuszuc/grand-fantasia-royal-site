@@ -125,7 +125,7 @@ export type Translations = {
     packageLabel: string; royalCoinLabel: string; valueLabel: string; statusLabel: string; bonusLabel: string
     pixCopiaECola: string; copyPix: string; pixCopied: string
     simulatePayment: string; simulating: string; simulateError: string
-    confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string
+    confirm: string; closeOrder: string; pixWaiting: string; paidDescription: string; pixClosed: string
     buy: string; buying: string
     orderSummaryLabel: string; pixQrAlt: string
     purchaseConfirmationTitle: string; purchaseConfirmationDescription: string; cancel: string
@@ -266,6 +266,7 @@ export type Translations = {
   terms: { title: string }
   privacy: { title: string }
   languageSwitcher: { label: string }
+  season: { christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string> }
 }
 const ptBR: Translations = {
   lang: { label: 'Português (Brasil)', short: 'PT' },
@@ -568,7 +569,7 @@ const ptBR: Translations = {
     order: 'Pedido', package: 'Pacote', royalCoin: 'Royal Coin', amount: 'Valor', createdAt: 'Data', expiresAt: 'Vencimento',
     status: 'Status', action: 'Ação', previous: 'Anterior', next: 'Próxima', page: 'Página', of: 'de',
     opening: 'Consultando...', openPix: 'Abrir Pix', pixCharge: 'Cobrança Pix',
-    statuses: { pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
+    statuses: { approved_held: 'Pagamento retido', pending_payment: 'Pendente', paid: 'Pago', fulfilled: 'Pago', expired: 'Expirado', cancelled: 'Cancelado', refunded: 'Reembolsado', chargeback: 'Chargeback', failed: 'Falhou' },
   },
   store: {
     kicker: 'Loja de Royal Coin',
@@ -601,6 +602,7 @@ const ptBR: Translations = {
     closeOrder: 'Fechar confirmacao do pedido',
     pixWaiting: 'O Royal Coin sera creditado somente apos confirmacao real do pagamento Pix.',
     paidDescription: 'Pagamento confirmado. O saldo Royal Coin sera atualizado pelo servidor.',
+    pixClosed: 'O código Pix desta cobrança está indisponível.',
     buy: 'Comprar Royal Coin',
     buying: 'Criando pedido...',
     orderSummaryLabel: 'Resumo do pedido',
@@ -921,7 +923,7 @@ const ptBR: Translations = {
     recentOrdersTitle: 'Pedidos recentes', recentDeliveriesTitle: 'Entregas recentes', recentAuditTitle: 'Eventos recentes de auditoria', snapshotStatusTitle: 'Snapshot do Hall da Fama',
     viewAll: 'Ver todos', viewHallOfFame: 'Ver Hall da Fama', noSnapshotAvailable: 'Nenhum snapshot disponivel.',
     allLabel: 'Todos', clearFilters: 'Limpar', applyFilters: 'Aplicar filtros', searchLabel: 'Busca',
-    userSearchPlaceholder: 'Nome, e-mail ou gameLogin', orderSearchPlaceholder: 'Pedido, nome ou e-mail',
+    userSearchPlaceholder: 'Nome, e-mail ou gameLogin', orderSearchPlaceholder: 'Pedido, TXID, identificador Woovi, nome ou e-mail',
     discordLinkedLabel: 'Discord conectado', gameLinkedLabel: 'Conta do jogo vinculada', gameLoginLabel: 'gameLogin',
     nextPage: 'Proxima pagina', previousPage: 'Pagina anterior', pageOf: 'Pagina {page} de {total}', closeLabel: 'Fechar',
     providerLabel: 'Provedor', dateFromLabel: 'Data inicial', dateToLabel: 'Data final', externalIdLabel: 'ID externo',
@@ -1072,6 +1074,7 @@ const ptBR: Translations = {
   privacy: { title: 'Política de Privacidade' },
 
   languageSwitcher: { label: 'Idioma' },
+  season: { christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' } },
 }
 
 export default ptBR

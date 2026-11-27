@@ -68,9 +68,9 @@ A moeda publica e Unicoin; nomes internos como `up_amount`, `reward_amount`,
 
 ### Responsabilidades
 
-- O **backend** recebe o webhook, valida assinatura/status/valor server-to-server
-  no Mercado Pago e so entao chama a transacao interna. Nenhuma chamada HTTP ou ao
-  Mercado Pago acontece dentro do banco.
+- O **backend** valida a assinatura do webhook e confirma o status e o valor
+  server-to-server na Woovi antes de chamar a transacao interna. As chamadas HTTP
+  a Woovi acontecem fora da transacao.
 - O **PostgreSQL** garante a consistencia final via transacoes Prisma com
   `SELECT ... FOR UPDATE` e indices unicos. Nao ha funcao PL/pgSQL: a atomicidade
   ja e garantida pelos locks de linha + constraints, sem fragmentar a logica de
@@ -83,9 +83,10 @@ Roda em uma unica `prisma.$transaction`:
 1. `SELECT ... FOR UPDATE` na linha de `payments` e na de `orders` (serializa
    webhooks concorrentes/duplicados).
 2. Se o pagamento ja esta `approved`, retorna idempotente sem reprocessar.
-3. Rejeita status nao aprovavel, usuario `suspended`/`deleted`, e-mail nao
-   verificado (quando `EMAIL_REQUIRE_VERIFIED=true`), pedido expirado
-   (`order.expiresAt`), e divergencia de valor/moeda/pacote.
+3. Rejeita status nao aprovavel e divergencia de valor/moeda/pacote. Se a Woovi
+   confirmar o Pix apos o vencimento local, registra a confirmacao tardia e segue
+   com a aprovacao. A entrega fica retida com `approved_held` quando a conta estiver
+   suspensa/excluida ou o e-mail estiver sem a verificacao exigida.
 4. Em caso de aprovacao: marca `order=paid` + `payment=approved`, cria
    `wallet_transactions` (credito Unicoin), `reward_deliveries` e `game_deliveries`
    do tipo `CREDIT_AP` — cada um protegido por `idempotency_key` unico.
@@ -119,18 +120,18 @@ somente os PNG ausentes em `public/icons`.
 
 ### Como testar idempotencia/concorrencia (manual)
 
-1. Crie um pedido Pix com usuario verificado e simule aprovacao
-   (`/webhooks/mercado-pago` ou simulador dev). Confirme **um** credito e **uma**
-   `game_deliveries`.
-2. Reenvie o mesmo webhook (mesmo `eventId`/`dataId`): a resposta deve ser
-   `replay`/`alreadyApproved`, sem segundo credito.
+1. Crie um pedido Pix com usuario verificado e confirme o pagamento em ambiente
+   de testes (`/webhooks/woovi` ou simulador dev). Confirme **um** credito e **uma**
+   entrega do jogo.
+2. Reenvie o mesmo webhook. Confirme que apenas o credito e a entrega originais
+   existem.
 3. Dispare dois webhooks em paralelo para o mesmo pagamento: apenas um credita;
    o outro retorna idempotente (garantido por `FOR UPDATE` +
    `payments_one_approved_per_order_key`).
-4. Expire um pedido (`expiresAt` no passado) e aprove: deve ser rejeitado sem
-   entrega, com log `PAYMENT_APPROVE_REJECTED_ORDER_EXPIRED`.
-5. Suspenda o usuario e aprove: rejeitado com
-   `PAYMENT_APPROVE_REJECTED_BY_USER_STATUS`.
+4. Coloque o vencimento local de um pedido no passado e confirme o Pix pela
+   Woovi. Verifique o evento `PAYMENT_APPROVE_LATE_CONFIRMED` e a entrega.
+5. Suspenda o usuario depois de criar a cobranca e confirme o Pix. Verifique o
+   status `approved_held` e a retencao da entrega.
 6. Na Escala, clique "Resgatar" duas vezes rapidamente / em duas abas: apenas uma
    `game_deliveries` `REWARD_BOX` e criada.
 

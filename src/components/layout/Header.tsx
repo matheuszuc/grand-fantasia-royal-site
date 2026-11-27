@@ -3,6 +3,7 @@ import { withOptionalItem } from '../../utils/navItems'
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from '../../i18n'
 import LanguageSwitcher from '../LanguageSwitcher'
+import { Garland } from '../seasonal'
 
 export default function Header() {
   const { isEnabled } = useWikiPublic()
@@ -23,6 +24,7 @@ export default function Header() {
         {links.map((link) => <NavLink className="gfr-public-link" key={link.to} to={link.to}>{link.label}</NavLink>)}
         <LanguageSwitcher className="gfr-public-language-switcher" />
       </nav>
+      <Garland />
     </header>
   )
 }

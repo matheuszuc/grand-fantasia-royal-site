@@ -59,10 +59,6 @@ function emptySummary(skipped?: PremiumReconciliationSummary["skipped"]): Premiu
   };
 }
 
-function isUniqueError(error: unknown) {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
 function readState(value: Prisma.JsonValue | null | undefined): OrderReconcileState | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
@@ -205,12 +201,11 @@ export class BattlePassPremiumReconciliationService {
       expiresAt: new Date(now.getTime() + ORDER_STATE_TTL_MS)
     };
 
-    try {
-      await prisma.idempotencyKey.create({ data: { scope: LEASE_SCOPE, key: LEASE_KEY, ...data } });
-      return token;
-    } catch (error) {
-      if (!isUniqueError(error)) throw error;
-    }
+    const created = await prisma.idempotencyKey.createMany({
+      data: [{ scope: LEASE_SCOPE, key: LEASE_KEY, ...data }],
+      skipDuplicates: true
+    });
+    if (created.count === 1) return token;
 
     // Lease expirado (instancia caiu/reiniciou no meio) ou liberado: retoma.
     const reclaimed = await prisma.idempotencyKey.updateMany({
