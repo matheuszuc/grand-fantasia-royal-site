@@ -170,7 +170,7 @@ export default function VerifyEmail() {
             subtitle={t.verifyEmail.subtitle}
           />
 
-          <div className="space-y-5">
+          <div className={styles.content}>
             {verificationStatus === 'loading' && <Alert>{t.verifyEmail.loading}</Alert>}
 
             {message && <Alert tone="success">{message}</Alert>}
@@ -178,7 +178,7 @@ export default function VerifyEmail() {
 
             {/* Generic on purpose: it never confirms that the e-mail exists. */}
             {verificationStatus !== 'success' && (verificationStatus === 'error' || hasResent) && (
-              <div className="space-y-3">
+              <div className={styles.resumeActions}>
                 <Alert>{t.verifyEmail.resumeHint}</Alert>
                 <Link className={`${styles.verifyButton} ${styles.loginButton}`} to="/register">
                   {t.verifyEmail.resumeRegistration}
@@ -194,7 +194,7 @@ export default function VerifyEmail() {
                   </label>
                   <input
                     autoComplete="one-time-code"
-                    className="block min-h-12 w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-center text-lg font-black tracking-[0.24em] text-white outline-2 outline-offset-2 outline-transparent transition placeholder:text-white/35 focus:border-cyan-200"
+                    className={styles.codeInput}
                     disabled={!email || isConfirmingCode}
                     id="verification-code"
                     inputMode="numeric"
