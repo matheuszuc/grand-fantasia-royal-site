@@ -54,7 +54,7 @@ export default function AuthLayout({
 
       <section className={styles.panel} aria-labelledby="auth-page-title">
         {isChristmas && <img className={styles.seasonMobileLogo} src={CHRISTMAS_LOGO.src} width={CHRISTMAS_LOGO.width} height={CHRISTMAS_LOGO.height} alt="" aria-hidden="true" />}
-        <div className={styles.formWrap}>
+        <div className={styles.formWrap} data-snowfall-exclusion="">
           <p className={styles.eyebrow}>{eyebrow}</p>
           {children}
         </div>

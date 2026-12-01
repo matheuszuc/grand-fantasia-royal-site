@@ -82,6 +82,15 @@ export default function Snowfall({ density = 1 }: { density?: number }) {
         const size = flake.r * 3
         context.drawImage(sprite, x - size / 2, flake.y - size / 2, size, size)
       }
+
+      // Keep flakes around the auth form, including its focus outlines.
+      const exclusion = document.querySelector('[data-snowfall-exclusion]')
+      if (exclusion) {
+        const { left, top, width, height } = exclusion.getBoundingClientRect()
+        const padding = 8
+        context.clearRect(left - padding, top - padding, width + 2 * padding, height + 2 * padding)
+      }
+
       frame = requestAnimationFrame(draw)
     }
 

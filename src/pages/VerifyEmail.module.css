@@ -1,3 +1,50 @@
+.content,
+.codeForm,
+.resumeActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.content,
+.codeForm {
+  gap: 20px;
+}
+
+.resumeActions {
+  gap: 12px;
+}
+
+.codeInput {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 10%);
+  padding: 12px 16px;
+  color: white;
+  font-size: 1.125rem;
+  font-weight: 900;
+  line-height: 1.75rem;
+  letter-spacing: 0.24em;
+  text-align: center;
+  transition: border-color 180ms ease;
+}
+
+.codeInput::placeholder {
+  color: rgb(255 255 255 / 35%);
+}
+
+.codeInput:focus {
+  border-color: var(--gfr-color-crystal-300);
+}
+
+.codeInput:focus-visible {
+  outline: 2px solid var(--gfr-color-crystal-300);
+  outline-offset: 2px;
+}
+
 .actionGrid {
   display: grid;
   gap: 12px;

@@ -226,6 +226,10 @@
   gap: 10px;
 }
 
+.verificationBox > .stack {
+  margin-top: 10px;
+}
+
 .terms {
   align-items: flex-start;
   justify-content: flex-start;

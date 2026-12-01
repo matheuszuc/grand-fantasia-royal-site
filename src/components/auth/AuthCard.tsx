@@ -6,5 +6,5 @@ type AuthCardProps = {
 }
 
 export default function AuthCard({ children }: AuthCardProps) {
-  return <Card className="relative z-10 w-full max-w-[460px] px-6 py-7 sm:px-9">{children}</Card>
+  return <Card className="relative z-10 w-full max-w-[460px] px-6 py-7 sm:px-9" data-snowfall-exclusion="">{children}</Card>
 }
