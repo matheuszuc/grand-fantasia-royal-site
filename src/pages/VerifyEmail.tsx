@@ -21,6 +21,16 @@ type VerifyEmailState = {
 
 type VerificationStatus = 'idle' | 'loading' | 'success' | 'error'
 
+const PENDING_EMAIL_KEY = 'gfr.pendingVerificationEmail'
+
+function readStoredEmail() {
+  try {
+    return window.sessionStorage.getItem(PENDING_EMAIL_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 const verificationRequestsByToken = new Map<string, Promise<AuthApiResult>>()
 
 export default function VerifyEmail() {
@@ -30,7 +40,15 @@ export default function VerifyEmail() {
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const { email: initialEmail, pendingRegistration, retryAfterSeconds } = (location.state ?? {}) as VerifyEmailState
-  const email = initialEmail ?? user?.email ?? ''
+  const knownEmail = initialEmail ?? user?.email ?? readStoredEmail()
+  const [typedEmail, setTypedEmail] = useState('')
+  const email = (knownEmail || typedEmail).trim()
+
+  useEffect(() => {
+    if (knownEmail) {
+      try { window.sessionStorage.setItem(PENDING_EMAIL_KEY, knownEmail) } catch { /* storage unavailable */ }
+    }
+  }, [knownEmail])
   const token = searchParams.get('token')?.trim() ?? ''
   const activeTokenRef = useRef<string | null>(null)
   const [code, setCode] = useState('')
@@ -188,6 +206,20 @@ export default function VerifyEmail() {
 
             {verificationStatus !== 'success' && (
               <form className={styles.codeForm} onSubmit={handleConfirmCode}>
+                {!knownEmail && (
+                  <div>
+                    <label className="auth-label" htmlFor="verification-email">E-mail</label>
+                    <input
+                      autoComplete="email"
+                      className="min-h-12 w-full rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-white outline-2 outline-offset-2 outline-transparent transition placeholder:text-white/35 focus:border-cyan-200"
+                      disabled={isConfirmingCode}
+                      id="verification-email"
+                      onChange={(event) => setTypedEmail(event.target.value)}
+                      type="email"
+                      value={typedEmail}
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="auth-label" htmlFor="verification-code">
                     {t.verifyEmail.codeLabel}
@@ -195,7 +227,7 @@ export default function VerifyEmail() {
                   <input
                     autoComplete="one-time-code"
                     className={styles.codeInput}
-                    disabled={!email || isConfirmingCode}
+                    disabled={isConfirmingCode}
                     id="verification-code"
                     inputMode="numeric"
                     maxLength={8}
