@@ -136,14 +136,17 @@ test("migration da temporada: 7 ranks com limites, caixas e conteudo novos", asy
     include: { options: { where: { isActive: true }, include: { contents: { orderBy: { displayOrder: "asc" } } } } }
   });
   assert.deepEqual(tiers.map((tier) => tier.requiredUpTotal), [3000, 6000, 9000, 13000, 17000, 23000, 30000]);
-  assert.deepEqual(tiers.map((tier) => tier.boxGameItemId), [62573, 62574, 62575, 62576, 62577, 62578, 62579]);
+  assert.deepEqual(tiers.map((tier) => tier.boxGameItemId), [62762, 62763, 62764, 62765, 62766, 62767, 62768]);
   for (const tier of tiers) {
     assert.equal(tier.isActive, true);
     assert.equal(tier.options.length, 1, `${tier.code} deve ter so a opcao A ativa`);
     const option = tier.options[0]!;
     assert.equal(option.optionKey, "A");
     assert.equal(option.boxItemId, tier.boxGameItemId);
-    assert.deepEqual(option.contents.map((c) => [c.itemId, c.quantity]), SEASON_REWARD_CONTENTS[tier.code]!.map((c) => [...c]));
+    assert.deepEqual(
+      option.contents.map((c) => (c.label ? [c.itemId, c.quantity, c.label] : [c.itemId, c.quantity])),
+      SEASON_REWARD_CONTENTS[tier.code]!.map((c) => [...c])
+    );
   }
 });
 

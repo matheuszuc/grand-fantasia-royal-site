@@ -101,6 +101,10 @@ function RewardItemPreview({ item }: { item: RewardItem }) {
     </>
   )
 
+  if (item.isPlaceholder) {
+    return <div className={styles.rewardItem}>{itemBody}</div>
+  }
+
   return item.wikiUrl ? (
     <Link className={styles.rewardItem} to={item.wikiUrl}>
       {itemBody}
