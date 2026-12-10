@@ -13,7 +13,7 @@ test('verified registration offers Discord then continues to login', () => {
   assert.match(registrationDiscord, /connectRegistrationDiscord/)
   assert.match(registrationDiscord, /completeRegistrationDiscord/)
   assert.match(registrationDiscord, /Não conectar agora/)
-  assert.match(registrationDiscord, /Login Diário nem do Passe de Batalha \(ideal para conta "mula"\)/)
+  assert.match(registrationDiscord, /participar do Login Diário \(ideal para conta "mula"\)/)
   assert.doesNotMatch(service, /Conecte seu Discord para concluir o cadastro/)
 })
 
@@ -25,9 +25,7 @@ test('registration and legacy flows reuse the same backend link method', () => {
 
 test('existing Discord gates remain the source of truth after registration', async () => {
   const dailyLoginLogic = await readFile(new URL('../backend/src/modules/daily-login/daily-login.logic.ts', import.meta.url), 'utf8')
-  const battlePassLogic = await readFile(new URL('../backend/src/modules/battle-pass/battle-pass.logic.ts', import.meta.url), 'utf8')
 
   assert.match(dailyLoginLogic, /hasDailyLoginDiscordRequirement\(discordUserId/)
-  assert.match(battlePassLogic, /hasBattlePassDiscordRequirement\(discordUserId/)
   assert.match(integrations, /connectDiscord\('integrations'\)/)
 })

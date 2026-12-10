@@ -7,14 +7,14 @@ import { env } from "../../config/env.js";
 import { AppError } from "../../utils/safe-error.js";
 import { trackScheduledOperation } from "../../utils/server-shutdown.js";
 import { prisma } from "../../database/prisma.js";
-import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import { LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE } from "./legacy-reward-types.js";
 import { getPaymentProvider } from "../payments/payment-provider.factory.js";
 import { ordersService } from "./orders.service.js";
 import { autoReconcileWooviOrder, type AutoReconcileOutcome } from "./woovi-auto-reconcile.js";
 
 // Reconciliador GERAL de compras Woovi (Royal Coin) cujo webhook nao chegou.
-// - Pedidos do Passe Premium ficam de fora: ja tem o cron proprio
-//   (registerBattlePassPremiumReconciliationCron). Evita processamento duplo.
+// - Pedidos do Passe Premium (descontinuado) ficam de fora: nunca sao creditados;
+//   ficam para revisao manual (ver legacy-reward-types.ts).
 // - Aprovacao sempre via approvePaymentFromVerifiedWebhook (FOR UPDATE +
 //   idempotencia): webhook, polling do usuario e este cron podem ver COMPLETED ao
 //   mesmo tempo e so um cria carteira/entrega/Escala.
@@ -120,7 +120,7 @@ export class WooviPaymentReconciliationService {
         JOIN payments ON payments.id = orders.payment_id
         LEFT JOIN idempotency_keys AS retry
           ON retry.scope = ${ORDER_STATE_SCOPE} AND retry.key = orders.id::text
-        WHERE orders.reward_type <> ${BATTLE_PASS_PREMIUM_REWARD_TYPE}
+        WHERE orders.reward_type <> ${LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE}
           AND orders.status IN ('pending_payment', 'expired')
           AND orders.created_at BETWEEN ${new Date(now.getTime() - MAX_ORDER_AGE_MS)}
             AND ${new Date(now.getTime() - MIN_ORDER_AGE_MS)}

@@ -327,13 +327,6 @@ export default function UserDashboard() {
                 to="/painel/login-diario"
               />
               <QuickAction
-                description={t.panel.dashboard.battlePassDescription}
-                icon="trophy"
-                label={t.panel.nav.battlePass}
-                tone="crystal"
-                to="/painel/passe-de-batalha"
-              />
-              <QuickAction
                 description="Gere seu link opaco para convidar novos jogadores."
                 icon="users"
                 label="Convites"

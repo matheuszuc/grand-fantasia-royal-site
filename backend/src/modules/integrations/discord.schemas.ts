@@ -7,7 +7,7 @@ export const discordCallbackQuerySchema = z.object({
 });
 
 export const discordConnectQuerySchema = z.object({
-  returnTo: z.enum(["integrations", "daily-login", "battle-pass"]).default("integrations")
+  returnTo: z.enum(["integrations", "daily-login"]).default("integrations")
 });
 
 export const discordTokenResponseSchema = z.object({

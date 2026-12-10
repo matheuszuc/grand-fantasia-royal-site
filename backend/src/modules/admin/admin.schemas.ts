@@ -360,7 +360,6 @@ export const adminApiKeyScopeSchema = z.enum([
   "reward_scale",
   "ranking_reset",
   "revenue_dashboard",
-  "battle_pass",
   "game_delivery",
   "security_audit",
   "game_prestige",

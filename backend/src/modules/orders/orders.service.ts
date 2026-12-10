@@ -15,11 +15,7 @@ import {
   hashRequest,
   idempotencyKeySchema
 } from "../idempotency/idempotency.utils.js";
-import {
-  BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT_REASON,
-  BATTLE_PASS_PREMIUM_REWARD_TYPE
-} from "../battle-pass/battle-pass.logic.js";
-import { lockBattlePassPremiumPurchaseTx } from "../battle-pass/battle-pass-premium-lock.js";
+import { LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE } from "./legacy-reward-types.js";
 import { normalizeFinanceRevenueSource } from "../dashboard/finance.service.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import {
@@ -1273,7 +1269,7 @@ export class OrdersService {
       const payment = await tx.payment.findUnique({
         where: { id: input.paymentId },
         include: {
-          order: { include: { battlePassEntitlements: true } },
+          order: true,
           gameDeliveries: true,
           rewardDeliveries: true
         }
@@ -1288,9 +1284,9 @@ export class OrdersService {
       const alreadyReversed = payment.status === targetStatus && payment.order.status === targetStatus;
       const gameDeliveryStatuses = payment.gameDeliveries.map((delivery) => delivery.status);
       const rewardDeliveryStatuses = payment.rewardDeliveries.map((delivery) => delivery.status);
-      const activePremiumEntitlement = payment.order.battlePassEntitlements.some(
-        (entitlement) => entitlement.status === "ACTIVE"
-      );
+      // Passe Premium (descontinuado): estorno de pedido pago exige conciliacao manual.
+      const activePremiumEntitlement =
+        payment.order.rewardType === LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE && payment.order.paidAt !== null;
       const requiresManualReconciliation =
         gameDeliveryStatuses.some((status) => ["processing", "delivered", "unknown_external_outcome"].includes(status)) ||
         rewardDeliveryStatuses.includes("delivered") ||
@@ -1516,7 +1512,13 @@ export class OrdersService {
       // por conta GF compartilhado com POST /admin/game/credit-ap. A checagem feita pelos
       // chamadores antes da transacao continua (resposta rapida), mas so esta e
       // definitiva: um credito manual concluido no meio do caminho e visto aqui.
-      if (payment.order.rewardType !== BATTLE_PASS_PREMIUM_REWARD_TYPE) {
+      // Passe Premium saiu do site: nunca creditar (o caminho generico abaixo creditaria
+      // AP/Royal Coin). Rollback da transacao; o pagamento fica para revisao manual.
+      if (payment.order.rewardType === LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE) {
+        throw new AppError(409, "CONFLICT", "Passe Premium descontinuado: pagamento exige revisao manual.");
+      }
+
+      {
         const link = await tx.gameAccount.findFirst({
           where: { userId: payment.userId, status: "linked" },
           select: { gameLogin: true }
@@ -1621,174 +1623,6 @@ export class OrdersService {
           paymentId: payment.id
         }
       });
-
-      if (payment.order.rewardType === BATTLE_PASS_PREMIUM_REWARD_TYPE) {
-        const metadata = payment.order.metadata;
-        const seasonId = metadata && typeof metadata === "object" && !Array.isArray(metadata)
-          ? (metadata as Record<string, unknown>).battlePassSeasonId
-          : null;
-
-        if (typeof seasonId !== "string" || seasonId.length === 0) {
-          throw new AppError(
-            409,
-            "CONFLICT",
-            "Pedido do Passe Premium sem temporada associada."
-          );
-        }
-
-        // Serializa com a criacao de cobrancas e com a aprovacao de outro pedido da
-        // mesma conta+temporada (webhook e reconciliacao podem chegar juntos).
-        await lockBattlePassPremiumPurchaseTx(tx, payment.userId, seasonId);
-        const existingEntitlement = await tx.battlePassEntitlement.findUnique({
-          where: { userId_seasonId: { userId: payment.userId, seasonId } }
-        });
-
-        // Segundo pedido pago para um Premium ja ativo: o dinheiro foi recebido e o
-        // registro financeiro e preservado, mas NAO e uma segunda aquisicao. Nao
-        // reativa/reatribui o entitlement, nao concede compensacao e nao estorna
-        // automaticamente — fica sinalizado para reconciliacao administrativa.
-        if (
-          existingEntitlement?.status === "ACTIVE" &&
-          existingEntitlement.orderId !== payment.orderId
-        ) {
-          const duplicatePayment = await tx.payment.update({
-            where: { id: payment.id },
-            data: { failureReason: BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT_REASON }
-          });
-          const baseMetadata = metadata && typeof metadata === "object" && !Array.isArray(metadata)
-            ? (metadata as Prisma.JsonObject)
-            : {};
-          const duplicateOrder = await tx.order.update({
-            where: { id: payment.orderId },
-            data: {
-              metadata: {
-                ...baseMetadata,
-                duplicatePremiumPayment: true,
-                duplicateOfOrderId: existingEntitlement.orderId,
-                duplicateDetectedAt: now.toISOString()
-              }
-            }
-          });
-          await tx.paymentAuditLog.create({
-            data: {
-              actorType: "webhook",
-              eventType: "PAYMENT_APPROVED",
-              entityType: "payment",
-              entityId: payment.id,
-              userId: payment.userId,
-              orderId: payment.orderId,
-              paymentId: payment.id,
-              requestId: input.requestId ?? null,
-              success: true,
-              metadata: input.metadata
-            }
-          });
-          await tx.paymentAuditLog.create({
-            data: {
-              actorType: "system",
-              eventType: "BATTLE_PASS_PREMIUM_DUPLICATE_PAYMENT",
-              entityType: "payment",
-              entityId: payment.id,
-              userId: payment.userId,
-              orderId: payment.orderId,
-              paymentId: payment.id,
-              requestId: input.requestId ?? null,
-              success: false,
-              reason: "manual_reconciliation_required",
-              metadata: {
-                seasonId,
-                activeEntitlementId: existingEntitlement.id,
-                activeOrderId: existingEntitlement.orderId,
-                duplicateOrderId: payment.orderId,
-                duplicatePaymentId: payment.id,
-                providerPaymentId: duplicatePayment.providerPaymentId,
-                providerTxid: duplicatePayment.providerTxid,
-                amountCents: payment.amountCents,
-                currency: payment.currency
-              }
-            }
-          });
-
-          return {
-            alreadyApproved: false,
-            order: duplicateOrder,
-            payment: duplicatePayment,
-            walletTransaction: null,
-            rewardDelivery: null,
-            gameDelivery: null,
-            progressAdded: false,
-            battlePassEntitlement: existingEntitlement,
-            duplicatePremiumPayment: true
-          };
-        }
-
-        // Idempotent by design: a duplicate webhook delivery or a status-poll race
-        // hitting this after the FOR UPDATE lock above simply re-sets ACTIVE, it
-        // never creates a second row (unique constraint on userId+seasonId).
-        const entitlement = await tx.battlePassEntitlement.upsert({
-          where: {
-            userId_seasonId: {
-              userId: payment.userId,
-              seasonId
-            }
-          },
-          update: {
-            status: "ACTIVE",
-            orderId: payment.orderId,
-            activatedAt: now
-          },
-          create: {
-            userId: payment.userId,
-            seasonId,
-            status: "ACTIVE",
-            orderId: payment.orderId,
-            activatedAt: now
-          }
-        });
-
-        await tx.paymentAuditLog.create({
-          data: {
-            actorType: "webhook",
-            eventType: "PAYMENT_APPROVED",
-            entityType: "payment",
-            entityId: payment.id,
-            userId: payment.userId,
-            orderId: payment.orderId,
-            paymentId: payment.id,
-            requestId: input.requestId ?? null,
-            success: true,
-            metadata: input.metadata
-          }
-        });
-        await tx.paymentAuditLog.create({
-          data: {
-            actorType: "system",
-            eventType: "BATTLE_PASS_PREMIUM_ENTITLEMENT_ACTIVATED",
-            entityType: "battle_pass_entitlement",
-            entityId: entitlement.id,
-            userId: payment.userId,
-            orderId: payment.orderId,
-            paymentId: payment.id,
-            requestId: input.requestId ?? null,
-            success: true,
-            metadata: {
-              seasonId,
-              entitlementId: entitlement.id
-            }
-          }
-        });
-
-        return {
-          alreadyApproved: false,
-          order: updatedOrder,
-          payment: updatedPayment,
-          walletTransaction: null,
-          rewardDelivery: null,
-          gameDelivery: null,
-          progressAdded: false,
-          battlePassEntitlement: entitlement
-        };
-      }
 
       const walletTransaction = await tx.walletTransaction.create({
         data: {

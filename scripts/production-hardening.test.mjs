@@ -5,11 +5,9 @@ import test from 'node:test'
 test('frontend aplica timeout padrao e mantem overrides longos explicitos', async () => {
   const api = await readFile(new URL('../src/services/api.ts', import.meta.url), 'utf8')
   const store = await readFile(new URL('../src/features/store/services/storeApi.ts', import.meta.url), 'utf8')
-  const battlePass = await readFile(new URL('../src/features/battle-pass/battlePassApi.ts', import.meta.url), 'utf8')
   assert.match(api, /DEFAULT_API_TIMEOUT_MS = 20_000/)
   assert.match(api, /timeoutMs \?\? DEFAULT_API_TIMEOUT_MS/)
   assert.match(store, /timeoutMs: CREATE_ORDER_TIMEOUT_MS/)
-  assert.match(battlePass, /timeoutMs: CREATE_PREMIUM_ORDER_TIMEOUT_MS/)
 })
 
 test('CSP nao permite connect-src https generico nem CDN do Boxicons', async () => {

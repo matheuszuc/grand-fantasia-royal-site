@@ -6,24 +6,31 @@ export type AdminGameDeliverySource = "daily_login" | "battle_pass" | "reward_sc
 
 export function getGameDeliverySourceFilter(source?: AdminGameDeliverySource): Prisma.GameDeliveryWhereInput {
   if (source === "daily_login") return { idempotencyKey: { startsWith: "game-daily-login:" } };
-  if (source === "battle_pass") return { battlePassClaims: { some: {} } };
+  // Passe de Batalha saiu do site: so entregas historicas, identificadas pela chave.
+  if (source === "battle_pass") return { idempotencyKey: { startsWith: "game-battle-pass:" } };
   if (source === "reward_scale") return { rewardTierClaimId: { not: null } };
   if (source === "credit_purchase") return { orderId: { not: null }, type: "CREDIT_AP" };
   return {};
 }
 
 export function getGameDeliverySource(delivery: {
-  battlePassClaims: unknown[];
   idempotencyKey: string;
   rewardTierClaimId: string | null;
   orderId: string | null;
   type: string;
 }) {
-  if (delivery.battlePassClaims.length > 0) return "battle_pass";
+  if (delivery.idempotencyKey.startsWith("game-battle-pass:")) return "battle_pass";
   if (delivery.idempotencyKey.startsWith("game-daily-login:")) return "daily_login";
   if (delivery.rewardTierClaimId) return "reward_scale";
   if (delivery.orderId) return "credit_purchase";
   return delivery.type.toLowerCase();
+}
+
+// Entregas historicas do Passe: nivel e trilha estao na chave
+// "game-battle-pass:season:<id>:level:<n>:track:<FREE|PREMIUM>:user:<id>".
+export function getLegacyBattlePassDeliveryInfo(idempotencyKey: string) {
+  const match = /^game-battle-pass:season:[^:]+:level:(\d+):track:([A-Z]+):/.exec(idempotencyKey);
+  return match ? { level: Number(match[1]), track: match[2] ?? null } : { level: null, track: null };
 }
 
 export function getPagination(page: number, pageSize: number) {

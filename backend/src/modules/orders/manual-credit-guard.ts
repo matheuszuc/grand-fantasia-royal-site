@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
-import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import { LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE } from "./legacy-reward-types.js";
 
 // Trava compartilhada contra AP em dobro. Um pedido cujo AP ja foi creditado a mao
 // (auditoria ADMIN_GAME_CREDIT_AP) NAO pode ser aprovado por nenhum caminho que crie
@@ -94,7 +94,7 @@ export async function listManualCreditCandidatesForOrder(order: GuardOrder, clie
 // IDs de creditos manuais compativeis (mesmo AP, nao consumidos) ainda nao reconhecidos.
 // Vazio => o pedido pode seguir o fluxo normal de entrega.
 export async function findBlockingManualCredits(order: GuardOrder, acknowledgedAuditIds: string[] = [], client: GuardClient = prisma) {
-  if (order.rewardType === BATTLE_PASS_PREMIUM_REWARD_TYPE) return [];
+  if (order.rewardType === LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE) return [];
   const { candidates } = await listManualCreditCandidatesForOrder(order, client);
   return candidates
     .filter((candidate) => candidate.matchesRewardAmount && !candidate.claimedByOrderId && !acknowledgedAuditIds.includes(candidate.auditId))

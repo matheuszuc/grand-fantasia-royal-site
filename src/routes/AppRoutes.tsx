@@ -27,7 +27,6 @@ const Register = lazy(() => import('../pages/Register'))
 const RegisterDiscord = lazy(() => import('../pages/RegisterDiscord'))
 const ResetPassword = lazy(() => import('../pages/ResetPassword'))
 const TermsOfUse = lazy(() => import('../pages/TermsOfUse'))
-const UserBattlePass = lazy(() => import('../pages/UserBattlePass'))
 const UserDailyLogin = lazy(() => import('../pages/UserDailyLogin'))
 const UserIntegrations = lazy(() => import('../pages/UserIntegrations'))
 const UserAlchemy = lazy(() => import('../pages/UserAlchemy'))
@@ -85,7 +84,8 @@ export default function AppRoutes() {
         <Route path="/painel/integracoes" element={<ProtectedRoute><UserIntegrations /></ProtectedRoute>} />
         <Route path="/painel/convites" element={<ProtectedRoute><UserInvitations /></ProtectedRoute>} />
         <Route path="/painel/alquimia" element={<ProtectedRoute><UserAlchemy /></ProtectedRoute>} />
-        <Route path="/painel/passe-de-batalha" element={<ProtectedRoute><UserBattlePass /></ProtectedRoute>} />
+        {/* Passe de Batalha saiu do site (agora so no jogo): links antigos voltam ao painel. */}
+        <Route path="/painel/passe-de-batalha" element={<Navigate replace to="/painel" />} />
         <Route path="/painel/loja" element={<ProtectedRoute><UserStore /></ProtectedRoute>} />
         <Route path="/painel/cobrancas" element={<ProtectedRoute><UserCharges /></ProtectedRoute>} />
         <Route path="/painel/recompensas" element={<ProtectedRoute><RewardScaleRoute><UserRewardScale /></RewardScaleRoute></ProtectedRoute>} />

@@ -92,7 +92,7 @@ export default function RegisterDiscord() {
 
         {!linked && !isLoading && email && (
           <AuthAlert tone="info">
-            Sem vincular o Discord, você não poderá participar do Login Diário nem do Passe de Batalha (ideal para conta "mula").
+            Sem vincular o Discord, você não poderá participar do Login Diário (ideal para conta "mula").
           </AuthAlert>
         )}
 
