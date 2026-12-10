@@ -9,11 +9,6 @@ import { corsOptions } from "./config/cors.js";
 import { env, isPaymentSimulatorEnabled } from "./config/env.js";
 import { adminRoutes } from "./modules/admin/admin.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
-import {
-  adminBattlePassCompatibilityRoutes,
-  adminBattlePassRoutes
-} from "./modules/battle-pass/admin-battle-pass.routes.js";
-import { battlePassRoutes } from "./modules/battle-pass/battle-pass.routes.js";
 import { clientErrorsRoutes } from "./modules/client-errors/client-errors.routes.js";
 import { alchemyRoutes } from "./modules/alchemy/alchemy.routes.js";
 import { codexRoutes } from "./modules/codex/codex.routes.js";
@@ -119,9 +114,6 @@ export async function buildApp() {
   await app.register(dailyLoginRoutes, {
     prefix: "/api/daily-login"
   });
-  await app.register(battlePassRoutes, {
-    prefix: "/api/battle-pass"
-  });
   await app.register(discordIntegrationRoutes, {
     prefix: "/api/integrations/discord"
   });
@@ -144,12 +136,6 @@ export async function buildApp() {
   });
   await app.register(adminRankingRoutes, {
     prefix: "/api/admin/ranking"
-  });
-  await app.register(adminBattlePassRoutes, {
-    prefix: "/api/admin/battle-pass"
-  });
-  await app.register(adminBattlePassCompatibilityRoutes, {
-    prefix: "/admin/battle-pass"
   });
   await app.register(adminGameRoutes, {
     prefix: "/admin/game"
@@ -196,10 +182,9 @@ export async function buildApp() {
   // O cron da season do ranking e registrado exclusivamente em server.ts, junto dos
   // demais jobs reais. buildApp() nao cria timers para permanecer seguro em testes.
 
-  // O cron de vitorias de Arena (registerArenaWinsCron) NAO e chamado aqui de proposito:
-  // buildApp() roda em praticamente todo teste de rota via app.inject(), e um node-cron
-  // ativo deixaria um timer pendurado impedindo `node --test` de encerrar sozinho.
-  // E registrado apenas no processo real do servidor, em server.ts.
+  // Crons nunca sao registrados aqui: buildApp() roda em quase todo teste de rota via
+  // app.inject(), e um node-cron ativo impediria `node --test` de encerrar sozinho.
+  // Eles sao registrados apenas no processo real do servidor, em server.ts.
 
   return app;
 }

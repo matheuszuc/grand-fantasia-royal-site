@@ -17,7 +17,6 @@
     "prisma:studio": "prisma studio",
     "season:preview": "tsx src/scripts/preview-season-config.ts",
     "daily-login:seed": "tsx src/scripts/seed-daily-login-season.ts",
-    "battle-pass:import-current-catalog": "tsx src/scripts/import-battle-pass-current-catalog.ts",
     "game-deliveries:process": "tsx src/scripts/process-game-deliveries.ts",
     "update-game-data": "tsx src/scripts/update-game-data.ts",
     "items:import": "tsx src/scripts/import-items.ts",

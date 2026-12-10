@@ -12,7 +12,6 @@ test("operacoes que alteram estado nao ficam expostas como GET", async () => {
     "/auth/verify-email",
     "/orders/:orderNumber/status",
     "/api/daily-login/status",
-    "/api/battle-pass/status",
     "/api/rewards/scale",
     "/api/integrations/discord/connect"
   ];

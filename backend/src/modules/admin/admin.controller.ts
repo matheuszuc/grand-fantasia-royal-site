@@ -27,6 +27,7 @@ import {
 import {
   endOfUtcDay,
   getGameDeliverySource,
+  getLegacyBattlePassDeliveryInfo,
   getGameDeliverySourceFilter,
   getPagination,
   getSaoPauloMonthRange,
@@ -407,10 +408,6 @@ export async function getAdminGameDeliveriesController(
       where,
       orderBy: { createdAt: "desc" },
       include: {
-        battlePassClaims: {
-          select: { level: true, track: true },
-          take: 1
-        },
         user: { select: { email: true, name: true } }
       }
     })
@@ -425,8 +422,8 @@ export async function getAdminGameDeliveriesController(
       source: getGameDeliverySource(d),
       status: d.status,
       rewardTierCode: d.rewardTierCode ?? null,
-      battlePassLevel: d.battlePassClaims[0]?.level ?? null,
-      battlePassTrack: d.battlePassClaims[0]?.track ?? null,
+      battlePassLevel: getLegacyBattlePassDeliveryInfo(d.idempotencyKey).level,
+      battlePassTrack: getLegacyBattlePassDeliveryInfo(d.idempotencyKey).track,
       gameLogin: d.gfAccountName ?? null,
       itemId: d.itemId ?? null,
       quantity: d.itemQuantity ?? d.apAmount ?? null,

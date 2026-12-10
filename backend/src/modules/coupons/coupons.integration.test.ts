@@ -5,7 +5,6 @@ import test, { mock } from "node:test";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
 import { authService } from "../auth/auth.service.js";
-import { battlePassEmptyBodySchema } from "../battle-pass/battle-pass.schemas.js";
 import { gameDeliveryService } from "../game-delivery/game-delivery.service.js";
 import { createOrderSchema } from "../orders/orders.schemas.js";
 import { ordersService } from "../orders/orders.service.js";
@@ -281,10 +280,6 @@ test("idempotency-key reutilizada com e sem cupom e conflito", async (t) => {
   const key = `coupon-test:${randomUUID()}`;
   await ordersService.createOrder({ packageCode: ctx.packages[0]!.code }, {}, key);
   await rejectsWithCode(ordersService.createOrder({ packageCode: ctx.packages[0]!.code, couponCode: ctx.code }, {}, key), "CONFLICT");
-});
-
-test("Passe Premium nao aceita cupom", () => {
-  assert.throws(() => battlePassEmptyBodySchema.parse({ couponCode: "ROYAL10" }));
 });
 
 test("banco impede duas redemptions ativas do mesmo cupom pela mesma conta", async (t) => {

@@ -6,7 +6,6 @@ const api = await readFile(new URL('../src/features/integrations/discordIntegrat
 const pages = await Promise.all([
   'UserIntegrations.tsx',
   'UserDailyLogin.tsx',
-  'UserBattlePass.tsx',
 ].map((file) => readFile(new URL(`../src/pages/${file}`, import.meta.url), 'utf8')))
 const locales = await Promise.all(
   ['pt-BR.ts', 'en-US.ts', 'es.ts', 'fr.ts'].map((file) =>

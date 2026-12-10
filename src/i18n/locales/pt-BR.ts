@@ -85,7 +85,7 @@ export type Translations = {
     loggingOut: string; menuLabel: string
     nav: {
       panel: string; store: string; charges: string; rewards: string; dailyLogin: string
-      battlePass: string; integrations: string; news: string; wiki: string; support: string; alchemy: string
+      integrations: string; news: string; wiki: string; support: string; alchemy: string
     }
     homeLink: string; loading: string; loadError: string
     dashboardKicker: string; dashboardTitle: string; dashboardSubtitle: string
@@ -99,7 +99,7 @@ export type Translations = {
       yourCharacters: string; noCharacters: string; shortcuts: string
       quickAccess: string; viewScale: string; viewScaleDescription: string
       storeDescription: string; dailyLoginDescription: string
-      battlePassDescription: string; retry: string; loadingLabel: string
+      retry: string; loadingLabel: string
       preferences: string
     }
   }
@@ -175,29 +175,6 @@ export type Translations = {
   }
   wikiRoyal: {
     backToWiki: string
-  }
-  battlePass: {
-    kicker: string; title: string; layoutSubtitle: string; subtitle: string
-    currentLevel: string; levelXp: string; levelLabel: string
-    premiumTitle: string; premiumProductTitle: string; premiumText: string; activatePremium: string
-    premiumDemoMessage: string; premiumActive: string; premiumPending: string
-    premiumPriceLabel: string; buyPremium: string; premiumResumePayment: string; premiumPendingPayment: string
-    premiumPaymentHeld: string; premiumPaymentCheckUnavailable: string; premiumProcessing: string
-    premiumUnavailable: string; premiumProviderUnavailable: string; catalogIncomplete: string; maintenance: string; tabsLabel: string
-    freeTab: string; premiumTab: string; claim: string; claimSuccess: string
-    claimError: string; loading: string; retry: string
-    connectDiscordTitle: string; connectDiscordText: string; connectDiscord: string
-    discordRequired: string; discordDisconnected: string; reconnectDiscord: string
-    xpDiscordRequired: string; claimDiscordRequired: string
-    start: string; starting: string; startedSuccess: string; startError: string
-    alreadyStarted: string; notStarted: string; startDescription: string
-    startRequiresDiscord: string; notStartedAction: string
-    premiumRequired: string; gameAccountRequired: string; locked: string
-    infoTitle: string; infoItems: string[]
-    states: {
-      claimed: string; available: string; locked: string; 'premium-required': string
-    }
-    rewards: Record<string, string>
   }
   admin: {
     [key: string]: string
@@ -495,7 +472,6 @@ const ptBR: Translations = {
       charges: 'Cobranças',
       rewards: 'Escala de Recompensas',
       dailyLogin: 'Login Diario',
-      battlePass: 'Passe de Batalha',
       alchemy: 'Alquimia',
       integrations: 'Integracoes',
       news: 'Noticias',
@@ -537,7 +513,6 @@ const ptBR: Translations = {
       viewScaleDescription: 'Veja seus ranks e resgates',
       storeDescription: 'Compre Royal Coin via Pix',
       dailyLoginDescription: 'Resgate a proxima visita do mes',
-      battlePassDescription: 'Avance pelos 25 niveis da temporada',
       retry: 'Tentar novamente',
       loadingLabel: 'Carregando painel',
       preferences: 'Preferencias do painel',
@@ -740,85 +715,6 @@ const ptBR: Translations = {
     },
   },
 
-  battlePass: {
-    kicker: 'Temporada Mensal',
-    title: 'Passe de Batalha',
-    layoutSubtitle: 'Avance por 25 niveis com recompensas gratuitas e premium.',
-    subtitle: 'Complete missoes dentro do jogo, conquiste XP e avance pelos 25 niveis da temporada.',
-    currentLevel: 'Nivel atual',
-    levelXp: 'Proximo nivel',
-    levelLabel: 'Nivel',
-    premiumTitle: 'Desbloqueie a Trilha Premium',
-    premiumProductTitle: 'Passe de Batalha Premium',
-    premiumText: 'Ative o Premium para liberar recompensas dos niveis ja alcancados de forma retroativa.',
-    activatePremium: 'Ativar Passe Premium',
-    premiumDemoMessage: 'Passe Premium ativado apenas nesta demonstracao visual.',
-    premiumActive: 'Passe Premium ativo nesta temporada',
-    premiumPending: 'Ative para desbloquear as recompensas Premium desta temporada.',
-    premiumPriceLabel: 'Valor do Passe Premium',
-    buyPremium: 'Comprar Premium',
-    premiumResumePayment: 'Continuar pagamento Pix',
-    premiumPendingPayment: 'Voce tem um Pix pendente para o Passe Premium. Continue o pagamento com o mesmo QR Code.',
-    premiumPaymentHeld: 'Seu pagamento do Passe Premium esta em analise. Aguarde a liberacao antes de comprar novamente.',
-    premiumPaymentCheckUnavailable: 'Nao foi possivel confirmar o status do seu Pix pendente. Tente novamente em instantes.',
-    premiumProcessing: 'Sua compra do Passe Premium ainda esta em processamento. Aguarde alguns instantes.',
-    premiumUnavailable: 'Compra Premium ainda nao esta configurada.',
-    premiumProviderUnavailable: 'Nao foi possivel processar o pagamento no momento. Tente novamente mais tarde.',
-    catalogIncomplete: 'Catalogo do Passe de Batalha incompleto.',
-    maintenance: 'O Passe de Batalha esta em manutencao. Volte em breve.',
-    tabsLabel: 'Trilhas do Passe de Batalha',
-    freeTab: 'Gratuito',
-    premiumTab: 'Premium',
-    claim: 'Resgatar',
-    claimSuccess: 'Recompensa do nivel {level} enviada para entrega.',
-    claimError: 'Erro ao resgatar recompensa.',
-    loading: 'Carregando Passe...',
-    retry: 'Tentar novamente',
-    connectDiscordTitle: 'Conecte seu Discord',
-    connectDiscordText: 'Conecte sua conta Discord para iniciar o Passe de Batalha, ganhar XP e resgatar recompensas.',
-    connectDiscord: 'Conectar Discord',
-    discordRequired: 'Discord obrigatorio.',
-    discordDisconnected: 'Discord desconectado.',
-    reconnectDiscord: 'Reconectar Discord',
-    xpDiscordRequired: 'Voce precisa conectar o Discord para ganhar XP.',
-    claimDiscordRequired: 'Voce precisa conectar o Discord para resgatar.',
-    start: 'Iniciar Passe de Batalha',
-    starting: 'Iniciando...',
-    startedSuccess: 'Passe iniciado.',
-    startError: 'Erro ao iniciar o Passe.',
-    alreadyStarted: 'Passe ja iniciado.',
-    notStarted: 'Passe ainda nao iniciado.',
-    startDescription: 'Inicie a temporada para liberar progresso, XP e resgates.',
-    startRequiresDiscord: 'Voce pode ver as recompensas antes de iniciar. Conecte seu Discord para iniciar, ganhar XP e resgatar.',
-    notStartedAction: 'Passe nao iniciado',
-    premiumRequired: 'Premium necessario.',
-    gameAccountRequired: 'Conta do jogo necessaria.',
-    locked: 'Bloqueado',
-    infoTitle: 'Como ganhar XP',
-    infoItems: [
-      'Complete quests elegiveis dentro do jogo.',
-      'Alcance ate 100 XP por dia.',
-      'Cada nivel exige 100 XP.',
-      'O Passe possui 25 niveis.',
-      'O progresso reinicia na proxima temporada.',
-    ],
-    states: {
-      claimed: 'Coletado',
-      available: 'Disponivel',
-      locked: 'Bloqueado',
-      'premium-required': 'Ative Premium',
-    },
-    rewards: {
-      arcaneCrystal: 'Cristal Arcano',
-      blueCrystal: 'Cristal Azul',
-      goldCrystal: 'Cristal Dourado',
-      premiumRelic: 'Reliquia Premium',
-      royalChest: 'Bau Royal',
-      royalCoins: 'Royal Coin',
-      supplyChest: 'Bau de Suprimentos',
-      upgradeStone: 'Pedra de Aprimoramento',
-    },
-  },
   wikiRoyal: {
     backToWiki: 'Voltar à Wiki Royal',
   },

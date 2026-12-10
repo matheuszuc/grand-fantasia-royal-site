@@ -152,7 +152,7 @@ test("createKey grava scopes sem repeticao e em ordem estavel; lista vazia e rec
 test("corpo de emissao aceita scopes OU scope (legado), nunca os dois nem nenhum", async () => {
   const { createApiKeyBodySchema } = await import("./admin.schemas.js");
   const base = { userId: "00000000-0000-4000-8000-000000000001", label: "l" };
-  assert.deepEqual(createApiKeyBodySchema.parse({ ...base, scopes: ["orders_read", "battle_pass"] }).scopes, ["orders_read", "battle_pass"]);
+  assert.deepEqual(createApiKeyBodySchema.parse({ ...base, scopes: ["orders_read", "game_delivery"] }).scopes, ["orders_read", "game_delivery"]);
   assert.deepEqual(createApiKeyBodySchema.parse({ ...base, scope: "orders_read" }).scopes, ["orders_read"]);
   assert.equal(createApiKeyBodySchema.safeParse({ ...base }).success, false);
   assert.equal(createApiKeyBodySchema.safeParse({ ...base, scope: "orders_read", scopes: ["orders_read"] }).success, false);

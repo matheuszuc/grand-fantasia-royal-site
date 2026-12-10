@@ -116,34 +116,11 @@ const envSchema = z.object({
   // Processamento continuo da fila de entregas. Vazio desativa o cron; o comando
   // one-shot continua disponivel para reconciliacao/operacao manual.
   GAME_DELIVERY_CRON_EXPRESSION: z.string().default("*/5 * * * *"),
-  BATTLE_PASS_QUEST_SYNC_ENABLED: booleanStringSchema.default(false),
-  BATTLE_PASS_ELIGIBLE_QUEST_IDS: z.string().default(""),
-  BATTLE_PASS_XP_PER_LEVEL: z.coerce.number().int().positive().default(100),
-  BATTLE_PASS_MAX_LEVEL: z.coerce.number().int().positive().default(25),
-  BATTLE_PASS_SITE_VISIT_XP: z.coerce.number().int().positive().default(1),
-  // Controla somente novas compras/visibilidade da trilha Premium. Entitlements
-  // ACTIVE continuam visiveis e resgataveis mesmo quando a venda esta desligada.
-  BATTLE_PASS_PREMIUM_ENABLED: booleanStringSchema.default(true),
   DISCORD_CONTENT_WEBHOOK_SECRET: z.string().min(16).optional(),
-  // Cron de vitorias de Arena: intervalo entre execucoes. Expressao node-cron.
-  // Padrao a cada 10 minutos. Se vazio, o cron nao e registrado.
-  BATTLE_PASS_ARENA_CRON_EXPRESSION: z.string().default("*/10 * * * *"),
-  // Vitorias necessarias por bloco de progresso do Passe (repetivel dentro do mes).
-  BATTLE_PASS_ARENA_WINS_PER_BLOCK: z.coerce.number().int().positive().default(5),
-  // Cron de polling do estado das missoes do Passe (le a funcao somente-leitura
-  // public.mission_get no banco do jogo). Roda a cada 2 minutos por padrao —
-  // bem mais rapido que o de Arena, porque o jogador espera ver o XP da missao
-  // logo depois de entrega-la. Se vazio, o cron nao e registrado.
-  BATTLE_PASS_MISSION_CRON_EXPRESSION: z.string().default("*/2 * * * *"),
-  // Reconciliacao de cobrancas Pix do Passe Premium com a Woovi (recupera pagamentos
-  // cujo webhook nao chegou). Padrao a cada 5 minutos. Se vazio, o cron nao e registrado.
-  BATTLE_PASS_PREMIUM_RECONCILE_CRON_EXPRESSION: z.string().default("*/5 * * * *"),
-  // Maximo de consultas a Woovi por execucao da reconciliacao.
-  BATTLE_PASS_PREMIUM_RECONCILE_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(20),
   // Reconciliacao GERAL de compras Woovi (Royal Coin) sem webhook. DESABILITADA por
   // padrao (vazio = cron nao registrado): so ativar depois da reconciliacao manual
   // dos pedidos com AP entregue a mao (docs/woovi-payment-reconciliation.md).
-  // Sugestao ao ativar: "*/5 * * * *". Pedidos do Passe Premium ficam no cron proprio.
+  // Sugestao ao ativar: "*/5 * * * *". Pedidos do Passe Premium (descontinuado) nunca sao creditados.
   WOOVI_PAYMENT_RECONCILE_CRON_EXPRESSION: z.string().default(""),
   // Maximo de consultas a Woovi por execucao.
   WOOVI_PAYMENT_RECONCILE_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(10),

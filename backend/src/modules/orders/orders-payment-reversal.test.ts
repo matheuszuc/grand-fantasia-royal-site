@@ -27,7 +27,8 @@ test("estorno marca pagamento e pedido, bloqueia entrega pendente e exige reconc
         order: {
           id: "11111111-1111-4111-8111-111111111111",
           status: "paid",
-          battlePassEntitlements: []
+          rewardType: "ROYAL_COIN",
+          paidAt: new Date()
         },
         gameDeliveries: [{ status: "pending" }, { status: "delivered" }],
         rewardDeliveries: [{ status: "pending" }],

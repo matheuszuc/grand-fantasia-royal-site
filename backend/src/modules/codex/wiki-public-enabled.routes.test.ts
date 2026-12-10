@@ -4,7 +4,6 @@ import { buildApp } from "../../app.js";
 import { env } from "../../config/env.js";
 import { adminApiKeyService } from "../admin/admin-api-key.service.js";
 import { codexService } from "./codex.service.js";
-import { battlePassService } from "../battle-pass/battle-pass.service.js";
 
 test("Wiki visibility blocks public reads and preserves authenticated catalog reads", async (t) => {
   const previous = env.WIKI_PUBLIC_ENABLED;
@@ -17,7 +16,6 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
     } };
   });
   t.mock.method(adminApiKeyService, "touchLastUsed", async () => {});
-  t.mock.method(battlePassService, "getCurrentBattlePassCatalog", async () => ({ season: "current", rewards: [] }));
   const app = await buildApp();
   try {
     for (const enabled of [false, true]) {
@@ -25,11 +23,6 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
       const status = await app.inject("/api/codex/status");
       assert.deepEqual(status.json(), { enabled });
       assert.equal(status.headers["cache-control"], "private, no-store");
-      for (const url of ["/api/admin/battle-pass/catalog", "/admin/battle-pass/catalog"]) {
-        const response = await app.inject({ method: "GET", url, headers: { "x-admin-api-key": "battle_pass" } });
-        assert.equal(response.statusCode, 200);
-        assert.deepEqual(response.json(), { season: "current", rewards: [] });
-      }
       for (const url of ["/api/codex/items", "/api/codex/items?search=sword", "/api/codex/items/1"]) {
         const before = list.mock.callCount() + detail.mock.callCount();
         // Escopos ALHEIOS a Wiki nao abrem o catalogo. Antes qualquer key ativa de
@@ -41,7 +34,7 @@ test("Wiki visibility blocks public reads and preserves authenticated catalog re
           { "x-admin-api-key": "invalid" },
           { "x-admin-api-key": "player" },
           { "x-admin-api-key": "inactive" },
-          { "x-admin-api-key": "battle_pass" },
+          { "x-admin-api-key": "game_delivery" },
           { "x-admin-api-key": "reward_scale" },
           { "x-admin-api-key": "invitations_read" }
         ];

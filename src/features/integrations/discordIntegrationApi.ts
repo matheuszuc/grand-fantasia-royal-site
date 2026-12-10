@@ -24,7 +24,7 @@ export function disconnectDiscord() {
   })
 }
 
-type DiscordReturnTarget = 'integrations' | 'daily-login' | 'battle-pass'
+type DiscordReturnTarget = 'integrations' | 'daily-login'
 
 type DiscordConnectionMessages = {
   connectedSuccess: string

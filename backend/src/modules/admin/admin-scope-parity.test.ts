@@ -12,7 +12,6 @@ const testFilePath = fileURLToPath(import.meta.url);
 const routeExtension = extname(testFilePath);
 const routesRoot = join(dirname(testFilePath), "..", "..");
 const routeFiles = [
-  "modules/battle-pass/admin-battle-pass.routes",
   "modules/dashboard/dashboard.routes",
   "modules/game-delivery/admin-game.routes",
   "modules/integrations/admin-discord.routes",

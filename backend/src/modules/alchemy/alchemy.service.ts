@@ -9,7 +9,7 @@ export type AlchemyItemResult = { id: number; name: string; iconUrl: string | nu
 
 type ItemRow = { id: number; name: string; icon_name: string | null };
 
-// Mesmo formato de icone usado por Passe de Batalha e Login Diario.
+// Mesmo formato de icone usado pelo Login Diario.
 function itemIconUrl(iconName: string | null | undefined) {
   return iconName ? `/icons/${iconName}.png` : null;
 }

@@ -3,7 +3,7 @@ import { Prisma, type Order, type Payment } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma } from "../../database/prisma.js";
 import { AppError } from "../../utils/safe-error.js";
-import { BATTLE_PASS_PREMIUM_REWARD_TYPE } from "../battle-pass/battle-pass.logic.js";
+import { LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE } from "./legacy-reward-types.js";
 import { hashRequest } from "../idempotency/idempotency.utils.js";
 import { recordPaymentAudit, type AuditRequestInfo } from "../payments/audit.service.js";
 import { getPaymentProviderForStoredPayment } from "../payments/payment-provider.factory.js";
@@ -239,7 +239,7 @@ export class WooviReconciliationService {
     manualCreditAuditId: string;
   } & ReconcileActor) {
     const order = await this.findOrder(input.orderNumber);
-    if (order.rewardType === BATTLE_PASS_PREMIUM_REWARD_TYPE) conflict("Pedido do Passe Premium nao entrega AP.");
+    if (order.rewardType === LEGACY_BATTLE_PASS_PREMIUM_REWARD_TYPE) conflict("Pedido do Passe Premium nao entrega AP.");
 
     // Replay: mesma auditoria ja consumida por este pedido -> nada a fazer.
     const existingClaim = await prisma.idempotencyKey.findUnique({

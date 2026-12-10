@@ -5,8 +5,8 @@ import test, { mock } from "node:test";
 import cron from "node-cron";
 
 import { env } from "../config/env.js";
-import { missionStateService } from "../modules/battle-pass/mission-state.service.js";
-import { registerMissionStateCron } from "../modules/battle-pass/mission-state-cron.service.js";
+import { gameDeliveryService } from "../modules/game-delivery/game-delivery.service.js";
+import { registerGameDeliveryCron } from "../modules/game-delivery/game-delivery-cron.service.js";
 import { trackScheduledOperation } from "./server-shutdown.js";
 
 // node-cron so aplica noOverlap quando o callback devolve a promise da execucao.
@@ -42,9 +42,9 @@ test("nenhum cron descarta a promise de trackScheduledOperation", async () => {
   assert.deepEqual(offenders, []);
 });
 
-test("callback do cron de missoes devolve a promise rastreada", async () => {
-  const previousExpression = env.BATTLE_PASS_MISSION_CRON_EXPRESSION;
-  env.BATTLE_PASS_MISSION_CRON_EXPRESSION = "*/2 * * * *";
+test("callback do cron de entregas devolve a promise rastreada", async () => {
+  const previousExpression = env.GAME_DELIVERY_CRON_EXPRESSION;
+  env.GAME_DELIVERY_CRON_EXPRESSION = "*/5 * * * *";
   let callback: (() => unknown) | undefined;
   mock.method(cron, "validate", () => true);
   mock.method(cron, "schedule", (_expression: unknown, cb: () => unknown, options: { noOverlap?: boolean }) => {
@@ -53,21 +53,18 @@ test("callback do cron de missoes devolve a promise rastreada", async () => {
     return { stop: async () => undefined, destroy: async () => undefined };
   });
   let release!: () => void;
-  mock.method(missionStateService, "runCheck", () => new Promise((resolve) => {
-    release = () => resolve({
-      usersChecked: 0, charactersChecked: 0, missionsProbed: 0, baselinesCreated: 0,
-      completionsDetected: 0, xpGranted: 0, errors: 0, interruptedByShutdown: false
-    });
+  mock.method(gameDeliveryService, "processPendingDeliveries", () => new Promise((resolve) => {
+    release = () => resolve([]);
   }));
   try {
-    registerMissionStateCron();
+    registerGameDeliveryCron();
     assert.ok(callback);
     const result = callback();
     assert.ok(result instanceof Promise);
     release();
     await result;
   } finally {
-    env.BATTLE_PASS_MISSION_CRON_EXPRESSION = previousExpression;
+    env.GAME_DELIVERY_CRON_EXPRESSION = previousExpression;
     mock.restoreAll();
   }
 });

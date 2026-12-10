@@ -39,7 +39,6 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
         icon: 'gift' as const,
       }),
       { label: t.panel.nav.dailyLogin, to: '/painel/login-diario', iconText: '\u25f7' },
-      { label: t.panel.nav.battlePass, to: '/painel/passe-de-batalha', icon: 'trophy' },
       { label: 'Convites', to: '/painel/convites', icon: 'users' },
       { label: t.panel.nav.alchemy, to: '/painel/alquimia', iconText: '⚗' },
       { label: t.panel.nav.news, to: '/#noticias', icon: 'news' },
@@ -84,10 +83,6 @@ export default function AuthenticatedLayout({ children, hideHeader = false, subt
       '/painel/login-diario': {
         title: t.dailyLogin.title,
         subtitle: t.dailyLogin.layoutSubtitle,
-      },
-      '/painel/passe-de-batalha': {
-        title: t.battlePass.title,
-        subtitle: t.battlePass.layoutSubtitle,
       },
     }),
     [t],

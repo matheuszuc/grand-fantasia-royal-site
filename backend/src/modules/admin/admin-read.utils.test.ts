@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   endOfUtcDay,
   getGameDeliverySource,
+  getLegacyBattlePassDeliveryInfo,
   getGameDeliverySourceFilter,
   getPagination,
   getSaoPauloMonthRange,
@@ -71,12 +72,16 @@ test("schemas administrativos convertem filtros sem aceitar parametros extras", 
   assert.equal(adminUsersQuerySchema.safeParse({ unknown: "value" }).success, false);
 });
 
-test("filtro e identificacao de entregas do Passe usam a relacao do claim", () => {
+test("entregas historicas do Passe sao identificadas pela chave de idempotencia", () => {
   assert.deepEqual(getGameDeliverySourceFilter("battle_pass"), {
-    battlePassClaims: { some: {} }
+    idempotencyKey: { startsWith: "game-battle-pass:" }
   });
+  assert.deepEqual(
+    getLegacyBattlePassDeliveryInfo("game-battle-pass:season:s1:level:2:track:FREE:user:u1"),
+    { level: 2, track: "FREE" }
+  );
+  assert.deepEqual(getLegacyBattlePassDeliveryInfo("game-daily-login:x"), { level: null, track: null });
   assert.equal(getGameDeliverySource({
-    battlePassClaims: [{ level: 2, track: "FREE" }],
     idempotencyKey: "game-battle-pass:season:s1:level:2:track:FREE:user:u1",
     rewardTierClaimId: null,
     orderId: null,

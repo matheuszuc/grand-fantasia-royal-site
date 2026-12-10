@@ -78,12 +78,6 @@ model User {
   rewardTierClaims          UserRewardTierClaim[]
   dailyLoginCycles          DailyLoginCycle[]
   dailyLoginClaims          DailyLoginClaim[]
-  battlePassProgress        BattlePassProgress[]
-  battlePassXpEvents        BattlePassXpEvent[]
-  battlePassEntitlements    BattlePassEntitlement[]
-  battlePassClaims          BattlePassClaim[]
-  arenaWinBaselines         ArenaWinBaseline[]
-  missionStateBaselines     MissionStateBaseline[]
   gameAccounts              GameAccount[]
   pendingGameAccount        PendingGameAccount?
   gameDeliveries            GameDelivery[]
@@ -489,7 +483,6 @@ model Order {
   walletTransactions WalletTransaction[]
   rewardDeliveries   RewardDelivery[]
   gameDeliveries     GameDelivery[]
-  battlePassEntitlements BattlePassEntitlement[]
   paymentAuditLogs   PaymentAuditLog[]
   rewardCycleEvents  UserRewardCycleProgressEvent[]
   coupon             Coupon?                        @relation(fields: [couponId], references: [id], onDelete: Restrict)
@@ -649,7 +642,6 @@ model RewardDelivery {
   paymentAuditLogs  PaymentAuditLog[]
   tierClaims        UserRewardTierClaim[]
   dailyLoginClaims  DailyLoginClaim[]
-  battlePassClaims  BattlePassClaim[]
   gameDeliveries    GameDelivery[]
 
   @@index([userId, createdAt(sort: Desc)])
@@ -765,7 +757,6 @@ model GameDelivery {
   rewardDelivery   RewardDelivery?      @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
   rewardTierClaim  UserRewardTierClaim? @relation(fields: [rewardTierClaimId], references: [id], onDelete: Restrict)
   dailyLoginClaims DailyLoginClaim[]
-  battlePassClaims BattlePassClaim[]
   manualRechargeAudit ManualRechargeAudit?
 
   @@index([userId, createdAt(sort: Desc)])
@@ -891,131 +882,6 @@ model DailyLoginClaim {
   @@index([status, createdAt])
   @@index([deliveryStatus, createdAt])
   @@map("daily_login_claims")
-}
-
-// Catalogo mensal do Passe de Batalha. Esta modelagem contem apenas a configuracao
-// administrativa das recompensas; progresso, claims e entregas pertencem a futuros modulos.
-model BattlePassSeason {
-  id                String   @id @default(uuid()) @db.Uuid
-  year              Int
-  month             Int
-  status            String
-  isPubliclyVisible Boolean  @default(true) @map("is_publicly_visible")
-  startsAt          DateTime @map("starts_at")
-  endsAt            DateTime @map("ends_at")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-
-  rewards BattlePassReward[]
-  progress BattlePassProgress[]
-  xpEvents BattlePassXpEvent[]
-  entitlements BattlePassEntitlement[]
-  claims BattlePassClaim[]
-
-  @@unique([year, month])
-  @@index([status, startsAt, endsAt])
-  @@map("battle_pass_seasons")
-}
-
-model BattlePassReward {
-  id         String   @id @default(uuid()) @db.Uuid
-  seasonId   String   @map("season_id") @db.Uuid
-  level      Int
-  track      String
-  rewardType String   @map("reward_type")
-  itemId     Int      @map("item_id")
-  quantity   Int
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
-
-  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  claims BattlePassClaim[]
-
-  @@unique([seasonId, level, track])
-  @@index([seasonId, track, level])
-  @@map("battle_pass_rewards")
-}
-
-model BattlePassProgress {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  seasonId    String   @map("season_id") @db.Uuid
-  currentXp   Int      @default(0) @map("current_xp")
-  currentLevel Int     @default(1) @map("current_level")
-  startedAt   DateTime @default(now()) @map("started_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, seasonId])
-  @@index([seasonId, currentLevel])
-  @@map("battle_pass_progress")
-}
-
-model BattlePassXpEvent {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  seasonId        String   @map("season_id") @db.Uuid
-  source          String
-  sourceReference String   @map("source_reference")
-  xpAmount        Int      @map("xp_amount")
-  earnedDate      DateTime @map("earned_date") @db.Date
-  createdAt       DateTime @default(now()) @map("created_at")
-
-  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-
-  @@unique([seasonId, userId, source, sourceReference])
-  @@index([userId, createdAt(sort: Desc)])
-  @@index([seasonId, earnedDate])
-  @@map("battle_pass_xp_events")
-}
-
-model BattlePassEntitlement {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
-  seasonId    String   @map("season_id") @db.Uuid
-  status      String   @default("INACTIVE")
-  orderId     String?  @map("order_id") @db.Uuid
-  activatedAt DateTime? @map("activated_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  user   User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  order  Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, seasonId])
-  @@index([seasonId, status])
-  @@index([orderId])
-  @@map("battle_pass_entitlements")
-}
-
-model BattlePassClaim {
-  id               String   @id @default(uuid()) @db.Uuid
-  userId           String   @map("user_id") @db.Uuid
-  seasonId         String   @map("season_id") @db.Uuid
-  rewardId         String   @map("reward_id") @db.Uuid
-  level            Int
-  track            String
-  rewardDeliveryId String?  @map("reward_delivery_id") @db.Uuid
-  gameDeliveryId   String?  @unique @map("game_delivery_id") @db.Uuid
-  claimedAt        DateTime @map("claimed_at")
-  createdAt        DateTime @default(now()) @map("created_at")
-
-  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  season         BattlePassSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
-  reward         BattlePassReward @relation(fields: [rewardId], references: [id], onDelete: Restrict)
-  rewardDelivery RewardDelivery?  @relation(fields: [rewardDeliveryId], references: [id], onDelete: Restrict)
-  gameDelivery   GameDelivery?    @relation(fields: [gameDeliveryId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, seasonId, level, track])
-  @@index([seasonId, level, track])
-  @@index([rewardId])
-  @@index([rewardDeliveryId])
-  @@map("battle_pass_claims")
 }
 
 model RewardTierItem {
@@ -1251,59 +1117,6 @@ model AdminAuditLog {
   @@index([targetType, targetId])
   @@index([createdAt])
   @@map("admin_audit_logs")
-}
-
-// Baseline mensal de vitorias de Arena por usuario, usado pela rotina periodica
-// que concede blocos do Passe de Batalha a cada N vitorias novas dentro do mes.
-// Chave unica (userId, year, month): a primeira execucao do mes cria o registro
-// gravando o win_count total atual das contas linkadas como baseline; execucoes
-// seguintes calculam vitorias_novas = win_count_atual - baseline e concedem
-// blocos ate blocks_granted alcancar floor(vitorias_novas / winsPerBlock).
-// Nao escreve em gf_gs — a fonte de win_count e battlefield_career (somente leitura).
-// Snapshot do estado de cada missao elegivel do Passe de Batalha, por personagem do
-// jogo (player_id) e mission_id. Alimentado pelo cron de polling que le a funcao
-// SQL somente-leitura public.mission_get no banco do jogo. Guardamos o ultimo
-// estado observado para creditar XP apenas na TRANSICAO para "Complete" — nunca
-// enquanto o estado permanecer o mesmo entre duas verificacoes.
-model MissionStateBaseline {
-  id            String   @id @default(uuid()) @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  playerId      Int      @map("player_id")
-  missionId     Int      @map("mission_id")
-  // Valor bruto (0-7) retornado pela funcao mission_get na ultima verificacao.
-  lastValue     Int      @map("last_value")
-  lastResult    String   @map("last_result")
-  // Quantas vezes ja creditamos XP por esta missao/personagem. Compoe a chave de
-  // dedup do BattlePassXpEvent, de forma que uma retentativa apos falha parcial
-  // reutilize a mesma referencia (duplicate) em vez de creditar duas vezes.
-  completionCount Int    @default(0) @map("completion_count")
-  lastCheckedAt DateTime @default(now()) @map("last_checked_at")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([playerId, missionId])
-  @@index([userId])
-  @@map("mission_state_baselines")
-}
-
-model ArenaWinBaseline {
-  id                 String   @id @default(uuid()) @db.Uuid
-  userId             String   @map("user_id") @db.Uuid
-  year               Int
-  month              Int
-  baselineWinCount   Int      @map("baseline_win_count")
-  blocksGranted      Int      @default(0) @map("blocks_granted")
-  lastCheckedWinCount Int?    @map("last_checked_win_count")
-  createdAt          DateTime @default(now()) @map("created_at")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@unique([userId, year, month])
-  @@index([year, month])
-  @@map("arena_win_baselines")
 }
 
 // Snapshot mensal dos dados brutos do battlefield_career (banco do jogo). Tirado
