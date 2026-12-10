@@ -52,6 +52,8 @@ type CatalogItem = {
 type RewardOptionContentRecord = {
   itemId: number;
   quantity: number;
+  // Nome livre para item que ainda nao existe no jogo (item_id = 0).
+  label?: string | null;
   displayOrder: number;
 };
 
