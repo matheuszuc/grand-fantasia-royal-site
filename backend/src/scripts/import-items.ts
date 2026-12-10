@@ -485,8 +485,8 @@ async function upsertChunk(chunk: ItemUpsertInput[]) {
   await prisma.$executeRawUnsafe(sql, ...params);
 }
 
-function chunkRows(rows: ItemUpsertInput[], size: number) {
-  const chunks: ItemUpsertInput[][] = [];
+function chunkRows<T>(rows: T[], size: number): T[][] {
+  const chunks: T[][] = [];
 
   for (let index = 0; index < rows.length; index += size) {
     chunks.push(rows.slice(index, index + size));
@@ -499,15 +499,12 @@ async function importPair(pair: ImportPair) {
   console.log(`Processando ${basename(pair.clientPath)} + ${basename(pair.translationPath)}...`);
 
   const rows = buildImportRows(pair);
-  const existingBefore = rows.length > 0
-    ? await prisma.item.count({
-        where: {
-          id: {
-            in: rows.map((row) => row.id)
-          }
-        }
-      })
-    : 0;
+  // Conta em lotes: com mais de ~32 mil ids um unico IN estoura o limite de
+  // parametros do Postgres (32767).
+  let existingBefore = 0;
+  for (const idChunk of chunkRows(rows.map((row) => row.id), 10_000)) {
+    existingBefore += await prisma.item.count({ where: { id: { in: idChunk } } });
+  }
   const chunks = chunkRows(rows, CHUNK_SIZE);
   let imported = 0;
   let errors = 0;
