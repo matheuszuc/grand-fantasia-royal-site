@@ -20,6 +20,9 @@ const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
 const DEFAULT_PATH = resolve(REPO_ROOT, "backend/game-data/ini/C_EquipSet.ini");
 const CHUNK_SIZE = 300;
 const FIRST_ITEM_INDEX = 4;
+// Ids de item cabem em INTEGER. Colunas de bitmask/flags do C_EquipSet trazem numeros
+// enormes (ex.: 140000000000000000000000) que nao sao itens.
+const MAX_ITEM_ID = 2_147_483_647;
 
 type EquipSet = {
   id: number;
@@ -120,7 +123,7 @@ function parseEquipSets(filePath: string): EquipSet[] {
 
       const itemId = Number.parseInt(raw, 10);
 
-      if (itemId > 0 && !seen.has(itemId)) {
+      if (itemId > 0 && itemId <= MAX_ITEM_ID && !seen.has(itemId)) {
         seen.add(itemId);
         itemIds.push(itemId);
       }
@@ -143,47 +146,50 @@ async function main() {
   let importedItems = 0;
 
   try {
-    // Full reimport: clear both tables (items first for the FK), then bulk insert.
-    await prisma.$executeRawUnsafe(`DELETE FROM "equip_set_items"`);
-    await prisma.$executeRawUnsafe(`DELETE FROM "equip_sets"`);
+    // Tudo numa transacao: se algo falhar, as tabelas antigas continuam intactas.
+    await prisma.$transaction(async (tx) => {
+      // Full reimport: clear both tables (items first for the FK), then bulk insert.
+      await tx.$executeRawUnsafe(`DELETE FROM "equip_set_items"`);
+      await tx.$executeRawUnsafe(`DELETE FROM "equip_sets"`);
 
-    for (let index = 0; index < sets.length; index += CHUNK_SIZE) {
-      const chunk = sets.slice(index, index + CHUNK_SIZE);
+      for (let index = 0; index < sets.length; index += CHUNK_SIZE) {
+        const chunk = sets.slice(index, index + CHUNK_SIZE);
 
-      const setParams: unknown[] = [];
-      const setClauses: string[] = [];
+        const setParams: unknown[] = [];
+        const setClauses: string[] = [];
 
-      chunk.forEach((set, rowIndex) => {
-        const base = rowIndex * 3;
-        setClauses.push(`($${base + 1}, $${base + 2}, $${base + 3}::jsonb, now())`);
-        setParams.push(set.id, set.name, JSON.stringify(set.rawFields));
-      });
+        chunk.forEach((set, rowIndex) => {
+          const base = rowIndex * 3;
+          setClauses.push(`($${base + 1}, $${base + 2}, $${base + 3}::jsonb, now())`);
+          setParams.push(set.id, set.name, JSON.stringify(set.rawFields));
+        });
 
-      await prisma.$executeRawUnsafe(
-        `INSERT INTO "equip_sets" ("id", "name", "raw_fields", "updated_at") VALUES ${setClauses.join(", ")}`,
-        ...setParams
-      );
-      importedSets += chunk.length;
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "equip_sets" ("id", "name", "raw_fields", "updated_at") VALUES ${setClauses.join(", ")}`,
+          ...setParams
+        );
+        importedSets += chunk.length;
 
-      const itemParams: unknown[] = [];
-      const itemClauses: string[] = [];
+        const itemParams: unknown[] = [];
+        const itemClauses: string[] = [];
 
-      for (const set of chunk) {
-        for (const itemId of set.itemIds) {
-          const base = itemParams.length;
-          itemClauses.push(`($${base + 1}, $${base + 2})`);
-          itemParams.push(set.id, itemId);
+        for (const set of chunk) {
+          for (const itemId of set.itemIds) {
+            const base = itemParams.length;
+            itemClauses.push(`($${base + 1}, $${base + 2})`);
+            itemParams.push(set.id, itemId);
+          }
+        }
+
+        if (itemClauses.length > 0) {
+          await tx.$executeRawUnsafe(
+            `INSERT INTO "equip_set_items" ("set_id", "item_id") VALUES ${itemClauses.join(", ")}`,
+            ...itemParams
+          );
+          importedItems += itemClauses.length;
         }
       }
-
-      if (itemClauses.length > 0) {
-        await prisma.$executeRawUnsafe(
-          `INSERT INTO "equip_set_items" ("set_id", "item_id") VALUES ${itemClauses.join(", ")}`,
-          ...itemParams
-        );
-        importedItems += itemClauses.length;
-      }
-    }
+    }, { timeout: 120_000 });
   } finally {
     await prisma.$disconnect();
   }
