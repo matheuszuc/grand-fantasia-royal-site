@@ -8,6 +8,8 @@ export type RewardItem = {
   imageUrl?: string
   wikiUrl?: string | null
   existsInWiki?: boolean
+  // Item que ainda nao existe no jogo: so o nome, sem link nem aviso de ausente.
+  isPlaceholder?: boolean
 }
 
 export type RewardOption = {

@@ -197,15 +197,18 @@ function toPublicTier(tier: RewardTierRecord, itemsById: Map<number, CatalogItem
       existsInWiki: Boolean(box),
       contents: option.contents.map((content) => {
         const item = itemsById.get(content.itemId);
+        // label: nome livre para item que ainda nao existe no jogo (item_id = 0).
+        const isPlaceholder = Boolean(content.label);
 
         return {
           itemId: content.itemId,
-          name: item?.name ?? `Item #${content.itemId}`,
+          name: content.label || item?.name || `Item #${content.itemId}`,
           iconUrl: itemIconUrl(item?.iconName),
           quantity: content.quantity,
           displayOrder: content.displayOrder,
-          wikiUrl: toWikiUrl(content.itemId, Boolean(item)),
-          existsInWiki: Boolean(item)
+          wikiUrl: isPlaceholder ? null : toWikiUrl(content.itemId, Boolean(item)),
+          existsInWiki: !isPlaceholder && Boolean(item),
+          isPlaceholder
         };
       })
     };
@@ -437,6 +440,7 @@ export class UserRewardCycleService {
                 select: {
                   itemId: true,
                   quantity: true,
+                  label: true,
                   displayOrder: true
                 }
               }
@@ -495,6 +499,7 @@ export class UserRewardCycleService {
                   select: {
                     itemId: true,
                     quantity: true,
+                    label: true,
                     displayOrder: true
                   }
                 }
@@ -596,6 +601,7 @@ export class UserRewardCycleService {
                 select: {
                   itemId: true,
                   quantity: true,
+                  label: true,
                   displayOrder: true
                 }
               }
@@ -850,6 +856,7 @@ export class UserRewardCycleService {
                 select: {
                   itemId: true,
                   quantity: true,
+                  label: true,
                   displayOrder: true
                 }
               }
@@ -958,6 +965,7 @@ export class UserRewardCycleService {
                 select: {
                   itemId: true,
                   quantity: true,
+                  label: true,
                   displayOrder: true
                 }
               }
@@ -1562,6 +1570,7 @@ export class UserRewardCycleService {
                   select: {
                     itemId: true,
                     quantity: true,
+                    label: true,
                     displayOrder: true
                   }
                 }
@@ -1869,6 +1878,7 @@ export class UserRewardCycleService {
                   select: {
                     itemId: true,
                     quantity: true,
+                    label: true,
                     displayOrder: true
                   }
                 }

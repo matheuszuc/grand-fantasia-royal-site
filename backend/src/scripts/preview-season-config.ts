@@ -17,8 +17,8 @@ if (!process.argv.includes("--dry-run")) {
 // Import dinamico: o --dry-run e conferido antes de carregar env/conexao.
 const { prisma } = await import("../database/prisma.js");
 
-function formatContents(contents: ReadonlyArray<readonly [number, number]>) {
-  return contents.map(([itemId, quantity]) => `${itemId}x${quantity}`).join(" ");
+function formatContents(contents: ReadonlyArray<readonly [number, number, string?]>) {
+  return contents.map(([itemId, quantity, label]) => (label ? `"${label}"x${quantity}` : `${itemId}x${quantity}`)).join(" ");
 }
 
 async function main() {
@@ -41,7 +41,7 @@ async function main() {
         ? `${tier.requiredUpTotal} pts, caixa ${option?.boxItemId ?? "-"}${tier.isActive ? "" : " (inativo)"}`
         : "(nao existe)";
       console.info(`${rank.label}: ${before} -> ${rank.requiredPoints} pts, caixa ${rank.defaultBoxItemId}`);
-      console.info(`  conteudo antes : ${option ? formatContents(option.contents.map((c) => [c.itemId, c.quantity] as const)) : "-"}`);
+      console.info(`  conteudo antes : ${option ? formatContents(option.contents.map((c) => [c.itemId, c.quantity, c.label ?? undefined] as const)) : "-"}`);
       console.info(`  conteudo depois: ${formatContents(SEASON_REWARD_CONTENTS[rank.rankKey] ?? [])}`);
     }
 
@@ -91,7 +91,7 @@ async function main() {
 
     const referencedIds = [
       ...SEASON_REWARD_RANKS.map((rank) => rank.defaultBoxItemId),
-      ...Object.values(SEASON_REWARD_CONTENTS).flatMap((contents) => contents.map(([itemId]) => itemId))
+      ...Object.values(SEASON_REWARD_CONTENTS).flatMap((contents) => contents.filter(([itemId]) => itemId > 0).map(([itemId]) => itemId))
     ];
     const uniqueIds = [...new Set(referencedIds)];
     const found = new Set((await tx.item.findMany({ where: { id: { in: uniqueIds } }, select: { id: true } })).map((item) => item.id));

@@ -39,6 +39,7 @@ type BackendRewardOptionContent = {
   displayOrder: number
   wikiUrl: string | null
   existsInWiki: boolean
+  isPlaceholder?: boolean
 }
 
 type BackendRewardOption = {
@@ -161,6 +162,7 @@ function normalizeRewardOptions(tier: BackendRewardTier, boxName: string): Rewar
         imageUrl: item.iconUrl ?? undefined,
         wikiUrl: item.wikiUrl,
         existsInWiki: item.existsInWiki,
+        isPlaceholder: item.isPlaceholder ?? false,
       })),
     }))
   }

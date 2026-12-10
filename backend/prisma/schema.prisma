@@ -1062,6 +1062,9 @@ model RewardOptionContent {
   rewardOptionId String   @map("reward_option_id") @db.Uuid
   itemId         Int      @map("item_id")
   quantity       Int      @default(1)
+  // Nome livre opcional. Usado quando o item ainda nao existe no jogo (item_id = 0);
+  // tem prioridade sobre o nome do catalogo.
+  label          String?
   displayOrder   Int      @default(0) @map("display_order")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
