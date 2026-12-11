@@ -1,3 +1,5 @@
+import NewYearHeader from '../seasonal/NewYearHeader'
+import { useSeason } from '../seasonal/SeasonProvider'
 import { useWikiPublic } from '../../contexts/WikiPublicContext'
 import { withOptionalItem } from '../../utils/navItems'
 import { NavLink } from 'react-router-dom'
@@ -8,6 +10,7 @@ import { Garland } from '../seasonal'
 export default function Header() {
   const { isEnabled } = useWikiPublic()
   const { t } = useTranslation()
+  if (useSeason() === 'new-year') return <NewYearHeader />
   const links = [
     { label: 'Loja', to: '/loja' },
     { label: 'Escala', to: '/painel/escala' },

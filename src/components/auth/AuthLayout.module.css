@@ -385,3 +385,24 @@
     animation: none;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .shell,.shell::before,.panel { background: var(--gfr-gradient-page); }
+  .panel { box-shadow: none; padding-inline: clamp(16px,3vw,60px); }
+  @media(max-width:760px) {
+    .panel {
+      background: linear-gradient(transparent, var(--midnight) 240px), var(--ny-hero-small) center top / 100% auto no-repeat, var(--midnight);
+      padding-top: min(34vw,200px);
+    }
+  }
+  .homeLink { background: var(--panel); color: var(--parchment); border-color: var(--hairline); }
+  .formWrap {
+    padding: clamp(16px,2vw,28px);
+    border: 1px solid var(--hairline);
+    border-top: 3px solid #cd9c42;
+    background: var(--panel);
+    border-radius: 20px;
+    box-shadow: var(--gfr-shadow-panel);
+  }
+  .formWrap::before { content: ''; display: block; width: 102px; height: 51px; margin: auto auto 12px; background: url('/assets/2027/crown.webp') center / contain no-repeat; }
+}

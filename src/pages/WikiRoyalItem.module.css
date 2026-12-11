@@ -512,3 +512,7 @@
     padding: 30px 14px;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .card { border-radius: 16px; border-color: var(--hairline); background: var(--panel); box-shadow: var(--gfr-shadow-panel); }
+}

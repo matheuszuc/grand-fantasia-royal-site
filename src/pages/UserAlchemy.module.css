@@ -381,3 +381,12 @@
     flex: 1;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .toolbar,.searchPanel,.board,.editor,.slot { background: var(--panel); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
+  .slot:hover,.result:hover { background: var(--panel-2); border-color: var(--crystal); }
+  .intro,.progress,.missing,.status,.warning,.linkButton,.label,.searchInput,.quantityInput,.hint,.resultText strong,
+  .resultText small,.iconFallback,.roundHeader h3,.slotNumber,.quantity { color: var(--parchment); }
+  .progress[data-complete="true"],.linkButton { color: var(--crystal); }
+  .primaryButton { background: var(--ny-button); color: white; }
+}

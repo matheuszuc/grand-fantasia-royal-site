@@ -243,7 +243,7 @@ export type Translations = {
   terms: { title: string }
   privacy: { title: string }
   languageSwitcher: { label: string }
-  season: { christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string> }
+  season: { newYear: Record<'menu' | 'title' | 'subtitle' | 'play' | 'download' | 'highlights' | 'news' | 'store' | 'scale' | 'videos' | 'panel' | 'login' | 'dark' | 'light', string>; christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string> }
 }
 const ptBR: Translations = {
   lang: { label: 'Português (Brasil)', short: 'PT' },
@@ -970,7 +970,24 @@ const ptBR: Translations = {
   privacy: { title: 'Política de Privacidade' },
 
   languageSwitcher: { label: 'Idioma' },
-  season: { christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' } },
+  season: {
+    newYear: {
+      menu: 'Menu principal',
+      title: 'Ano Novo',
+      subtitle: 'Uma nova aventura começa em Saphael.',
+      play: 'Jogar agora',
+      download: 'Baixar o jogo',
+      highlights: 'Destaques',
+      news: 'Notícias',
+      store: 'Loja',
+      scale: 'Escala',
+      videos: 'Vídeos',
+      panel: 'Painel',
+      login: 'Entrar',
+      dark: 'Usar tema escuro',
+      light: 'Usar tema claro',
+    },
+    christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' } },
 }
 
 export default ptBR

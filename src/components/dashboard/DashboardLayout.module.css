@@ -602,3 +602,24 @@
     transition: none;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .shell { background: var(--gfr-gradient-page); }
+  .sidebar { background: linear-gradient(165deg,#08494e,#04262f); border-color: #c69748; color: #fffaf0; }
+  .brand { padding-top: 78px; }
+  .drawer .brand { padding-top: 24px; }
+  .drawer { z-index: 72; }
+  .drawerBackdrop { z-index: 71; }
+  .brand img { height: 43px; object-fit: contain; border: none; border-radius: 0; box-shadow: none; }
+  .navItemActive,.navItemActive:hover { background: linear-gradient(130deg,#fffdf6,#f8dfa2); color: #033f43; border-radius: 10px; }
+  .header { background: var(--ny-banner); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
+  .header::after { background: none; }
+  .headerContent { position: relative; }
+  .accountPill,.card { background: var(--panel); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
+  .accountPill strong,.cardTitle,.titleGroup h1 { color: var(--parchment); background: none; }
+  .accountPill span,.titleGroup span { color: var(--parchment-dim); }
+  .cardKicker,.card[data-accent='crystal'] .cardKicker { color: var(--crystal); }
+  .badges .badge { color: var(--parchment); }
+  .error { color: var(--parchment); }
+  .menuButton { background: var(--panel); border-color: var(--hairline); }
+}

@@ -331,3 +331,12 @@
 .passwordSymbolWarning span {
   font-size: 1.35rem;
 }
+
+:global(:root[data-season="new-year"]) {
+  .title,.form :global(.field-group label),.verificationBox label,.verificationBox p,.terms,.alert,.alert span,.alert p,.passwordSymbolWarning,.passwordSymbolWarning span { color: var(--parchment); }
+  .description,.row label,.footer,.legal,.divider,.rulePending,.passwordRules li,.passwordRules span { color: var(--parchment-dim); }
+  .passwordRules .ruleMet,.row a,.legal a,.terms a,.footer a { color: var(--crystal); }
+  .form :global(.gfr-input),.verificationInput { border-color: var(--hairline); color: var(--parchment); background: var(--midnight); }
+  .form :global(.gfr-input::placeholder),.verificationInput::placeholder { color: var(--parchment-dim); }
+  .submitButton { background: var(--ny-button); color: white; }
+}

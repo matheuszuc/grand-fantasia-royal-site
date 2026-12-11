@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import 'boxicons/css/boxicons.min.css'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
-import { ACTIVE_SEASON } from './config/season'
+import { SeasonProvider } from './components/seasonal/SeasonProvider'
 import AppErrorBoundary from './components/errors/AppErrorBoundary'
 import { installGlobalErrorReporting } from './utils/clientErrorReporter'
 import { installStalePreloadReload } from './utils/stalePreloadReload'
@@ -13,8 +13,7 @@ import './styles/animations.css'
 import './styles/globals.css'
 import './styles/royal.css'
 import './styles/seasons/christmas.css'
-
-if (ACTIVE_SEASON) document.documentElement.dataset.season = ACTIVE_SEASON
+import './styles/seasons/new-year.css'
 
 installGlobalErrorReporting()
 installStalePreloadReload()
@@ -23,7 +22,7 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <AppErrorBoundary>
       <BrowserRouter>
-        <App />
+        <SeasonProvider><App /></SeasonProvider>
       </BrowserRouter>
     </AppErrorBoundary>
   </React.StrictMode>,

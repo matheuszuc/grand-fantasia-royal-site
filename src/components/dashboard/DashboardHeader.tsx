@@ -1,5 +1,6 @@
+import { Fireworks } from '../seasonal/Fireworks'
+import { useSeason } from '../seasonal/SeasonProvider'
 import type { AuthUser } from '../../features/auth/types/authTypes'
-import { ACTIVE_SEASON } from '../../config/season'
 import { useTranslation } from '../../i18n'
 import { ChristmasCountdown } from '../seasonal'
 import { RoyalIcon } from '../icons'
@@ -27,10 +28,12 @@ function accountLabel(user: AuthUser | null, copy: { sessionAuthenticated: strin
 }
 
 export default function DashboardHeader({ onOpenMenu, subtitle, title, user }: DashboardHeaderProps) {
+  const season = useSeason()
   const { t } = useTranslation()
 
   return (
     <header className={styles.header}>
+      <Fireworks />
       <div className={styles.headerContent}>
         <button className={styles.menuButton} onClick={onOpenMenu} type="button" aria-label={t.panel.menuLabel}>
           <RoyalIcon name="menu" />
@@ -40,7 +43,7 @@ export default function DashboardHeader({ onOpenMenu, subtitle, title, user }: D
           <p>{t.panel.dashboardTitle}</p>
           <h1>{title}</h1>
           {subtitle && <span>{subtitle}</span>}
-          {ACTIVE_SEASON === 'christmas' && <ChristmasCountdown className={styles.seasonCountdown} />}
+          {season === 'christmas' && <ChristmasCountdown className={styles.seasonCountdown} />}
         </div>
 
         <div className={styles.accountPill} aria-label={t.panel.dashboard.account}>

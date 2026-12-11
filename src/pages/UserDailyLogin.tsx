@@ -1,3 +1,4 @@
+import { celebrateReward } from '../components/seasonal/celebrateReward'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { royalAssets } from '../assets/royalAssets'
@@ -91,6 +92,7 @@ export default function UserDailyLogin() {
     try {
       const result = await claimDailyLoginReward(day)
       setStatus(result.status)
+      celebrateReward()
       setMessage(t.dailyLogin.claimSuccess.replace('{day}', String(day).padStart(2, '0')))
     } catch (error) {
       setMessage(getClaimErrorMessage(error))

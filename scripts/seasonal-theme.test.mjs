@@ -18,12 +18,18 @@ const season = load('src/config/season.ts')
 const routes = load('src/components/seasonal/seasonalRoutes.ts')
 const day = (iso) => new Date(`${iso}T12:00:00`)
 
-test('o tema de Natal e o tema fixo do site, sem depender de data ou variavel de ambiente', () => {
-  assert.equal(season.ACTIVE_SEASON, 'christmas')
-  const source = read('src/config/season.ts')
-  assert.doesNotMatch(source, /import\.meta\.env/)
-  assert.doesNotMatch(source, /resolveSeason|CHRISTMAS_WINDOW/)
-  assert.match(read('src/main.tsx'), /document\.documentElement\.dataset\.season = ACTIVE_SEASON/)
+test('Natal dura até o fim de 25 de dezembro em Brasília, inclusive para visitantes em outros fusos', () => {
+  for (const instant of ['2026-12-11T00:00:00Z', '2026-12-25T23:59:59.999-03:00', '2026-12-26T02:59:59.999Z']) {
+    assert.equal(season.seasonAt(Date.parse(instant)), 'christmas')
+  }
+  for (const instant of ['2026-12-26T00:00:00-03:00', '2026-12-25T22:00:00-05:00', '2027-01-01T00:00:00Z', '2027-02-01T00:00:00Z']) {
+    assert.equal(season.seasonAt(Date.parse(instant)), 'new-year')
+  }
+})
+
+test('Ano Novo substitui todos os tons de fundo da temporada anterior', () => {
+  const names = (file) => [...read(file).matchAll(/--tone-([a-z0-9-]+)\s*:/g)].map(m => m[1]).sort()
+  assert.deepEqual(names('src/styles/seasons/new-year.css'), names('src/styles/tokens.css'))
 })
 
 test('a contagem regressiva so conta em novembro e dezembro, ate o dia 25', () => {

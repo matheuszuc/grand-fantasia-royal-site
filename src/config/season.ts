@@ -1,8 +1,11 @@
-export type Season = 'christmas'
+export type Season = 'christmas' | 'new-year'
 
-// Tema atual do site. Fica ligado ate trocarmos por outro tema; nao depende de
-// data nem de variavel de ambiente. null volta ao visual padrao (roxo real).
-export const ACTIVE_SEASON: Season | null = 'christmas'
+// Midnight on December 26 in São Paulo, independent of the visitor's time zone.
+export const NEW_YEAR_START = Date.parse('2026-12-26T00:00:00-03:00')
+
+export function seasonAt(now = Date.now()): Season {
+  return now >= NEW_YEAR_START ? 'new-year' : 'christmas'
+}
 
 // Logo natalino (fundo transparente) em public/assets/christmas.
 // O logo aparece com no maximo ~260px, entao 480px cobre telas de alta densidade.

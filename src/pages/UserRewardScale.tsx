@@ -1,3 +1,4 @@
+import { celebrateReward } from '../components/seasonal/celebrateReward'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { royalAssets } from '../assets/royalAssets'
@@ -217,6 +218,7 @@ export default function UserRewardScale() {
     try {
       await claimRewardTier(tier.code, option.id)
       await loadScale()
+      celebrateReward()
       setSuccessMessage(t.rewards.claimSuccess)
       setConfirmingClaim(undefined)
     } catch {
