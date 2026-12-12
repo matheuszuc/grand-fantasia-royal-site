@@ -312,3 +312,17 @@
       var(--panel);
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .heroBanner { background: var(--ny-banner); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
+  .heroCta { position: relative; background: var(--ny-button); color: white; }
+  .summaryCard,.panelCard,.scaleCard { border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); border-radius: 16px; }
+  .summaryCardGold { border-top-color: #d6a449; }
+  .summaryCardCrystal { border-top-color: #25a89b; }
+  .quickAction { border-color: var(--hairline); }
+  .errorState { color: var(--parchment); }
+  .summaryCard { animation: var(--ny-enter-animation); }
+  .summaryCard:nth-child(2) { animation-delay: .07s; }
+  .summaryCard:nth-child(3) { animation-delay: .14s; }
+  .progressTrack > * { transform-origin: left; animation: var(--ny-progress-animation); }
+}

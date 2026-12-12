@@ -1,3 +1,4 @@
+import { useBrandLogo } from '../seasonal/SeasonProvider'
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { BRAND } from '../../config/brand'
@@ -44,13 +45,14 @@ export default function DashboardSidebar({
   onLogout,
   user,
 }: DashboardSidebarProps) {
+  const logo = useBrandLogo()
   const { t } = useTranslation()
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false)
 
   return (
     <aside className={styles.sidebar} aria-label={t.panel.playerArea}>
       <Link className={styles.brand} to="/painel" onClick={onNavigate}>
-        <img src={BRAND.logo} alt={BRAND.name} />
+        <img src={logo} alt={BRAND.name} />
       </Link>
 
       <nav className={styles.nav} aria-label={t.panel.menuLabel}>

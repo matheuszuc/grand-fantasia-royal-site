@@ -173,3 +173,9 @@
     width: 100%;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .card { background: var(--panel); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
+  .secondaryButton { color: var(--crystal); }
+  .button { background: var(--ny-button); color: white; }
+}

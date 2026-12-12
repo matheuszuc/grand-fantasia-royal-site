@@ -740,7 +740,24 @@ const fr: Translations = {
   privacy: { title: 'Politique de confidentialité' },
 
   languageSwitcher: { label: 'Langue' },
-  season: { christmas: { heroSubtitle: 'Noël est arrivé à Saphael. Rassemblez vos amis, entrez dans le royaume et célébrez la saison la plus magique de GF Royal.', ribbon: 'Noël Royal', countdown: 'Plus que {days} jours avant Noël', countdownOne: 'Plus qu’un jour avant Noël', today: 'Joyeux Noël, aventurier !', holidays: 'Joyeuses fêtes et bonne année !' } },
+  season: {
+    newYear: {
+      menu: 'Menu principal',
+      title: 'Nouvel An',
+      subtitle: 'Une nouvelle aventure commence à Saphael.',
+      play: 'Jouer',
+      download: 'Télécharger le jeu',
+      highlights: 'À la une',
+      news: 'Actualités',
+      store: 'Boutique',
+      scale: 'Récompenses',
+      videos: 'Vidéos',
+      panel: 'Espace',
+      login: 'Connexion',
+      dark: 'Utiliser le thème sombre',
+      light: 'Utiliser le thème clair',
+    },
+    christmas: { heroSubtitle: 'Noël est arrivé à Saphael. Rassemblez vos amis, entrez dans le royaume et célébrez la saison la plus magique de GF Royal.', ribbon: 'Noël Royal', countdown: 'Plus que {days} jours avant Noël', countdownOne: 'Plus qu’un jour avant Noël', today: 'Joyeux Noël, aventurier !', holidays: 'Joyeuses fêtes et bonne année !' } },
 }
 
 export default fr

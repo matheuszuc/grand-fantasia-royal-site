@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { JSDOM } from 'jsdom'
+import React, { act, createElement as h } from 'react'
+import { createRoot } from 'react-dom/client'
+import ts from 'typescript'
+import * as season from '../src/config/season.ts'
+
+function loadComponent(name, dependencies) {
+  const source = readFileSync(new URL('../src/components/seasonal/' + name + '.tsx', import.meta.url), 'utf8')
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const exports = {}
+  new Function('require', 'exports', 'React', js)(id => dependencies[id], exports, React)
+  return exports
+}
+
+test('a virada mantém a página aberta, remove Natal e conserva a aparência ao remontar', async t => {
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' })
+  const { window } = dom
+  Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+  const root = createRoot(document.querySelector('#root'))
+  t.after(() => {
+    act(() => root.unmount())
+    window.close()
+    for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) delete globalThis[key]
+  })
+
+  let now = season.NEW_YEAR_START - 100
+  t.mock.method(Date, 'now', () => now)
+  let tick
+  t.mock.method(window, 'setTimeout', (fn, delay) => {
+    assert.equal(delay, 100)
+    tick = fn
+    return 1
+  })
+  const { SeasonProvider, useSeason, AppearanceButton } = loadComponent('SeasonProvider', {
+    react: React, '../../config/season': season,
+  })
+  function Page() {
+    const current = useSeason()
+    return h('div', null, h('input'), current === 'christmas' ? 'Natal' : h(AppearanceButton, { darkLabel: 'Escuro', lightLabel: 'Claro' }))
+  }
+  const render = () => act(() => root.render(h(SeasonProvider, null, h(Page))))
+  const data = document.documentElement.dataset
+  render()
+  assert.equal(data.season, 'christmas')
+  assert.equal(document.querySelector('button'), null)
+  document.querySelector('input').value = 'em edição'
+  now += 100
+  act(() => tick())
+  assert.equal(data.season, 'new-year')
+  assert.equal(document.querySelector('input').value, 'em edição')
+  assert.equal(data.appearance, 'light')
+  act(() => document.querySelector('button').click())
+  assert.equal(data.appearance, 'dark')
+  act(() => root.render(null))
+  render()
+  assert.equal(data.appearance, 'dark')
+  assert.equal(document.querySelector('button').title, 'Claro')
+  act(() => document.querySelector('button').click())
+  assert.equal(data.appearance, 'light')
+})
+
+test('o novo menu respeita a visibilidade da Wiki e mantém os destinos autenticados', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const link = ({ to, children }) => h('a', { href: to }, children)
+  for (const enabled of [true, false]) {
+    const { default: Header } = loadComponent('NewYearHeader', {
+      react: React,
+      'react-router-dom': { NavLink: link, Link: link, useLocation: () => ({ hash: '' }) },
+      '../../contexts/AuthContext': { useAuth: () => ({ isAuthenticated: enabled }) },
+      '../../contexts/WikiPublicContext': { useWikiPublic: () => ({ isEnabled: enabled }) },
+      '../../i18n': { useTranslation: () => ({ t: { season: { newYear: {} }, panel: {}, nav: {} } }) },
+      '../LanguageSwitcher': { __esModule: true, default: () => null },
+      './SeasonProvider': { AppearanceButton: () => null },
+    })
+    const html = renderToStaticMarkup(h(Header))
+    assert.equal(html.includes('href="/wiki"'), enabled)
+    assert.ok(html.includes('href="/painel/escala"'))
+    assert.ok(html.includes(enabled ? 'href="/painel"' : 'href="/login"'))
+  }
+})

@@ -1,8 +1,4 @@
-/*
-  Tema de Natal. Tudo aqui fica sob :root[data-season='christmas'], que o
-  main.tsx aplica a partir de ACTIVE_SEASON (src/config/season.ts). Trocar de
-  tema = mudar ACTIVE_SEASON; nenhuma regra abaixo vaza para o visual padrao.
-*/
+/* Christmas styles are enabled by SeasonProvider. */
 
 :root[data-season='christmas'] {
   /* Noite de pinheiro no lugar do roxo real. */

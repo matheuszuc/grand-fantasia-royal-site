@@ -49,6 +49,7 @@ test('shared Header renders no Wiki link when disabled and restores it when enab
       'react-router-dom': { NavLink: ({ to, children }) => React.createElement('a', { href: to }, children) },
       '../../i18n': { useTranslation: () => ({ t: { nav: { hallOfFame: 'Hall', download: 'Download' }, home: { newsTitle: 'News', videosTitle: 'Videos' } } }) },
       '../LanguageSwitcher': { __esModule: true, default: () => null },
+      '../seasonal/SeasonProvider': { useSeason: () => 'christmas' },
       '../seasonal': { Garland: () => null },
     }
     const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText

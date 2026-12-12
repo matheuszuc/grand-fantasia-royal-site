@@ -1,5 +1,5 @@
+import { useSeason } from './SeasonProvider'
 import { useLocation } from 'react-router-dom'
-import { ACTIVE_SEASON } from '../../config/season'
 import { isAdminPath } from './seasonalRoutes'
 
 const SEGMENT_WIDTH = 200
@@ -51,7 +51,7 @@ function Segment({ index }: { index: number }) {
 // So aparece na temporada de Natal, e nunca na area de gestao.
 export default function Garland() {
   const { pathname } = useLocation()
-  if (ACTIVE_SEASON !== 'christmas' || isAdminPath(pathname)) return null
+  if (useSeason() !== 'christmas' || isAdminPath(pathname)) return null
   return (
     <div aria-hidden="true" className="gfr-garland">
       <div className="gfr-garland-track">

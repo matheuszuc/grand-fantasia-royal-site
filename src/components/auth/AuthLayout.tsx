@@ -1,6 +1,7 @@
+import { useSeason } from '../seasonal/SeasonProvider'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ACTIVE_SEASON, CHRISTMAS_LOGO } from '../../config/season'
+import { CHRISTMAS_LOGO } from '../../config/season'
 import { useTranslation } from '../../i18n'
 import { ChristmasCountdown } from '../seasonal'
 import styles from './AuthLayout.module.css'
@@ -15,8 +16,8 @@ type AuthLayoutProps = {
 }
 
 const artByVariant = {
-  login: { image: "url('/assets/cap70/login-heroine.webp')", position: 'center 25%' },
-  register: { image: "url('/assets/cap70/hall-emperor.webp')", position: 'center 100%' },
+  login: { image: "url('/assets/2027/saphael.webp')", position: '4% center' },
+  register: { image: "url('/assets/2027/saphael.webp')", position: '98% center' },
 }
 
 // Artes da temporada de Natal (public/assets/christmas).
@@ -31,7 +32,7 @@ export default function AuthLayout({
   art = 'login',
 }: AuthLayoutProps) {
   const { t } = useTranslation()
-  const isChristmas = ACTIVE_SEASON === 'christmas'
+  const isChristmas = useSeason() === 'christmas'
   const artwork = (isChristmas ? christmasArtByVariant : artByVariant)[art]
 
   return (

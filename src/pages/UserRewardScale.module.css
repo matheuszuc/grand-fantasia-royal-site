@@ -777,3 +777,10 @@
   .rankPanel { grid-template-columns: 1fr; }
   .rankPanelHeader, .lockedNotice, .rewardViewer, .rewardClaimBar { grid-column: 1; grid-row: auto; }
 }
+
+:global(:root[data-season="new-year"]) {
+  .progressCard,.rankPanel,.rankTab { border-color: var(--hairline); background: var(--panel); box-shadow: var(--gfr-shadow-panel); }
+  .rewardItem { background: var(--midnight-2); }
+  .rewardItem em { color: var(--parchment); }
+  .claimButton { background: var(--ny-button); color: white; }
+}

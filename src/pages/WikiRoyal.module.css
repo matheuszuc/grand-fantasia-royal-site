@@ -392,3 +392,8 @@
     animation: none;
   }
 }
+
+:global(:root[data-season="new-year"]) {
+  .filters,.itemCard { background: var(--panel); border-color: var(--hairline); border-radius: 14px; box-shadow: var(--gfr-shadow-panel); }
+  .itemCard:hover { background: var(--panel-2); border-color: var(--crystal); }
+}
