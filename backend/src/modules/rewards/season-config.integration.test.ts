@@ -205,7 +205,7 @@ test("pacote 30.000 (royal_coin_32000): paga R$ 300, credita 32.000 RC e soma 32
 
 test("pacote 30.000 com ROYAL10: paga R$ 270, credita 32.000 RC e soma 32.000 pontos", async (t) => {
   const coupon = await prisma.coupon.findUniqueOrThrow({ where: { code: "ROYAL10" } });
-  // ROYAL10 vale 2 dias a partir do deploy; aqui a janela e aberta so durante o teste.
+  // Abre a janela apenas durante o teste, inclusive fora da campanha de Natal.
   await prisma.coupon.update({ where: { id: coupon.id }, data: {
     active: true, validFrom: new Date(Date.now() - 60_000), validUntil: new Date(Date.now() + 86_400_000)
   } });
