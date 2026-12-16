@@ -11,7 +11,7 @@ import { ordersService } from "../orders/orders.service.js";
 import type { CreatePixChargeInput, NormalizedPaymentStatus, PixCharge } from "../payments/payment-provider.types.js";
 import { wooviPixService } from "../payments/providers/woovi/woovi-pix.service.js";
 import { WooviWebhookService } from "../payments/woovi-webhook.service.js";
-import { computeCouponDiscount } from "./coupons.service.js";
+import { computeCouponDiscount, couponsService } from "./coupons.service.js";
 
 // Integracao com PostgreSQL REAL (backend/.env.test): cupom de desconto da loja de
 // Royal Coin. Woovi, autenticacao e entrega no GF sao simulados; o banco nao.
@@ -294,12 +294,19 @@ test("banco impede duas redemptions ativas do mesmo cupom pela mesma conta", asy
   await assert.rejects(prisma.order.update({ where: { id: first.body.order.id }, data: { amountCents: 1 } }));
 });
 
-test("ROYAL10 existe pela migration: 10%, ativo, Royal Coin, uso unico, janela de 2 dias", async () => {
+test("ROYAL10 de Natal: novo uso por conta, valido ate o fim de 25/12 em Brasilia", async () => {
   const coupon = await prisma.coupon.findUniqueOrThrow({ where: { code: "ROYAL10" } });
+  const previous = await prisma.coupon.findUniqueOrThrow({ where: { code: "ROYAL10_2026_10" } });
+  assert.equal(previous.active, false);
+  assert.notEqual(coupon.id, previous.id);
   assert.equal(coupon.discountPercent, 10);
   assert.equal(coupon.appliesTo, "ROYAL_COIN");
   assert.equal(coupon.maxUsesPerUser, 1);
-  assert.equal(coupon.validUntil.getTime() - coupon.validFrom.getTime(), 2 * 86_400_000);
+  const userId = randomUUID();
+  const pack = { code: "natal", priceCents: 1000, currency: "BRL" };
+  const priceAt = (date: string) => couponsService.priceStorePackage(userId, pack, "Royal10", { now: new Date(date) });
+  assert.equal((await priceAt("2026-12-25T23:59:59.999-03:00")).amountCents, 900);
+  await rejectsWithCode(priceAt("2026-12-26T00:00:00-03:00"), "COUPON_EXPIRED");
 });
 
 test("rate limit de cupom: so conta requisicoes com couponCode e bloqueia apos o limite", async (t) => {
