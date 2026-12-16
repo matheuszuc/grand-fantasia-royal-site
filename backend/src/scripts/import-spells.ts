@@ -162,7 +162,14 @@ async function main() {
 
   console.log(`Processando ${basename(filePath)}...`);
 
-  const rows = parseSpells(filePath);
+  // O T_Spell.ini do cliente pode repetir o mesmo id; num upsert em lote isso falha
+  // ("ON CONFLICT DO UPDATE cannot affect row a second time"). Mantem a ultima linha,
+  // o mesmo resultado que o reprocessamento linha a linha ja produzia.
+  const parsed = parseSpells(filePath);
+  const rows = [...new Map(parsed.map((row) => [row.id, row])).values()];
+  if (rows.length !== parsed.length) {
+    console.log(`${parsed.length - rows.length} ids repetidos no arquivo; mantida a ultima ocorrencia.`);
+  }
   let imported = 0;
   let errors = 0;
 
