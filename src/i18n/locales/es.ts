@@ -767,7 +767,7 @@ const es: Translations = {
       seconds: 'Segundos',
       eyebrow: '✦ Grand Fantasia Royal ✦',
       headline: 'LA NUEVA ERA DE SAPHAEL',
-      subtitle: 'Cap 70 • Servidor Brasileño • Temporada 2027',
+      subtitle: 'Servidor Brasileño • Una nueva aventura en Saphael',
       createAccount: 'Crear Cuenta Gratis',
       panelCta: 'Ir al Panel',
       downloadCta: 'Descargar Cliente',
