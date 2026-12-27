@@ -813,7 +813,7 @@ const enUS: Translations = {
       seconds: 'Seconds',
       eyebrow: '✦ Grand Fantasia Royal ✦',
       headline: 'THE NEW ERA OF SAPHAEL',
-      subtitle: 'Cap 70 • Brazilian Server • Season 2027',
+      subtitle: 'Brazilian Server • A new adventure in Saphael',
       createAccount: 'Create Free Account',
       panelCta: 'Open Dashboard',
       downloadCta: 'Download Client',
