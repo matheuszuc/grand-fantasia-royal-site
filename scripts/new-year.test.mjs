@@ -31,10 +31,14 @@ test('a virada mantém a página aberta, remove Natal e conserva a aparência ao
   let now = season.NEW_YEAR_START - 100
   t.mock.method(Date, 'now', () => now)
   let tick
+  let calls = 0
   t.mock.method(window, 'setTimeout', (fn, delay) => {
-    assert.equal(delay, 100)
-    tick = fn
-    return 1
+    calls += 1
+    if (calls === 1) {
+      assert.equal(delay, 100)
+      tick = fn
+    }
+    return calls
   })
   const { SeasonProvider, useSeason, AppearanceButton } = loadComponent('SeasonProvider', {
     react: React, '../../config/season': season,
@@ -82,4 +86,41 @@ test('o novo menu respeita a visibilidade da Wiki e mantém os destinos autentic
     assert.ok(html.includes('href="/painel/escala"'))
     assert.ok(html.includes(enabled ? 'href="/painel"' : 'href="/login"'))
   }
+})
+
+test('a virada de 02/01/2027 muda automaticamente de new-year para royal-2027', async t => {
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' })
+  const { window } = dom
+  Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+  const root = createRoot(document.querySelector('#root'))
+  t.after(() => {
+    act(() => root.unmount())
+    window.close()
+    for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) delete globalThis[key]
+  })
+
+  let now = season.ROYAL_2027_START - 100
+  t.mock.method(Date, 'now', () => now)
+  let tick
+  let calls = 0
+  t.mock.method(window, 'setTimeout', (fn, delay) => {
+    calls += 1
+    if (calls === 1) {
+      assert.equal(delay, 100)
+      tick = fn
+    }
+    return calls
+  })
+  const { SeasonProvider, useSeason } = loadComponent('SeasonProvider', {
+    react: React, '../../config/season': season,
+  })
+  function Page() {
+    return h('div', null, useSeason())
+  }
+  act(() => root.render(h(SeasonProvider, null, h(Page))))
+  assert.equal(document.documentElement.dataset.season, 'new-year')
+  now += 100
+  act(() => tick())
+  assert.equal(document.documentElement.dataset.season, 'royal-2027')
+  assert.equal(document.documentElement.dataset.appearance, 'dark')
 })

@@ -1,4 +1,5 @@
 import { NewYearHome } from '../components/seasonal/NewYearHome'
+import { Royal2027Home } from '../components/seasonal/Royal2027Home'
 import { useSeason } from '../components/seasonal/SeasonProvider'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -13,7 +14,8 @@ import { useTranslation } from '../i18n'
 import styles from './LandingPage.module.css'
 
 export default function LandingPage() {
-  const isChristmas = useSeason() === 'christmas'
+  const season = useSeason()
+  const isChristmas = season === 'christmas'
   const featureIcons = ['🎁', '🎄', '❄️']
   const { isAuthenticated, isLoading } = useAuth()
   const { t } = useTranslation()
@@ -24,6 +26,16 @@ export default function LandingPage() {
     const target = document.getElementById(location.hash.slice(1))
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [location.hash, isChristmas])
+
+  if (season === 'royal-2027') {
+    return (
+      <main className="r27-home-main">
+        <Royal2027Home signedIn={isAuthenticated} />
+        <HomeDiscordContent />
+        <Footer />
+      </main>
+    )
+  }
 
   if (!isChristmas) {
     return (

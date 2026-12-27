@@ -22,14 +22,22 @@ test('Natal dura até o fim de 25 de dezembro em Brasília, inclusive para visit
   for (const instant of ['2026-12-11T00:00:00Z', '2026-12-25T23:59:59.999-03:00', '2026-12-26T02:59:59.999Z']) {
     assert.equal(season.seasonAt(Date.parse(instant)), 'christmas')
   }
-  for (const instant of ['2026-12-26T00:00:00-03:00', '2026-12-25T22:00:00-05:00', '2027-01-01T00:00:00Z', '2027-02-01T00:00:00Z']) {
+  for (const instant of ['2026-12-26T00:00:00-03:00', '2026-12-25T22:00:00-05:00', '2027-01-01T00:00:00Z', '2027-01-01T23:59:59.999-03:00']) {
     assert.equal(season.seasonAt(Date.parse(instant)), 'new-year')
   }
+  for (const instant of ['2027-01-02T00:00:00-03:00', '2027-01-02T03:00:00Z', '2027-02-01T00:00:00Z']) {
+    assert.equal(season.seasonAt(Date.parse(instant)), 'royal-2027')
+  }
+  const cd = season.getRoyal2027Countdown(Date.parse('2027-01-01T12:00:00-03:00'))
+  assert.equal(cd.isNewYearDay, true)
+  assert.equal(cd.days, 0)
+  assert.equal(cd.hours, 12)
 })
 
-test('Ano Novo substitui todos os tons de fundo da temporada anterior', () => {
+test('Ano Novo e Royal 2027 substituem todos os tons de fundo da temporada anterior', () => {
   const names = (file) => [...read(file).matchAll(/--tone-([a-z0-9-]+)\s*:/g)].map(m => m[1]).sort()
   assert.deepEqual(names('src/styles/seasons/new-year.css'), names('src/styles/tokens.css'))
+  assert.deepEqual(names('src/styles/seasons/royal-2027.css'), names('src/styles/tokens.css'))
 })
 
 test('a contagem regressiva so conta em novembro e dezembro, ate o dia 25', () => {

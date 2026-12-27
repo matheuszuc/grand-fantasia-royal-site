@@ -243,7 +243,11 @@ export type Translations = {
   terms: { title: string }
   privacy: { title: string }
   languageSwitcher: { label: string }
-  season: { newYear: Record<'menu' | 'title' | 'subtitle' | 'play' | 'download' | 'highlights' | 'news' | 'store' | 'scale' | 'videos' | 'panel' | 'login' | 'dark' | 'light', string>; christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string> }
+  season: {
+    newYear: Record<'menu' | 'title' | 'subtitle' | 'play' | 'download' | 'highlights' | 'news' | 'store' | 'scale' | 'videos' | 'panel' | 'login' | 'dark' | 'light', string>
+    christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string>
+    royal2027: Record<'countdownLabel' | 'countdownNewYearDay' | 'days' | 'hours' | 'minutes' | 'seconds' | 'eyebrow' | 'headline' | 'subtitle' | 'createAccount' | 'panelCta' | 'downloadCta' | 'newsTitle' | 'newsDesc' | 'dailyTitle' | 'dailyDesc' | 'hallTitle' | 'hallDesc' | 'discordTitle' | 'discordSubtitle' | 'discordCta', string>
+  }
 }
 const ptBR: Translations = {
   lang: { label: 'Português (Brasil)', short: 'PT' },
@@ -987,7 +991,31 @@ const ptBR: Translations = {
       dark: 'Usar tema escuro',
       light: 'Usar tema claro',
     },
-    christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' } },
+    christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' },
+    royal2027: {
+      countdownLabel: 'NOVO REINO 2027 EM:',
+      countdownNewYearDay: 'FELIZ ANO NOVO 2027! NOVO PORTAL EM:',
+      days: 'Dias',
+      hours: 'Horas',
+      minutes: 'Minutos',
+      seconds: 'Segundos',
+      eyebrow: '✦ Grand Fantasia Royal ✦',
+      headline: 'A NOVA ERA DE SAPHAEL',
+      subtitle: 'Cap 70 • Servidor Brasileiro • Temporada 2027',
+      createAccount: 'Criar Conta Grátis',
+      panelCta: 'Acessar Painel',
+      downloadCta: 'Baixar Cliente',
+      newsTitle: 'Notícias do Reino',
+      newsDesc: 'Fique por dentro das atualizações e eventos',
+      dailyTitle: 'Login Diário',
+      dailyDesc: 'Resgate recompensas diárias exclusivas',
+      hallTitle: 'Hall da Fama',
+      hallDesc: 'Confira os melhores jogadores da temporada',
+      discordTitle: 'Comunidade Oficial do Discord',
+      discordSubtitle: 'Junte-se aos guerreiros de Saphael',
+      discordCta: 'Entrar no Discord',
+    },
+  },
 }
 
 export default ptBR

@@ -1,0 +1,650 @@
+/* ==========================================================================
+   Grand Fantasia Royal — Temporada 2027 (Obsidian + Antique Gold + Saphael)
+   Ativado automaticamente em 02/01/2027 00:00 (America/Sao_Paulo).
+   Inclui tambem a faixa regressiva (.r27-countdown-bar) exibida antes da virada.
+   ========================================================================== */
+
+/* Pre-launch Countdown Ribbon (exibida durante new-year antes de 02/01/2027) */
+.r27-countdown-bar {
+  position: relative;
+  z-index: 20;
+  padding: 10px 4%;
+  background:
+    linear-gradient(90deg, rgba(7, 9, 18, 0.96), rgba(16, 24, 43, 0.98) 50%, rgba(7, 9, 18, 0.96));
+  border-bottom: 1px solid rgba(229, 185, 92, 0.42);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.36);
+  color: #f4f6fb;
+}
+
+.r27-countdown-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+}
+
+.r27-countdown-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--gfr-font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffe4a3;
+  text-transform: uppercase;
+}
+
+.r27-countdown-label i {
+  font-size: 1.15rem;
+  color: #38bdf8;
+}
+
+.r27-countdown-units {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.r27-countdown-segment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.r27-countdown-sep {
+  color: rgba(229, 185, 92, 0.72);
+  font-weight: 800;
+}
+
+.r27-countdown-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 52px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 185, 92, 0.34);
+  background: rgba(12, 16, 29, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 163, 0.12);
+}
+
+.r27-countdown-box strong {
+  font-family: var(--gfr-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.96rem;
+  line-height: 1.1;
+  color: #fff8e6;
+}
+
+.r27-countdown-box span {
+  margin-top: 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+/* ==========================================================================
+   Royal 2027 Design Tokens (apenas quando data-season="royal-2027")
+   ========================================================================== */
+:root[data-season="royal-2027"] {
+  color-scheme: dark;
+  --ny-base: 7 9 18;
+  --ny-paper: 12 16 29;
+  --ny-soft: 17 23 41;
+  --ny-accent: 22 33 58;
+
+  --midnight: #070912;
+  --midnight-2: #0c101d;
+  --panel: #111729;
+  --panel-2: #16213a;
+  --gold: #e5b95c;
+  --gold-bright: #ffe4a3;
+  --gold-dim: #9c7426;
+  --crystal: #38bdf8;
+  --crystal-dim: #0284c7;
+  --parchment: #f4f6fb;
+  --parchment-dim: #94a3b8;
+  --ink: #05070e;
+  --hairline: rgba(229, 185, 92, 0.28);
+
+  --gfr-shadow-panel: 0 18px 46px rgba(0, 0, 0, 0.56);
+  --gfr-shadow-gold: 0 0 28px rgba(229, 185, 92, 0.24);
+  --gfr-shadow-crystal: 0 0 32px rgba(56, 189, 248, 0.22);
+  --gfr-gradient-page: radial-gradient(circle at 18% 0%, rgba(56, 189, 248, 0.1), transparent 36%), radial-gradient(circle at 86% 12%, rgba(229, 185, 92, 0.1), transparent 34%), linear-gradient(180deg, #070912 0%, #0b1020 100%);
+  --gfr-gradient-panel: linear-gradient(160deg, rgba(22, 33, 58, 0.88), rgba(12, 16, 29, 0.94));
+  --gfr-gradient-gold: linear-gradient(170deg, #ffe4a3 0%, #e5b95c 48%, #b98324 100%);
+  --gfr-gradient-crystal: linear-gradient(135deg, #38bdf8, #0284c7);
+
+  /* Compatibilidade total com todos os CSS Modules existentes */
+  --tone-midnight: var(--ny-base);
+  --tone-abyss: var(--ny-soft);
+  --tone-abyss-alt: var(--ny-soft);
+  --tone-abyss-2: var(--ny-soft);
+  --tone-deep: var(--ny-base);
+  --tone-deep-2: var(--ny-base);
+  --tone-night: var(--ny-base);
+  --tone-midnight-2: var(--ny-base);
+  --tone-shell: var(--ny-paper);
+  --tone-shell-alt: var(--ny-paper);
+  --tone-shell-2: var(--ny-paper);
+  --tone-panel: var(--ny-paper);
+  --tone-plum-dark: var(--ny-paper);
+  --tone-plum-dark-alt: var(--ny-paper);
+  --tone-plum: var(--ny-paper);
+  --tone-panel-2: var(--ny-accent);
+  --tone-plum-bright: var(--ny-accent);
+  --tone-plum-bright-alt: var(--ny-accent);
+  --tone-ink-deep: var(--ny-base);
+  --tone-ink-plum-3: var(--ny-paper);
+  --tone-ink-plum: var(--ny-paper);
+  --tone-ink-plum-2: var(--ny-paper);
+  --tone-abyss-3: var(--ny-soft);
+  --tone-void: var(--ny-base);
+  --tone-void-2: var(--ny-base);
+  --tone-shell-3: var(--ny-paper);
+  --tone-plum-soft: var(--ny-paper);
+  --tone-plum-deep: var(--ny-paper);
+  --tone-plum-mid: var(--ny-paper);
+  --tone-plum-mid-2: var(--ny-accent);
+  --tone-plum-haze: var(--ny-accent);
+  --tone-orchid-dim: var(--ny-accent);
+  --tone-orchid-dark-alt: var(--ny-accent);
+  --tone-orchid-dark: var(--ny-accent);
+  --tone-orchid: var(--ny-accent);
+}
+
+/* ==========================================================================
+   Header & Footer MMORPG
+   ========================================================================== */
+:root[data-season="royal-2027"] .r27-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 4%;
+  background: rgba(7, 9, 18, 0.86);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(229, 185, 92, 0.34);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.r27-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--gfr-font-display);
+  font-size: clamp(1.05rem, 1.6vw, 1.38rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffe4a3;
+  white-space: nowrap;
+}
+
+.r27-brand img {
+  width: 44px;
+  height: auto;
+  filter: drop-shadow(0 0 10px rgba(229, 185, 92, 0.35));
+}
+
+.r27-header nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 28px);
+}
+
+.r27-header nav a {
+  padding: 8px 2px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  border-bottom: 2px solid transparent;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.r27-header nav a:is(:hover, .active, [aria-current="location"]) {
+  color: #ffe4a3;
+  border-bottom-color: #e5b95c;
+}
+
+.r27-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.r27-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  border: 1px solid #ffe4a3;
+  background: linear-gradient(170deg, #ffe4a3 0%, #e5b95c 52%, #b98324 100%);
+  color: #070912;
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 18px rgba(229, 185, 92, 0.28);
+  transition: transform 0.18s ease, filter 0.18s ease;
+  white-space: nowrap;
+}
+
+.r27-nav-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.r27-menu-toggle {
+  display: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 185, 92, 0.35);
+  background: rgba(17, 23, 41, 0.9);
+  color: #ffe4a3;
+  font-size: 1.35rem;
+}
+
+:root[data-season="royal-2027"] .r27-header :is(.lang-switcher-btn, .lang-dropdown, .lang-option) {
+  background: rgba(17, 23, 41, 0.94);
+  color: #f4f6fb;
+  border-color: rgba(229, 185, 92, 0.3);
+}
+
+:root[data-season="royal-2027"] .r27-header .lang-option:is(:hover, .lang-option--active) {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+}
+
+@media (max-width: 960px) {
+  .r27-menu-toggle {
+    display: grid;
+  }
+
+  .r27-header nav {
+    display: none;
+  }
+
+  .r27-header nav.open {
+    display: grid;
+    position: absolute;
+    inset: 100% 0 auto;
+    gap: 4px;
+    padding: 14px 5%;
+    background: rgba(7, 9, 18, 0.98);
+    border-bottom: 1px solid rgba(229, 185, 92, 0.35);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+  }
+}
+
+:root[data-season="royal-2027"] .gfr-footer {
+  background: linear-gradient(180deg, #070912, #04060c);
+  border-top: 1px solid rgba(229, 185, 92, 0.34);
+  color: #cbd5e1;
+}
+
+:root[data-season="royal-2027"] .gfr-footer-brand .gfr-brand-logo {
+  width: 52px;
+  height: auto;
+}
+
+/* ==========================================================================
+   Home Hero & Feature Cards
+   ========================================================================== */
+.r27-home-main {
+  background: var(--midnight);
+  color: var(--parchment);
+  overflow-x: clip;
+}
+
+.r27-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: clamp(500px, 58vh, 720px);
+  padding: clamp(44px, 6vw, 84px) 5% clamp(54px, 6vw, 88px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse 68% 64% at 50% 42%, rgba(7, 9, 18, 0.62) 0%, rgba(7, 9, 18, 0.88) 72%, #070912 100%),
+    url('/assets/2027/saphael.webp') center / cover no-repeat;
+  border-bottom: 1px solid rgba(229, 185, 92, 0.28);
+}
+
+.r27-hero-aura {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.2), transparent 46%),
+    radial-gradient(circle at 50% 55%, rgba(229, 185, 92, 0.14), transparent 52%);
+  pointer-events: none;
+}
+
+.r27-hero-content {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.r27-hero-crest {
+  width: clamp(190px, 22vw, 310px);
+  height: auto;
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+
+.r27-hero-eyebrow {
+  margin: 0 0 10px;
+  font-family: var(--gfr-font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #ffe4a3;
+}
+
+.r27-hero-title {
+  margin: 0;
+  font-family: var(--gfr-font-display);
+  font-size: clamp(2.15rem, 4.4vw, 3.9rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff8e6 0%, #ffe4a3 48%, #c98f2b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.72));
+}
+
+.r27-hero-subtitle {
+  margin: 14px auto 28px;
+  font-size: clamp(0.98rem, 1.35vw, 1.18rem);
+  color: #cbd5e1;
+}
+
+.r27-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.r27-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 220px;
+  padding: 13px 26px;
+  border-radius: 10px;
+  border: 1px solid #ffe4a3;
+  background: linear-gradient(170deg, #ffe4a3 0%, #e5b95c 50%, #b98324 100%);
+  color: #070912;
+  font-family: var(--gfr-font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 28px rgba(229, 185, 92, 0.34);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.r27-btn-gold:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.r27-btn-crystal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 200px;
+  padding: 13px 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.56);
+  background: rgba(12, 16, 29, 0.82);
+  color: #e0f2fe;
+  font-family: var(--gfr-font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.22);
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.r27-btn-crystal:hover {
+  transform: translateY(-2px);
+  border-color: #38bdf8;
+  background: rgba(22, 33, 58, 0.92);
+}
+
+.r27-showcase {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 36px 5% 18px;
+}
+
+.r27-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.r27-feature-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(229, 185, 92, 0.3);
+  background: linear-gradient(165deg, rgba(22, 33, 58, 0.72), rgba(12, 16, 29, 0.95));
+  box-shadow: var(--gfr-shadow-panel);
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+
+.r27-feature-card:hover {
+  transform: translateY(-4px);
+  border-color: #ffe4a3;
+}
+
+.r27-feature-thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: url('/assets/2027/highlights.webp') left 39% / 300% auto no-repeat;
+  border-bottom: 1px solid rgba(229, 185, 92, 0.22);
+}
+
+.r27-feature-thumb--daily {
+  background-position: center 34%;
+}
+
+.r27-feature-thumb--hall {
+  background-position: right 38%;
+}
+
+.r27-feature-body {
+  padding: 16px 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.r27-feature-body strong {
+  font-family: var(--gfr-font-display);
+  font-size: 1.08rem;
+  color: #ffe4a3;
+}
+
+.r27-feature-body span {
+  font-size: 0.88rem;
+  color: #94a3b8;
+}
+
+.r27-discord-strip {
+  margin-top: 22px;
+  padding: 16px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: linear-gradient(90deg, rgba(22, 33, 58, 0.86), rgba(12, 16, 29, 0.94));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.r27-discord-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.r27-discord-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(88, 101, 242, 0.22);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  color: #a5b4fc;
+  font-size: 1.4rem;
+}
+
+.r27-discord-info strong {
+  display: block;
+  font-family: var(--gfr-font-display);
+  font-size: 0.98rem;
+  color: #f4f6fb;
+}
+
+.r27-discord-info span {
+  font-size: 0.86rem;
+  color: #94a3b8;
+}
+
+.r27-discord-cta {
+  padding: 10px 20px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #5865f2, #4338ca);
+  border: 1px solid rgba(165, 180, 252, 0.42);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+
+.r27-discord-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+@media (max-width: 820px) {
+  .r27-feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Global Overrides for Painel, Hall da Fama, Auth, Wiki, Store, Admin
+   ========================================================================== */
+:root[data-season="royal-2027"] {
+  & :is(.gfr-app-brand-logo) {
+    width: 64px;
+    height: 36px;
+    object-fit: contain;
+  }
+
+  /* Sidebar e Topbar do Painel / Admin */
+  & .gfr-app-sidebar {
+    background: linear-gradient(180deg, #0b1020 0%, #070912 100%);
+    border-right: 1px solid rgba(229, 185, 92, 0.28);
+  }
+
+  & .gfr-app-sidebar .gfr-app-nav-item:is(.active, :hover) {
+    background: linear-gradient(90deg, rgba(229, 185, 92, 0.22), rgba(56, 189, 248, 0.08));
+    border-color: rgba(229, 185, 92, 0.45);
+    color: #ffe4a3;
+  }
+
+  & .gfr-app-topbar {
+    background: linear-gradient(90deg, rgba(12, 16, 29, 0.96), rgba(22, 33, 58, 0.88));
+    border-bottom: 1px solid rgba(229, 185, 92, 0.28);
+  }
+
+  /* Cards, Modais, Tabelas e Superficies RPG */
+  & :is(.panel-card, .panel-modal, .admin-section, .admin-filter-bar, .admin-table-shell, .admin-metric,
+    .store-package-card, .panel-state, .hall-podium-card, .hall-ranking-row, .download-mirror, .download-step,
+    .daily-login-progress-card, .daily-login-reward-card) {
+    background: linear-gradient(165deg, rgba(17, 23, 41, 0.94), rgba(10, 14, 26, 0.98));
+    border: 1px solid rgba(229, 185, 92, 0.26);
+    border-radius: 14px;
+    box-shadow: var(--gfr-shadow-panel);
+    color: var(--parchment);
+  }
+
+  & :is(.panel-hero, .download-hero, .hall-hero, .daily-login-hero) {
+    background:
+      linear-gradient(95deg, rgba(7, 9, 18, 0.94) 24%, rgba(12, 16, 29, 0.84) 56%, rgba(12, 16, 29, 0.45) 100%),
+      url('/assets/2027/saphael-small.webp') right center / cover no-repeat;
+    border: 1px solid rgba(229, 185, 92, 0.34);
+    border-radius: 16px;
+    box-shadow: var(--gfr-shadow-panel);
+  }
+
+  & .hall-podium-1 {
+    border-color: #e5b95c;
+    box-shadow: 0 0 36px rgba(229, 185, 92, 0.22);
+  }
+
+  & .hall-podium-2 {
+    border-color: rgba(56, 189, 248, 0.46);
+  }
+
+  & .hall-podium-3 {
+    border-color: rgba(205, 138, 72, 0.46);
+  }
+
+  /* Botoes primarios em Ouro Forjado */
+  & :is(.btn-primary, .admin-button--primary, .gfr-button-primary, .store-package-card .store-buy-button, .daily-login-reward-card button:not(:disabled)) {
+    background: linear-gradient(170deg, #ffe4a3 0%, #e5b95c 50%, #b98324 100%) !important;
+    color: #070912 !important;
+    border: 1px solid #ffe4a3 !important;
+    font-weight: 800;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(229, 185, 92, 0.25);
+    text-shadow: none;
+  }
+
+  /* Tabelas e inputs */
+  & .admin-table th {
+    background: rgba(22, 33, 58, 0.9);
+    color: #ffe4a3;
+  }
+
+  & .admin-table td {
+    border-color: rgba(229, 185, 92, 0.16);
+    color: var(--parchment);
+  }
+
+  & :is(.gfr-input, .gfr-select, .admin-field input, .admin-field select, .hall-search-input) {
+    background: rgba(7, 9, 18, 0.88);
+    border-color: rgba(229, 185, 92, 0.3);
+    color: #f4f6fb;
+  }
+
+  & :is(.gfr-input, input, textarea, select, button, a):focus-visible {
+    outline: 2px solid var(--crystal);
+    outline-offset: 2px;
+  }
+}

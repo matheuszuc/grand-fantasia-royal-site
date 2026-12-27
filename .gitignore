@@ -15,6 +15,8 @@ backend/backups/
 *.cer
 *.p12
 backend/secrets/inter/
+backend/docs/game-database-vps.md
+docs/security-audit-2026-10-14/
 
 .DS_Store
 .vscode/

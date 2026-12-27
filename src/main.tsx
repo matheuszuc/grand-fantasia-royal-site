@@ -14,6 +14,7 @@ import './styles/globals.css'
 import './styles/royal.css'
 import './styles/seasons/christmas.css'
 import './styles/seasons/new-year.css'
+import './styles/seasons/royal-2027.css'
 
 installGlobalErrorReporting()
 installStalePreloadReload()
