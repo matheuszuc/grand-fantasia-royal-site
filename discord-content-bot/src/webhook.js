@@ -8,6 +8,13 @@ export function retryAfterMs(value, now = Date.now()) {
   return Number.isFinite(date) ? Math.max(0, date - now) : 0;
 }
 
+export class WebhookRejectedError extends Error {
+  constructor(status, payload) {
+    super(`Webhook respondeu ${status} (tipo=${payload.contentType}, mensagem=${payload.discordMessageId}).`);
+    this.status = status;
+  }
+}
+
 export async function sendWebhook(payload, config, logger, fetchImpl = fetch, sleep = wait, random = Math.random) {
   let lastError;
   for (let attempt = 1; attempt <= config.maxRetries; attempt += 1) {
@@ -20,10 +27,13 @@ export async function sendWebhook(payload, config, logger, fetchImpl = fetch, sl
         signal: AbortSignal.timeout(15_000)
       });
       if (response.ok) return await response.json();
-      const responseBody = await response.text();
-      lastError = new Error(`Webhook respondeu ${response.status}: ${responseBody.slice(0, 300)}`);
+      await response.body?.cancel();
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        lastError = new WebhookRejectedError(response.status, payload);
+        break;
+      }
+      lastError = new Error(`Webhook respondeu ${response.status}.`);
       if (response.status === 429) serverDelay = retryAfterMs(response.headers.get("retry-after"));
-      if (response.status >= 400 && response.status < 500 && response.status !== 429) break;
     } catch (error) {
       lastError = error;
     }

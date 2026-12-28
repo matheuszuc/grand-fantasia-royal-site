@@ -5,6 +5,8 @@ import { CheckpointStore } from "./checkpoint.js";
 import { loadConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { processDelete, processMessage, processUpdate, syncChannel } from "./sync.js";
+import { InvalidVideoError } from "./parser.js";
+import { WebhookRejectedError } from "./webhook.js";
 import { gracefulShutdown } from "./shutdown.js";
 
 const config = loadConfig();
@@ -44,8 +46,9 @@ client.once("ready", async () => {
     await logger.info("Historico sincronizado; escuta em tempo real ativa.", { bot: client.user.tag });
   } catch (error) {
     await logger.error("Falha ao inicializar sincronizacao.", { error: String(error) });
-    process.exitCode = 1;
-    client.destroy();
+    // Evita gastar novas sessoes ao repetir o mesmo erro de validacao.
+    process.exitCode = (error instanceof WebhookRejectedError || error instanceof InvalidVideoError) ? 78 : 1;
+    await client.destroy();
   }
 });
 

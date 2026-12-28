@@ -99,3 +99,20 @@ test("429 do Discord respeita Retry-After antes de repetir o lote", async () => 
   assert.deepEqual(delays, [25]);
   assert.deepEqual(deps.checkpoints, ["1"]);
 });
+
+test("400 interrompe o historico sem avancar o checkpoint nem registrar o corpo", async () => {
+  const deps = dependencies([], []);
+  deps.value.config.maxRetries = 3;
+  let posts = 0;
+  deps.value.fetchImpl = async () => {
+    posts++;
+    return new Response("nao registrar", { status: 400 });
+  };
+  const message = { ...rejectedMessage(123), author: { id: "trusted", bot: false },
+    content: "Aviso", createdTimestamp: Date.now() };
+  const channel = { id: "channel", messages: { fetch: async () => batch([message]) } };
+  await assert.rejects(syncChannel(channel, { contentType: "news" }, deps.value), error =>
+    error.status === 400 && error.message.includes("mensagem=123") && !error.message.includes("nao registrar"));
+  assert.equal(posts, 1);
+  assert.deepEqual(deps.checkpoints, []);
+});
