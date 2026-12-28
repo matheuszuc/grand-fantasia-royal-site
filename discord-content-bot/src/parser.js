@@ -43,6 +43,37 @@ export function extractYouTubeUrl(content = "") {
   return content.match(YOUTUBE_URL)?.[0]?.replace(/[),.;!?]+$/, "") ?? null;
 }
 
+// O webhook aceita somente o CDN do Discord. Uma miniatura opcional
+// externa nao deve bloquear a publicacao da noticia inteira.
+function discordImage(embed) {
+  for (const media of [embed?.image, embed?.thumbnail]) {
+    for (const candidate of [media?.url, media?.proxyURL, media?.proxy_url]) {
+      if (typeof candidate !== "string" || candidate.length > 2000) continue;
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === "https:" && ["cdn.discordapp.com", "media.discordapp.net"].includes(url.hostname)) {
+          return candidate;
+        }
+      } catch { /* Tenta a proxima imagem. */ }
+    }
+  }
+  return null;
+}
+
+export class InvalidVideoError extends Error {}
+
+function normalizeVideoUrl(raw) {
+  const url = new URL(raw);
+  const short = url.hostname === "youtu.be";
+  const id = short ? url.pathname.slice(1)
+    : url.pathname === "/watch" ? url.searchParams.get("v")
+    : url.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})\/?$/)?.[1];
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  if (raw.length <= 2000 && url.protocol === "https:" &&
+      (short || (url.hostname !== "m.youtube.com" && url.pathname === "/watch"))) return raw;
+  return `https://www.youtube.com/watch?v=${id}`;
+}
+
 export function messageUrl(message) {
   if (!message.guildId) throw new Error("Mensagem nao pertence a um servidor Discord.");
   return `https://discord.com/channels/${message.guildId}/${message.channelId}/${message.id}`;
@@ -58,9 +89,12 @@ export function parseMessage(message, channelConfig) {
   };
 
   if (channelConfig.contentType === "video") {
-    const youtubeUrl = extractYouTubeUrl(message.content);
-    if (!youtubeUrl) return null;
-    const description = message.content.replace(youtubeUrl, "").trim() || null;
+    const rawUrl = extractYouTubeUrl(message.content);
+    if (!rawUrl) return null;
+    const youtubeUrl = normalizeVideoUrl(rawUrl);
+    // Retornar null em uma edicao gera um evento de exclusao.
+    if (!youtubeUrl) throw new InvalidVideoError(`URL de video invalida (mensagem=${message.id}).`);
+    const description = message.content.replace(rawUrl, "").trim() || null;
     return { ...base, youtubeUrl, description };
   }
 
@@ -77,7 +111,7 @@ export function parseMessage(message, channelConfig) {
     language: channelConfig.language,
     title,
     description,
-    imageUrl: embed?.image?.url ?? embed?.thumbnail?.url ?? null
+    imageUrl: discordImage(embed)
   };
 }
 

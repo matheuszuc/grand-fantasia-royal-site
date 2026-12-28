@@ -18,12 +18,12 @@ test("extrai URLs youtube.com e youtu.be sem pontuacao final", () => {
 });
 
 test("converte embed de anuncio no contrato do webhook", () => {
-  const payload = parseMessage({ ...base, content: "Titulo alternativo\nTexto alternativo", embeds: [{ title: "Atualizacao", description: "Conteudo completo", image: { url: "https://cdn.example/news.png" } }] }, { contentType: "news", category: "anuncio", language: "pt-BR" });
+  const payload = parseMessage({ ...base, content: "Titulo alternativo\nTexto alternativo", embeds: [{ title: "Atualizacao", description: "Conteudo completo", image: { url: "https://cdn.discordapp.com/news.png" } }] }, { contentType: "news", category: "anuncio", language: "pt-BR" });
   assert.deepEqual(payload, {
     action: "upsert", contentType: "news", discordMessageId: base.id,
     discordMessageUrl: `https://discord.com/channels/${base.guildId}/${base.channelId}/${base.id}`,
     publishedAt: "2026-08-16T12:00:00.000Z", category: "anuncio", language: "pt-BR",
-    title: "Atualizacao", description: "Conteudo completo", imageUrl: "https://cdn.example/news.png"
+    title: "Atualizacao", description: "Conteudo completo", imageUrl: "https://cdn.discordapp.com/news.png"
   });
 });
 
@@ -54,7 +54,7 @@ test("limita titulo de texto simples e aceita mensagem de uma linha", () => {
   assert.equal(Array.from(payload.title).length, 100);
   assert.match(payload.title, /\.\.\.$/);
   assert.equal(payload.description, payload.title);
-  assert.equal(payload.imageUrl, "https://cdn.example/thumb.png");
+  assert.equal(payload.imageUrl, null);
 });
 
 test("converte mensagem de video e preserva texto ao redor", () => {
@@ -68,4 +68,27 @@ test("ignora anuncio vazio ou so com emojis e pontuacao, e video sem YouTube", (
   assert.equal(parseMessage({ ...base, content: "🎉 !!!\n✨ ---" }, { contentType: "news", category: "evento", language: "fr" }), null);
   assert.equal(parseMessage(base, { contentType: "video", category: null, language: null }), null);
   assert.deepEqual(parseDelete(base, { contentType: "video" }), { action: "delete", contentType: "video", discordMessageId: base.id });
+});
+
+test("usa o proxy do Discord ou omite a imagem sem perder a noticia", () => {
+  const channel = { contentType: "news", category: "anuncio", language: "pt-BR" };
+  const image = { url: "https://external.example/banner.png", proxyURL: "https://media.discordapp.net/banner.png" };
+  const message = { ...base, content: "Atualizacao", embeds: [{ image }] };
+  assert.equal(parseMessage(message, channel).imageUrl, image.proxyURL);
+  image.proxyURL = "https://media.discordapp.net.evil.example/test";
+  assert.equal(parseMessage(message, channel).imageUrl, null);
+});
+
+test("normaliza Shorts, live e mobile sem deixar a URL original na descricao", () => {
+  for (const url of ["https://youtube.com/shorts/abcdefghijk", "https://www.youtube.com/live/abcdefghijk?si=123",
+    "https://m.youtube.com/watch?v=abcdefghijk", "http://youtu.be/abcdefghijk"]) {
+    const data = parseMessage({ ...base, content: "Trailer " + url }, { contentType: "video" });
+    assert.equal(data.youtubeUrl, "https://www.youtube.com/watch?v=abcdefghijk");
+    assert.equal(data.description, "Trailer");
+  }
+});
+
+test("um ID incompleto nao gera exclusao em edicoes", () => {
+  assert.throws(() => parseMessage({ ...base, content: "https://youtu.be/abcdef" },
+    { contentType: "video" }), /URL de video invalida/);
 });
