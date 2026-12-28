@@ -616,7 +616,7 @@
   .primaryAction, .discordAction { transition: none; }
 }
 
-:global(:root[data-season="new-year"]) {
+:global(:root:is([data-season="new-year"],[data-season="royal-2027"])) {
   .sectionHeader h2,.sectionHeader p,.newsCardBody h3,.newsCardBody p,.newsMeta,.stateMessage,.newsDiscordNotice,.videoDetails p { color: var(--parchment); }
   .newsCard,.videoStage,.newsFeatured { background: var(--panel); border-color: var(--hairline); box-shadow: var(--gfr-shadow-panel); }
   .newsFeatured > img { opacity: .16; }

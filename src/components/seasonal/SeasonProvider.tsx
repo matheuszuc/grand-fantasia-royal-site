@@ -67,14 +67,14 @@ export function SeasonProvider({ children }: { children: ReactNode }) {
     if (devPreviewSeason()) return
 
     const nextCutoff = season === 'christmas' ? NEW_YEAR_START : ROYAL_2027_START
-    const nextSeason: Season = season === 'christmas' ? 'new-year' : 'royal-2027'
 
     // Recheck on wake and limit the timeout even when the cutoff is months away.
     let timer: number
     const check = () => {
       window.clearTimeout(timer)
-      const remaining = nextCutoff - Date.now()
-      if (remaining <= 0) setSeason(nextSeason)
+      const now = Date.now()
+      const remaining = nextCutoff - now
+      if (remaining <= 0) setSeason(seasonAt(now))
       else timer = window.setTimeout(check, Math.min(remaining, 86400000))
     }
     check()

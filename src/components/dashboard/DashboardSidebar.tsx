@@ -1,4 +1,4 @@
-import { useBrandLogo } from '../seasonal/SeasonProvider'
+import { useBrandLogo, useSeason } from '../seasonal/SeasonProvider'
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { BRAND } from '../../config/brand'
@@ -45,6 +45,7 @@ export default function DashboardSidebar({
   onLogout,
   user,
 }: DashboardSidebarProps) {
+  const royal = useSeason() === 'royal-2027'
   const logo = useBrandLogo()
   const { t } = useTranslation()
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false)
@@ -52,7 +53,8 @@ export default function DashboardSidebar({
   return (
     <aside className={styles.sidebar} aria-label={t.panel.playerArea}>
       <Link className={styles.brand} to="/painel" onClick={onNavigate}>
-        <img src={logo} alt={BRAND.name} />
+        <img src={logo} alt={royal ? '' : BRAND.name} />
+        {royal && <strong>GF ROYAL</strong>}
       </Link>
 
       <nav className={styles.nav} aria-label={t.panel.menuLabel}>

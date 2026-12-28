@@ -50,12 +50,14 @@ function SummaryCard({
   helper,
   label,
   mono,
+  progress,
   value,
 }: {
   accent: 'gold' | 'crystal'
   helper: string
   label: string
   mono?: boolean
+  progress?: number
   value: string
 }) {
   return (
@@ -63,6 +65,7 @@ function SummaryCard({
       <p>{label}</p>
       <strong className={mono ? styles.monoValue : undefined}>{value}</strong>
       <span>{helper}</span>
+      {progress !== undefined && <progress aria-label={label} value={progress} max={100} />}
     </article>
   )
 }
@@ -269,7 +272,7 @@ export default function UserDashboard() {
             <SummaryCard
               accent="crystal"
               helper={panelData.user.email}
-              label={t.panel.dashboard.verification}
+              label={season === 'royal-2027' ? t.auth.email : t.panel.dashboard.verification}
               value={panelData.user.emailVerified ? t.panel.verified : t.panel.pending}
             />
             {panelData.features.rewardsEnabled && (
@@ -279,6 +282,7 @@ export default function UserDashboard() {
                   ? `${formatAmount(accumulated)} / ${formatAmount(scaleGoal)} ${t.panel.dashboard.points}`
                   : `${formatAmount(accumulated)} ${t.panel.dashboard.points}`}
                 label={t.panel.dashboard.scale}
+                progress={season === 'royal-2027' ? scalePercent : undefined}
                 mono
                 value={`${scalePercent}%`}
               />
@@ -287,7 +291,7 @@ export default function UserDashboard() {
 
           <CharactersSection avatarKey={user?.avatarKey} />
 
-          {panelData.features.rewardsEnabled && (
+          {panelData.features.rewardsEnabled && season !== 'royal-2027' && (
             <section className={styles.scaleCard} aria-labelledby="scale-card-title">
               <p className={styles.kicker}>{t.rewards.scaleTitle}</p>
               <h3 id="scale-card-title">{t.panel.dashboard.cycleCurrent}</h3>

@@ -12,6 +12,7 @@ import {
 import formStyles from '../components/auth/AuthForm.module.css'
 import RecaptchaV2, { isRecaptchaV2Required, type RecaptchaV2Handle } from '../components/auth/RecaptchaV2'
 import { RoyalButton } from '../components/ui'
+import { useSeason } from '../components/seasonal/SeasonProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { loginSchema } from '../features/auth/schemas/loginSchema'
@@ -27,6 +28,7 @@ type LoginLocationState = {
 }
 
 export default function Login() {
+  const royal = useSeason() === 'royal-2027'
   const { login, completeLoginFallback } = useAuth()
   const { t } = useTranslation()
   const location = useLocation()
@@ -207,7 +209,7 @@ export default function Login() {
 
   return (
     <AuthLayout
-      eyebrow="Acesso ao painel"
+      eyebrow={royal ? 'Bem-vindo de volta' : 'Acesso ao painel'}
       title="Seu reino continua esperando por você."
       subtitle="Entre em sua conta e retorne à aventura."
     >
@@ -226,9 +228,9 @@ export default function Login() {
       ) : (
         <>
           <h1 className={formStyles.title} id="auth-page-title">
-            Bem-vindo de volta
+            {royal ? 'Entre na sua conta' : 'Bem-vindo de volta'}
           </h1>
-          <p className={formStyles.description}>Entre com seus dados para acessar o seu painel.</p>
+          {!royal && <p className={formStyles.description}>Entre com seus dados para acessar o seu painel.</p>}
 
           <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
             {errorMessage && <AuthAlert tone="error">{errorMessage}</AuthAlert>}
