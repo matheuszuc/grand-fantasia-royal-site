@@ -16,7 +16,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useTranslation } from '../i18n'
 import { loginSchema } from '../features/auth/schemas/loginSchema'
 import { authApi, isChallenge } from '../features/auth/services/authApi'
-import { getLocalizedRegisterErrorCode } from '../features/auth/registerErrors'
+import { getLocalizedRegisterErrorCode, getLocalizedVerificationError } from '../features/auth/registerErrors'
 import type { AuthChallenge, LoginFormValues } from '../features/auth/types/authTypes'
 import { ApiError, getApiErrorMessage } from '../services/api'
 
@@ -157,7 +157,7 @@ export default function Login() {
   }
 
   async function handleVerifyCode() {
-    if (!unverifiedEmail) {
+    if (!unverifiedEmail || isVerifyingCode || isResendingVerification) {
       return
     }
 
@@ -165,7 +165,7 @@ export default function Login() {
 
     if (!/^\d{6,8}$/.test(code)) {
       setResendMessage(undefined)
-      setErrorMessage(t.login.verifyCodeError)
+      setErrorMessage(t.verifyEmail.codeInvalid)
       return
     }
 
@@ -178,15 +178,15 @@ export default function Login() {
       setUnverifiedEmail(undefined)
       setVerificationCode('')
       setResendMessage(t.login.verifyCodeSuccess)
-    } catch {
-      setErrorMessage(t.login.verifyCodeError)
+    } catch (error) {
+      setErrorMessage(getLocalizedVerificationError(error, t.register.errors))
     } finally {
       setIsVerifyingCode(false)
     }
   }
 
   async function handleResendVerification() {
-    if (!unverifiedEmail || isResendingVerification || resendCooldown > 0) {
+    if (!unverifiedEmail || isVerifyingCode || isResendingVerification || resendCooldown > 0) {
       return
     }
 
@@ -196,7 +196,7 @@ export default function Login() {
 
     try {
       const result = await authApi.resendVerification(unverifiedEmail)
-      setResendMessage(result.message)
+      setResendMessage(t.register.errors.resendRequested)
       setResendCooldown(result.retryAfterSeconds ?? 60)
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error))
@@ -288,6 +288,12 @@ export default function Login() {
                   className={formStyles.verificationInput}
                   disabled={isVerifyingCode}
                   id="login-verification-code"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      void handleVerifyCode()
+                    }
+                  }}
                   inputMode="numeric"
                   maxLength={8}
                   onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
@@ -298,7 +304,7 @@ export default function Login() {
                   <RoyalButton
                     block
                     className={formStyles.submitButton}
-                    disabled={isVerifyingCode || !verificationCode.trim()}
+                    disabled={isVerifyingCode || isResendingVerification || !verificationCode.trim()}
                     isLoading={isVerifyingCode}
                     loadingText={t.login.verifyCodeSubmitting}
                     onClick={handleVerifyCode}
@@ -310,7 +316,7 @@ export default function Login() {
                     block
                     className={formStyles.submitButton}
                     variant="ghost"
-                    disabled={isResendingVerification || resendCooldown > 0}
+                    disabled={isVerifyingCode || isResendingVerification || resendCooldown > 0}
                     isLoading={isResendingVerification}
                     loadingText={t.login.resending}
                     onClick={handleResendVerification}

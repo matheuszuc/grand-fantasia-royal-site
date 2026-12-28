@@ -51,5 +51,11 @@ export function getLocalizedRegisterError(error: unknown, messages: RegisterErro
 }
 
 export function getLocalizedVerificationError(error: unknown, messages: RegisterErrors) {
+  if (!(error instanceof ApiError)) return messages.verificationFailed
+  if (error.status === 429 || error.code === 'RATE_LIMITED') return messages.rateLimit
+  if (error.code === 'PASSWORD_SYNC_FAILED') return messages.activationFailed
+  if (error.status >= 500 || !error.code || !Object.hasOwn(REGISTER_ERROR_MAP, error.code)) {
+    return messages.verificationFailed
+  }
   return getLocalizedRegisterError(error, messages)
 }

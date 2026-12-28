@@ -579,7 +579,7 @@ export class AuthService {
         logResendEvent(
           delivery.sent
             ? "verification email resend sent"
-            : "verification email resend blocked by cooldown",
+            : "verification email resend blocked by cooldown or quota",
           emailNormalized
         );
       }
@@ -1311,7 +1311,7 @@ export class AuthService {
       const hourlyUntil = capToken ? capToken.createdAt.getTime() + 3600_000 : 0;
       const retryAfterSeconds = Math.max(0, Math.ceil((Math.max(cooldownUntil, hourlyUntil) - now) / 1000));
       if (retryAfterSeconds > 0) return { verification: null, retryAfterSeconds };
-      return { verification: await this.createEmailVerificationToken(user, requestInfo, tx), retryAfterSeconds: 0 };
+      return this.createEmailVerificationToken(user, requestInfo, tx);
     });
     const verification = reservation.verification;
     if (!verification) return { sent: false, retryAfterSeconds: reservation.retryAfterSeconds };
@@ -1358,12 +1358,16 @@ export class AuthService {
     // anteriores, entao nenhuma tentativa concorrente nesses tokens fica de fora.
     const recentTokens = await tx.emailVerificationToken.findMany({
       where: { userId: user.id, createdAt: { gte: addMinutes(now, -EMAIL_CODE_ATTEMPT_WINDOW_MINUTES) } },
-      select: { codeAttemptCount: true }
+      select: { codeAttemptCount: true, createdAt: true }
     });
-    const inheritedAttempts = Math.min(
-      EMAIL_CODE_MAX_ATTEMPTS,
-      Math.max(0, ...recentTokens.map((recent) => recent.codeAttemptCount ?? 0))
-    );
+    // Nao emita um codigo inutilizavel nem prolongue a janela a cada reenvio.
+    const blockedUntil = Math.max(0, ...recentTokens
+      .filter(recent => recent.codeAttemptCount >= EMAIL_CODE_MAX_ATTEMPTS)
+      .map(recent => addMinutes(recent.createdAt, EMAIL_CODE_ATTEMPT_WINDOW_MINUTES).getTime()));
+    if (blockedUntil >= now.getTime()) {
+      return { verification: null, retryAfterSeconds: Math.floor((blockedUntil - now.getTime()) / 1000) + 1 };
+    }
+    const inheritedAttempts = Math.max(0, ...recentTokens.map(recent => recent.codeAttemptCount));
     const verificationToken = await tx.emailVerificationToken.create({
       data: { userId: user.id, tokenHash, codeHash, sentToEmail: user.email, codeAttemptCount: inheritedAttempts,
         requestIpHash: tokenService.hashOptionalValue(requestInfo.ip),
@@ -1372,9 +1376,8 @@ export class AuthService {
     });
 
     return {
-      token,
-      id: verificationToken.id,
-      code
+      verification: { id: verificationToken.id, code },
+      retryAfterSeconds: 0
     };
   }
 
