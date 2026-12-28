@@ -340,3 +340,25 @@
   .form :global(.gfr-input::placeholder),.verificationInput::placeholder { color: var(--parchment-dim); }
   .submitButton { background: var(--ny-button); color: white; }
 }
+
+:global(:root[data-season="royal-2027"]) {
+  .title {
+    font: 500 clamp(2.2rem,4.45vw,4.5rem)/1.02 var(--r27-type);
+    text-transform: uppercase; text-align: center; text-wrap: balance;
+    color: var(--gold-bright); margin-block: .32em;
+  }
+  .description, .footer, .legal { text-align: center; color: var(--parchment-dim); }
+  .form :global(.gfr-input), .verificationInput {
+    background: #0e0e0f; border: 1px solid var(--r27-edge); border-radius: 4px;
+  }
+  .form { gap: 1rem; margin-top: 1.25rem; }
+  .form :global(.gfr-input)::placeholder { color: #b8afa1; opacity: 1; }
+  .form .submitButton { font-size: 1.15rem; }
+  .form .row { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .form :global(.field-group label), .verificationBox label { color: var(--parchment); }
+  .row a, .footer a, .legal a { color: var(--gold-bright); text-decoration: underline; }
+  .row label { color: var(--parchment); }
+  .verificationBox { background: var(--panel); border-color: var(--hairline); }
+  .divider { display: none; }
+  @media(max-width:760px) { .title { font-size: clamp(2rem,8vw,3rem); margin-top: 0; } }
+}

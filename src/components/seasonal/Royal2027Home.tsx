@@ -15,22 +15,14 @@ export function Royal2027Home({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="r27-home">
       <section className="r27-hero" aria-labelledby="landing-title">
-        <div className="r27-hero-aura" aria-hidden="true" />
+        <div className="r27-hero-art" aria-hidden="true" />
         <div className="r27-hero-content">
-          <img
-            className="r27-hero-crest"
-            src="/assets/2027/crown.webp"
-            alt="GF Royal"
-            width="920"
-            height="460"
-            fetchPriority="high"
-          />
           <p className="r27-hero-eyebrow">{copy.eyebrow}</p>
           <h1 id="landing-title" className="r27-hero-title">{copy.headline}</h1>
           <p className="r27-hero-subtitle">{copy.subtitle}</p>
           <div className="r27-hero-actions">
             <Link className="r27-btn-gold" to={signedIn ? '/painel' : '/register'}>
-              {signedIn ? copy.panelCta : copy.createAccount}
+              {signedIn ? copy.panelCta : copy.createAccount} <i className="bx bx-right-arrow-alt" aria-hidden="true" />
             </Link>
             <Link className="r27-btn-crystal" to="/download">
               <i className="bx bx-download" aria-hidden="true" />
@@ -41,13 +33,15 @@ export function Royal2027Home({ signedIn }: { signedIn: boolean }) {
       </section>
 
       <section className="r27-showcase" aria-label={t.season.newYear.highlights}>
+        <div className="r27-divider" aria-hidden="true">♛</div>
         <div className="r27-feature-grid">
           {cards.map((card) => (
             <Link className="r27-feature-card" key={card.to} to={card.to}>
               <span className={`r27-feature-thumb r27-feature-thumb--${card.thumb}`} aria-hidden="true" />
               <div className="r27-feature-body">
                 <strong>{card.title}</strong>
-                <span>{card.desc}</span>
+                <span className="sr-only">{card.desc}</span>
+                <i className="bx bx-right-arrow-alt" aria-hidden="true" />
               </div>
             </Link>
           ))}

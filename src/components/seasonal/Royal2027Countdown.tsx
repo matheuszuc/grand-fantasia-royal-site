@@ -30,7 +30,7 @@ export function Royal2027Countdown() {
       <div className="r27-countdown-inner">
         <span className="r27-countdown-label">
           <i className="bx bx-time-five" aria-hidden="true" />
-          {countdown.isNewYearDay ? copy.countdownNewYearDay : copy.countdownLabel}
+          {copy.countdownLabel}
         </span>
         <div className="r27-countdown-units">
           {units.map((unit, index) => (

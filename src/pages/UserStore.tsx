@@ -1,3 +1,5 @@
+import { useSeason } from '../components/seasonal/SeasonProvider'
+import { useRewardScale } from '../contexts/RewardScaleContext'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert'
@@ -217,6 +219,8 @@ export function PendingOrderModal({ details, onClose }: PendingOrderModalProps) 
 }
 
 function UserStoreContent() {
+  const royal = useSeason() === 'royal-2027'
+  const { isEnabled: scaleEnabled } = useRewardScale()
   const { isAuthenticated, isLoading: isAuthLoading, user } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -329,6 +333,7 @@ function UserStoreContent() {
         </section>
       )}
 
+        {royal && isPanelRoute && <p className="mb-4">{t.panel.dashboard.storeDescription}</p>}
         {emailNotVerified && (
           <div className="mb-5">
             <Alert tone="error">
@@ -380,6 +385,12 @@ function UserStoreContent() {
           </div>
         )}
 
+        {royal && scaleEnabled && packages.length > 0 && (
+          <Link className="r27-scale-link" to="/painel/escala">
+            <i className="bx bx-gift" aria-hidden="true" />{t.rewards.scaleTitle}
+            <i className="bx bx-right-arrow-alt" aria-hidden="true" />
+          </Link>
+        )}
         {!isLoading && errorMessage && (
           <Button className="mt-5" onClick={loadPackages} variant="secondary">
             {t.store.retry}

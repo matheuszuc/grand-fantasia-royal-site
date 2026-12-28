@@ -623,3 +623,61 @@
   .error { color: var(--parchment); }
   .menuButton { background: var(--panel); border-color: var(--hairline); }
 }
+
+:global(:root[data-season="royal-2027"]) {
+  .shell { background: var(--gfr-gradient-page); }
+  .shell::before, .navLabel, .header::after, .header::before, .titleGroup p,
+  .header .menuButton, .accountPill, .mobileBrand, .royalDock { display: none; }
+  .sidebar { background: linear-gradient(155deg,#13110f,#060606 45%); border-color: var(--hairline); }
+  .brand { gap: .65rem; padding: 1.2rem .6rem; }
+  .brand img { width: 66px; height: auto; border-radius: 0; box-shadow: none; }
+  .brand strong { font: bold 1.45rem var(--r27-type); color: var(--gold-bright); }
+  .nav { gap: 2px; padding: .65rem; }
+  .navItem, .logoutButton, .homeLink { border-radius: 0; padding: .75rem 1rem; color: var(--parchment); }
+  .navItem svg, .navUnicodeIcon, .homeLink svg, .logoutButton svg { color: var(--gold-bright); }
+  .navItemActive, .navItem:hover { background: linear-gradient(90deg,#614421aa,transparent); box-shadow: inset 3px 0 var(--gold); }
+  .sidebarFooter { gap: 2px; }
+  .userCard, .card { background: var(--gfr-gradient-panel); border-color: var(--hairline); border-radius: 4px; }
+  .royalToolbar {
+    display: flex; align-items: center; gap: 1.25rem; padding: .55rem 3%; min-height: 58px;
+    background: var(--midnight); border-bottom: 1px solid var(--hairline);
+  }
+  .returnLink, .profileLink { display: flex; align-items: center; gap: .7em; }
+  .returnLink { margin-right: auto; }
+  .returnLink i { color: var(--gold); font-size: 1.3em; }
+  .profileLink { border-left: 1px solid var(--hairline); padding-left: 1rem; }
+  .profileLink > :first-child { width: 36px; height: 36px; }
+  .header {
+    padding: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--hairline);
+    background: none; box-shadow: none; margin-bottom: 1rem; isolation: isolate;
+  }
+  .header::before {
+    display: block; content: ''; position: absolute; inset: 0 1% 0 auto;
+    width: min(36%, 20rem); z-index: -1;
+    background: url('/assets/2027/royal/saphael.webp') 54.2% 14% / 600% 470%;
+    mask-image: linear-gradient(to right,transparent,#0009 52%,transparent);
+  }
+  .headerContent { padding: 1rem 0; min-height: 5rem; justify-content: center; flex-direction: column; align-items: flex-start; }
+  .titleGroup h1 { font: 500 clamp(1.8rem,3.5vw,3.5rem)/1.1 var(--r27-type); color: var(--gold-bright); background: none; margin: 0; }
+  .titleGroup span { color: var(--parchment-dim); }
+  .contentInner { padding-top: 0; }
+  @media(max-width:980px) {
+    .returnLink,.profileLink { display: none; }
+    .royalToolbar { gap: .5rem; }
+    .mobileBrand {
+      display: flex; align-items: center; gap: .4rem; margin-right: auto;
+      font: 600 clamp(1rem,4vw,1.35rem) var(--r27-type); color: var(--gold-bright);
+    }
+    .mobileBrand img { width: 44px; }
+    .menuButton { background: none; color: var(--gold); border: 0; }
+    .contentInner { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+    .royalDock {
+      display: flex; position: fixed; bottom: 0; inset-inline: 0; z-index: 10;
+      border-top: 1px solid var(--r27-edge); background: #080808;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    .royalDock > * { flex: 1; display: grid; justify-items: center; padding: 4px 0; font-size: .8rem; }
+    .royalDock i { font-size: 1.5rem; color: var(--gold-bright); }
+    .royalDock :global(.active) { background: #473317; color: var(--gold-bright); }
+  }
+}

@@ -784,3 +784,55 @@
   .rewardItem em { color: var(--parchment); }
   .claimButton { background: var(--ny-button); color: white; }
 }
+
+:global(:root[data-season="royal-2027"]) {
+  .page { min-width: 0; gap: 1.25rem; }
+  .progressCard, .rankPanel, .rankTab, .rewardItem, .confirmModal {
+    border: 1px solid var(--r27-edge); background: var(--gfr-gradient-panel); border-radius: 5px;
+  }
+  .progressCard { grid-template-columns: minmax(0,1fr) 30%; padding: 1rem; }
+  .progressCopy { grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; }
+  .progressCopy p { margin: 0; }
+  .progressRing {
+    grid-column: 2; width: 100%; height: auto; display: flex; gap: .8rem;
+    background: none; color: var(--gold-bright);
+  }
+  .progressRing::before {
+    position: static; flex: 1; height: 12px; border-radius: 12px; border: 1px solid var(--hairline);
+    background: linear-gradient(to right,var(--gold) var(--progress-percent),#35332f var(--progress-percent));
+  }
+  .rankTabs { gap: .65rem; grid-template-columns: repeat(7,minmax(0,1fr)); }
+  .rankTab { padding: .7rem .2rem; }
+  .rankTab strong { font: 600 clamp(.92rem,1.5vw,1.3rem) var(--r27-type); }
+  .rankTab em { font-size: .75rem; white-space: normal; overflow-wrap: anywhere; }
+  .rankTabActive { background: radial-gradient(ellipse at top,#74480a,#17120b); box-shadow: 0 0 15px #eba62f99 !important; }
+  .rankTabIconWrap { width: min(92%,110px); height: auto; aspect-ratio: 10/7; }
+  .rankTab[data-rank] .rankTabIconWrap::before {
+    content: ''; position: absolute; inset: 0;
+    background: url('/assets/2027/royal/treasures.webp') calc(24% + 12% * (var(--chest) - 1)) 72.7% / 1122% 2003%;
+    mask-image: radial-gradient(ellipse at center,black 54%,transparent 76%);
+  }
+  .rankTabIconWrap { isolation: isolate; }
+  .rankTab[data-rank] :is(.rankTabIcon, .rankTabIconFallback) { display: none; }
+  .rankTabStatusBadge { z-index: 1; right: 0; top: 0; bottom: auto; }
+  .rankPanel { grid-template-columns: minmax(190px,30%) minmax(0,1fr); }
+  .rankPanelHeader { align-self: center; background: none; padding: 0; }
+  .rankPanelHeader::before {
+    content: ''; display: block; width: min(100%,255px); aspect-ratio: 310/265;
+    background: url('/assets/2027/royal/treasures.webp') 30.45% 96.5% / 361.94% 529.06% no-repeat;
+    mask-image: radial-gradient(ellipse,black 55%,transparent 75%);
+  }
+  .rankPanelBox, .rankPanelKicker { display: none; }
+  .rankPanelHeader h2 { font: 500 2.3rem var(--r27-type); }
+  .rewardItemList { grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr)); }
+  .rewardItem { border-color: var(--hairline); min-width: 0; overflow-wrap: anywhere; }
+  .rewardClaimBar .claimButton { background: var(--gfr-gradient-gold); color: var(--ink); clip-path: var(--r27-cut); width: 100%; }
+  @media(max-width:840px) {
+    .rankTabs { display: flex; overflow-x: auto; }
+    .rankTab { flex: 0 0 103px; }
+    .progressCard, .rankPanel { grid-template-columns: minmax(0,1fr); gap: 1rem; padding: 1rem; }
+    .progressRing { grid-column: 1; }
+    .rankPanelHeader, .lockedNotice, .rewardViewer, .rewardClaimBar { grid-column: 1; grid-row: auto; }
+    .rankPanelHeader::before { max-width: 160px; }
+  }
+}

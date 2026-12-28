@@ -72,23 +72,26 @@ test('o novo menu respeita a visibilidade da Wiki e mantém os destinos autentic
   const { renderToStaticMarkup } = await import('react-dom/server')
   const link = ({ to, children }) => h('a', { href: to }, children)
   for (const enabled of [true, false]) {
-    const { default: Header } = loadComponent('NewYearHeader', {
-      react: React,
-      'react-router-dom': { NavLink: link, Link: link, useLocation: () => ({ hash: '' }) },
-      '../../contexts/AuthContext': { useAuth: () => ({ isAuthenticated: enabled }) },
-      '../../contexts/WikiPublicContext': { useWikiPublic: () => ({ isEnabled: enabled }) },
-      '../../i18n': { useTranslation: () => ({ t: { season: { newYear: {} }, panel: {}, nav: {} } }) },
-      '../LanguageSwitcher': { __esModule: true, default: () => null },
-      './SeasonProvider': { AppearanceButton: () => null },
-    })
-    const html = renderToStaticMarkup(h(Header))
-    assert.equal(html.includes('href="/wiki"'), enabled)
-    assert.ok(html.includes('href="/painel/escala"'))
-    assert.ok(html.includes(enabled ? 'href="/painel"' : 'href="/login"'))
+    for (const component of ['NewYearHeader', 'Royal2027Header']) {
+      const { default: Header } = loadComponent(component, {
+        '../../contexts/RewardScaleContext': { useRewardScale: () => ({ isEnabled: true, isLoading: false }) },
+        react: React,
+        'react-router-dom': { NavLink: link, Link: link, useLocation: () => ({ hash: '', pathname: '/' }) },
+        '../../contexts/AuthContext': { useAuth: () => ({ isAuthenticated: enabled }) },
+        '../../contexts/WikiPublicContext': { useWikiPublic: () => ({ isEnabled: enabled }) },
+        '../../i18n': { useTranslation: () => ({ t: { season: { newYear: {} }, panel: {}, nav: {} } }) },
+        '../LanguageSwitcher': { __esModule: true, default: () => null },
+        './SeasonProvider': { AppearanceButton: () => null },
+      })
+      const html = renderToStaticMarkup(h(Header))
+      assert.equal(html.includes('href="/wiki"'), enabled)
+      assert.ok(html.includes('href="/painel/escala"'))
+      assert.ok(html.includes(enabled ? 'href="/painel"' : 'href="/login"'))
+    }
   }
 })
 
-test('a virada de 02/01/2027 muda automaticamente de new-year para royal-2027', async t => {
+test('a virada de 01/01/2027 muda automaticamente de new-year para royal-2027', async t => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/' })
   const { window } = dom
   Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
@@ -99,7 +102,7 @@ test('a virada de 02/01/2027 muda automaticamente de new-year para royal-2027', 
     for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) delete globalThis[key]
   })
 
-  let now = season.ROYAL_2027_START - 100
+  let now = Date.parse('2027-01-01T02:59:59.900Z')
   t.mock.method(Date, 'now', () => now)
   let tick
   let calls = 0
@@ -115,12 +118,40 @@ test('a virada de 02/01/2027 muda automaticamente de new-year para royal-2027', 
     react: React, '../../config/season': season,
   })
   function Page() {
-    return h('div', null, useSeason())
+    return h('div', null, h('input'), useSeason())
   }
   act(() => root.render(h(SeasonProvider, null, h(Page))))
   assert.equal(document.documentElement.dataset.season, 'new-year')
+  document.querySelector('input').value = 'em edição'
   now += 100
   act(() => tick())
+  assert.equal(document.querySelector('input').value, 'em edição')
   assert.equal(document.documentElement.dataset.season, 'royal-2027')
   assert.equal(document.documentElement.dataset.appearance, 'dark')
+})
+
+test('aba suspensa no Natal retoma diretamente no Royal à meia-noite de Brasília', t => {
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/?preview=christmas' })
+  const { window } = dom
+  Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })
+  const root = createRoot(document.querySelector('#root'))
+  t.after(() => {
+    act(() => root.unmount())
+    window.close()
+    for (const key of ['window', 'document', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT']) delete globalThis[key]
+  })
+  let now = Date.parse('2026-12-25T12:00:00-03:00')
+  t.mock.method(Date, 'now', () => now)
+  const { SeasonProvider, useSeason } = loadComponent('SeasonProvider', {
+    react: React, '../../config/season': season,
+  })
+  const seen = []
+  function Page() {
+    seen.push(useSeason())
+    return null
+  }
+  act(() => root.render(h(SeasonProvider, null, h(Page))))
+  now = Date.parse('2027-01-01T00:00:00-03:00')
+  act(() => document.dispatchEvent(new window.Event('visibilitychange')))
+  assert.deepEqual(seen, ['christmas', 'royal-2027'])
 })

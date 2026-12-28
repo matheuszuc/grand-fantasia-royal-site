@@ -22,14 +22,15 @@ test('Natal dura até o fim de 25 de dezembro em Brasília, inclusive para visit
   for (const instant of ['2026-12-11T00:00:00Z', '2026-12-25T23:59:59.999-03:00', '2026-12-26T02:59:59.999Z']) {
     assert.equal(season.seasonAt(Date.parse(instant)), 'christmas')
   }
-  for (const instant of ['2026-12-26T00:00:00-03:00', '2026-12-25T22:00:00-05:00', '2027-01-01T00:00:00Z', '2027-01-01T23:59:59.999-03:00']) {
+  for (const instant of ['2026-12-26T00:00:00-03:00', '2026-12-25T22:00:00-05:00', '2027-01-01T00:00:00Z', '2026-12-31T23:59:59.999-03:00']) {
     assert.equal(season.seasonAt(Date.parse(instant)), 'new-year')
   }
-  for (const instant of ['2027-01-02T00:00:00-03:00', '2027-01-02T03:00:00Z', '2027-02-01T00:00:00Z']) {
+  for (const instant of ['2027-01-01T00:00:00-03:00', '2027-01-01T03:00:00Z', '2027-02-01T00:00:00Z']) {
     assert.equal(season.seasonAt(Date.parse(instant)), 'royal-2027')
   }
-  const cd = season.getRoyal2027Countdown(Date.parse('2027-01-01T12:00:00-03:00'))
-  assert.equal(cd.isNewYearDay, true)
+  const cd = season.getRoyal2027Countdown(Date.parse('2026-12-31T12:00:00-03:00'))
+  assert.equal(season.getRoyal2027Countdown(Date.parse('2027-01-01T02:59:59.999Z')).seconds, 1)
+  assert.equal(season.getRoyal2027Countdown(Date.parse('2027-01-01T03:00:00Z')).remainingMs, 0)
   assert.equal(cd.days, 0)
   assert.equal(cd.hours, 12)
 })

@@ -47,3 +47,22 @@
 @media (max-width: 560px) {
   .avatarGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+:global(:root[data-season="royal-2027"]) {
+  .charactersSection { margin-top: 0; }
+  .gem { background: var(--gold); }
+  .characterCard .avatar {
+    width: clamp(65px,10vw,120px); height: auto; aspect-ratio: 1.6;
+    border: none; border-radius: 3px; background: var(--panel);
+  }
+  .characterCard .avatar:not(:has(img)) {
+    font-size: 0;
+    background: url('/assets/2027/royal/knight.webp') 26.7% 83.7% / 935% 1947%;
+  }
+  .characterCard:nth-child(even) .avatar:not(:has(img)) { background-position-y: 91.12%; }
+  .characterGrid { grid-template-columns: minmax(0,1fr); gap: .65rem; }
+  .characterCard { border-radius: 5px; background: var(--gfr-gradient-panel); border: 1px solid var(--hairline); }
+  .characterHead strong { color: var(--gold-bright); font: 1.25rem var(--r27-type); text-transform: uppercase; }
+  .sectionTitle { color: var(--gold-bright); letter-spacing: .15em; text-transform: uppercase; font: 600 .95rem system-ui; }
+  .levelBar i { background: var(--gfr-gradient-gold); }
+}

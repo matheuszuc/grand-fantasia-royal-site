@@ -326,3 +326,58 @@
   .summaryCard:nth-child(3) { animation-delay: .14s; }
   .progressTrack > * { transform-origin: left; animation: var(--ny-progress-animation); }
 }
+
+:global(:root[data-season="royal-2027"]) {
+  .page { gap: 1.1rem; min-width: 0; }
+  .page > * { min-width: 0; }
+  .heroBanner {
+    min-height: clamp(160px,16vw,238px);
+    background: linear-gradient(120deg,#191712,#050505 48%); margin: 0;
+    padding: 2rem 2.5%; border-radius: 5px; border-color: var(--r27-edge); isolation: isolate;
+  }
+  .heroBanner::before {
+    content: ''; position: absolute; inset: 0 0 0 auto; width: 54%; z-index: -1;
+    /* Mantem a proporcao da arte mesmo nos paineis mais largos. */
+    height: auto; bottom: auto; top: 0; aspect-ratio: 900/625;
+    background: url('/assets/2027/royal/saphael.webp') 99.8% 19.83% / 176.11% 158.47% no-repeat;
+    mask-image: linear-gradient(to right,transparent,black 32%);
+  }
+  .heroBanner h1 { font: 500 clamp(2rem,4vw,4.4rem)/1.08 var(--r27-type); text-transform: uppercase; overflow-wrap: anywhere; }
+  .heroBanner h1, .heroBanner h1 span { color: var(--gold-bright); }
+  .heroBanner > div { max-width: 52%; }
+  .heroBanner .kicker, .heroHint, .heroCta { display: none; }
+  .heroAvatar { position: absolute; bottom: .7rem; right: .7rem; transform: scale(.52); transform-origin: bottom right; }
+  .summaryGrid { gap: .85rem; }
+  .summaryCard, .panelCard, .scaleCard, .quickAction {
+    border: 1px solid var(--hairline); border-radius: 5px; background: var(--gfr-gradient-panel);
+  }
+  .summaryCard { position: relative; padding: 1rem .6rem 1rem 4.35rem; min-width: 0; overflow-wrap: anywhere; }
+  .summaryCard::before {
+    content: '\eac1'; font: 1.6rem boxicons; position: absolute; top: 50%; left: .7rem;
+    transform: translateY(-50%); color: var(--gold-bright); border: 1px solid var(--gold);
+    width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%;
+  }
+  .summaryCard p { font: 1rem var(--r27-type); letter-spacing: .04em; }
+  .summaryCard strong { margin-top: .35rem; font: 600 1.1rem system-ui; }
+  .summaryCard span { color: var(--parchment-dim); }
+  .summaryCard progress { display: block; margin-top: .5rem; appearance: none; overflow: hidden; border-radius: 8px; border: 1px solid #766242; height: .6rem; width: 100%; background: #302e2b; }
+  .summaryCard progress::-webkit-progress-bar { background: #302e2b; }
+  .summaryCard progress::-webkit-progress-value { background: var(--gfr-gradient-gold); }
+  .summaryCard progress::-moz-progress-bar { background: var(--gfr-gradient-gold); }
+  .progressTrack span { background: var(--gfr-gradient-gold); }
+  .quickIcon { color: var(--gold); background: none; border: 0; width: 1.3em; height: 1.3em; }
+  .quickGrid { grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+  .quickAction { display: flex; justify-content: center; text-align: center; border-color: var(--r27-edge); }
+  .quickAction:hover { background: var(--panel-2); }
+  .quickText span, .quickArrow, .panelCard .kicker { display: none; }
+  .panelCard { padding: 0; border: none; background: none; }
+  .panelCard h3 { margin: 0; color: var(--gold-bright); text-transform: uppercase; font: 600 .95rem system-ui; letter-spacing: .15em; }
+  @media(max-width:740px) {
+    .heroBanner { min-height: 34vw; padding: 1rem; }
+    .heroBanner h1 { font-size: clamp(1.6rem,6vw,2.5rem); }
+    .heroBanner::before { width: 60%; }
+    .summaryGrid { grid-template-columns: minmax(0,1fr); }
+  }
+}
+:global(:root[data-season="royal-2027"]) .summaryCard:first-child::before { content: '\ec63'; }
+:global(:root[data-season="royal-2027"]) .summaryCard:nth-child(3)::before { content: '\ea15'; }

@@ -247,7 +247,7 @@ export type Translations = {
   season: {
     newYear: Record<'menu' | 'title' | 'subtitle' | 'play' | 'download' | 'highlights' | 'news' | 'store' | 'scale' | 'videos' | 'panel' | 'login' | 'dark' | 'light', string>
     christmas: Record<'heroSubtitle' | 'ribbon' | 'countdown' | 'countdownOne' | 'today' | 'holidays', string>
-    royal2027: Record<'countdownLabel' | 'countdownNewYearDay' | 'days' | 'hours' | 'minutes' | 'seconds' | 'eyebrow' | 'headline' | 'subtitle' | 'createAccount' | 'panelCta' | 'downloadCta' | 'newsTitle' | 'newsDesc' | 'dailyTitle' | 'dailyDesc' | 'hallTitle' | 'hallDesc' | 'discordTitle' | 'discordSubtitle' | 'discordCta', string>
+    royal2027: Record<'more' | 'countdownLabel' | 'days' | 'hours' | 'minutes' | 'seconds' | 'eyebrow' | 'headline' | 'subtitle' | 'createAccount' | 'panelCta' | 'downloadCta' | 'newsTitle' | 'newsDesc' | 'dailyTitle' | 'dailyDesc' | 'hallTitle' | 'hallDesc' | 'discordTitle' | 'discordSubtitle' | 'discordCta', string>
   }
 }
 const ptBR: Translations = {
@@ -475,18 +475,18 @@ const ptBR: Translations = {
     loggingOut: 'Saindo...',
     menuLabel: 'Menu da area logada',
     nav: {
-      panel: 'Visao geral',
+      panel: 'Visão geral',
       store: 'Loja de Royal Coin',
       charges: 'Cobranças',
       rewards: 'Escala de Recompensas',
-      dailyLogin: 'Login Diario',
+      dailyLogin: 'Login diário',
       alchemy: 'Alquimia',
       integrations: 'Integracoes',
-      news: 'Noticias',
+      news: 'Notícias',
       wiki: 'Wiki Royal',
       support: 'Suporte',
     },
-    homeLink: 'Voltar ao inicio',
+    homeLink: 'Voltar ao início',
     loading: 'Carregando painel...',
     loadError: 'Nao foi possivel carregar os dados do painel.',
     dashboardKicker: 'GF Royal Account',
@@ -508,7 +508,7 @@ const ptBR: Translations = {
       accountGood: 'Conta em bom estado',
       accountVerifyEmail: 'Verifique seu e-mail para liberar todos os recursos',
       accountLimited: 'Algumas funcoes podem estar indisponiveis',
-      verification: 'Verificacao',
+      verification: 'Verificação',
       scale: 'Escala',
       points: 'pontos',
       cycleCurrent: 'Ciclo atual',
@@ -997,15 +997,15 @@ const ptBR: Translations = {
     },
     christmas: { heroSubtitle: 'O Natal chegou a Saphael. Reúna seus amigos, entre no reino e celebre a temporada mais mágica do GF Royal.', ribbon: 'Natal Royal', countdown: 'Faltam {days} dias para o Natal', countdownOne: 'Falta 1 dia para o Natal', today: 'Feliz Natal, aventureiro!', holidays: 'Boas festas e feliz Ano Novo!' },
     royal2027: {
+      more: 'Mais',
       countdownLabel: 'NOVO REINO 2027 EM:',
-      countdownNewYearDay: 'FELIZ ANO NOVO 2027! NOVO PORTAL EM:',
       days: 'Dias',
       hours: 'Horas',
       minutes: 'Minutos',
       seconds: 'Segundos',
-      eyebrow: '✦ Grand Fantasia Royal ✦',
+      eyebrow: 'Grand Fantasia Royal',
       headline: 'A NOVA ERA DE SAPHAEL',
-      subtitle: 'Servidor Brasileiro • Uma nova aventura em Saphael',
+      subtitle: 'Uma nova aventura no servidor brasileiro.',
       createAccount: 'Criar Conta Grátis',
       panelCta: 'Acessar Painel',
       downloadCta: 'Baixar Cliente',

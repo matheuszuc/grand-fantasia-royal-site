@@ -1,3 +1,4 @@
+import { useWikiPublic } from '../contexts/WikiPublicContext'
 import { celebrateReward } from '../components/seasonal/celebrateReward'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -94,6 +95,7 @@ function ProgressRing({ percent }: ProgressRingProps) {
 
 function RewardItemPreview({ item }: { item: RewardItem }) {
   const { t } = useTranslation()
+  const { isEnabled: wikiEnabled } = useWikiPublic()
   const displayName = t.rewards.items[item.name] ?? item.name
   const itemBody = (
     <>
@@ -102,7 +104,7 @@ function RewardItemPreview({ item }: { item: RewardItem }) {
     </>
   )
 
-  if (item.isPlaceholder) {
+  if (!wikiEnabled || item.isPlaceholder) {
     return <div className={styles.rewardItem}>{itemBody}</div>
   }
 
@@ -305,6 +307,9 @@ export default function UserRewardScale() {
                 <button
                   className={`${styles.rankTab} ${styles[`rankTab_${state}`]} ${tier.code === selectedTier?.code ? styles.rankTabActive : ''}`}
                   key={tier.code}
+                  aria-pressed={tier.code === selectedTier?.code}
+                  data-rank={rankNumber}
+                  style={{ '--chest': Math.max(1, Math.min(7, Number(rankNumber))) } as CSSProperties}
                   onClick={() => setSelectedTierCode(tier.code)}
                   type="button"
                 >
