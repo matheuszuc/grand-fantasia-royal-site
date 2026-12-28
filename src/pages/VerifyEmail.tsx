@@ -125,7 +125,7 @@ export default function VerifyEmail() {
   }, [cooldown])
 
   async function handleResend() {
-    if (isSending || cooldown > 0) return
+    if (isConfirmingCode || isSending || cooldown > 0) return
     if (!email) {
       setErrorMessage(t.verifyEmail.noEmail)
       return
@@ -140,7 +140,7 @@ export default function VerifyEmail() {
       setHasResent(true)
       setMessage(result.code === 'RATE_LIMITED'
         ? t.register.errors.rateLimit
-        : t.verifyEmail.codeSent)
+        : t.register.errors.resendRequested)
       setCooldown(result.retryAfterSeconds ?? 60)
     } catch (error) {
       setErrorMessage(getLocalizedVerificationError(error, t.register.errors))
@@ -151,6 +151,7 @@ export default function VerifyEmail() {
 
   async function handleConfirmCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSending || isConfirmingCode) return
 
     if (!email) {
       setErrorMessage(t.verifyEmail.noEmailCode)
@@ -241,7 +242,7 @@ export default function VerifyEmail() {
                   aria-busy={isConfirmingCode || undefined}
                   block
                   className={`${styles.verifyButton} ${styles.confirmButton}`}
-                  disabled={!email || isConfirmingCode}
+                  disabled={!email || isConfirmingCode || isSending}
                   isLoading={isConfirmingCode}
                   loadingText={t.verifyEmail.submitting}
                   type="submit"
@@ -260,7 +261,7 @@ export default function VerifyEmail() {
                   aria-busy={isSending || undefined}
                   block
                   className={`${styles.verifyButton} ${styles.resendButton}`}
-                  disabled={cooldown > 0 || !email}
+                  disabled={isConfirmingCode || cooldown > 0 || !email}
                   isLoading={isSending}
                   loadingText={t.verifyEmail.resending}
                   onClick={handleResend}

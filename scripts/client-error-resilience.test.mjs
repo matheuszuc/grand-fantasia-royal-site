@@ -189,3 +189,23 @@ test('reporter: envia payload sanitizado, deduplica, limita por sessao e nunca l
 
   assert.doesNotThrow(() => reporter.reportClientError(new Error('x'), 'boundary', { fetchImpl: () => { throw new Error('sync fail') } }))
 })
+
+test('confirmacao de email distingue codigo recusado, limite e falhas tecnicas', () => {
+  const api = load('src/services/api.ts')
+  const { getLocalizedVerificationError } = load('src/features/auth/registerErrors.ts', {
+    '../../services/api': api,
+  })
+  const messages = {
+    invalidOrExpiredToken: 'codigo',
+    rateLimit: 'limite',
+    activationFailed: 'ativacao',
+    verificationFailed: 'falha',
+  }
+  const message = error => getLocalizedVerificationError(error, messages)
+  assert.equal(message(new api.ApiError('x', 400, 'INVALID_OR_EXPIRED_TOKEN')), 'codigo')
+  assert.equal(message(new api.ApiError('x', 429)), 'limite')
+  assert.equal(message(new api.ApiError('x', 503, 'PASSWORD_SYNC_FAILED')), 'ativacao')
+  assert.equal(message(new api.ApiError('x', 500, 'INTERNAL_SERVER_ERROR')), 'falha')
+  assert.equal(message(new api.ApiTimeoutError()), 'falha')
+  assert.equal(message(new TypeError('offline')), 'falha')
+})

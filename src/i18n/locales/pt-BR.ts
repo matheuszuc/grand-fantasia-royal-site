@@ -48,6 +48,7 @@ export type Translations = {
       gameLoginLinked: string; pendingVerification: string; invalidData: string
       recaptcha: string; emailDeliveryFailed: string; verificationRequired: string
       unknown: string; invalidOrExpiredToken: string; rateLimit: string
+      verificationFailed: string; activationFailed: string; resendRequested: string
       emailAlreadyVerified: string; recaptchaExecutionFailed: string
       recaptchaUnavailable: string; recaptchaExpired: string
       passwordMatchesIdentifier: string; passwordFormatInvalid: string
@@ -386,7 +387,10 @@ const ptBR: Translations = {
       emailDeliveryFailed: 'Não foi possível enviar o e-mail de verificação. Tente reenviar o código.',
       verificationRequired: 'Verifique seu e-mail para continuar.',
       unknown: 'Não foi possível concluir o cadastro. Tente novamente.',
-      invalidOrExpiredToken: 'Código inválido ou expirado.',
+      invalidOrExpiredToken: 'Confira o código do e-mail mais recente. Após cinco tentativas sem sucesso, aguarde 24 horas antes de pedir outro código.',
+      verificationFailed: 'Não foi possível concluir a verificação. Confira sua conexão e tente novamente.',
+      activationFailed: 'Não foi possível ativar a conta do jogo. Tente mais tarde ou procure o suporte.',
+      resendRequested: 'Confira sua caixa de entrada e o spam. Se o envio estiver liberado, você receberá uma mensagem.',
       rateLimit: 'Muitas tentativas. Aguarde antes de tentar novamente.',
       emailAlreadyVerified: 'Este e-mail já foi verificado.',
     },
